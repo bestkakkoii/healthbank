@@ -2288,7 +2288,8 @@ export default function App() {
           <div hidden={view !== 'data'}>
             {!booting && <>
               <SupplementaryData key={`${session.mode}:${session.csrf_token ?? ''}:${datasetVersion}`}
-                authenticated={persisted} imported={session.mode === 'import'} cached={cacheWorkspace}
+                authenticated={persisted} imported={session.mode === 'import'}
+                cached={cacheWorkspace || Boolean(datasetExportReport.cache_provenance)}
                 onLiveData={() => setCacheWorkspace(false)}
                 sessionMode={session.mode}
                 disabled={settingsBusy || deviceCache.busy || busy !== '' || refreshActive || dataCatalog.length === 0}
