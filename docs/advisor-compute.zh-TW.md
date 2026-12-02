@@ -17,7 +17,7 @@ Copyright © 2026 bestkakkoii llc. SPDX-License-Identifier: MIT.
 
 `AdvisorDataset` 是後續應用 adapter 必須明確建立的**正規化本機快照**，不是任意 archive JSON 的直接 type cast。`catalog` 必須為程式核對的產品目錄，不能採用病歷原文或使用者自填名稱當可信工具說明；未知 source 欄位不會透過 object spread 進出站資料。occurrence id 每筆獨立，不以同日／同院／相同醫令消除重複。`privateFields` 僅供本機秘密／canary 偵測，不進運算儲存或模型 payload。
 
-初版只做有限單位拼寫 normalization，大小寫依既有 finite map；不猜測檢體或跨分析物分子量換算，不相容即拒絕。count 對已取得空集合可為零，但 coverage 可仍是 partial；未取得來源回 `not_acquired`。其他空集合、非確切值／區間觀察、零分母、日期未知、端點同日有多筆等，依操作回明確拒絕。rate 必須有 filter 的明確 inclusive 日期窗口，以窗口日數當 exposure，不能把 first/last observed span 當完整追蹤期間。趨勢斜率保留每筆重複、n、缺口及「值／日」單位；before/after 排除同日未知先後，不能宣稱因果或實際服用。reference 使用每筆原院原範圍；完全未知範圍不能變成正常，crossings 需同一已知範圍／院所且日期無歧義。
+初版只做有限單位拼寫 normalization，大小寫依既有 finite map；不猜測檢體或跨分析物分子量換算，不相容即拒絕。count 對已取得空集合可為零，但 coverage 可仍是 partial；未取得來源回 `not_acquired`。其他空集合、非確切值／區間觀察、零分母、日期未知、端點同日有多筆等，依操作回明確拒絕。rate 必須有 filter 的明確 inclusive 日期窗口，以窗口日數當 exposure，不能把 first/last observed span 當完整追蹤期間。趨勢斜率保留每筆重複、n、缺口及「值／日」單位；before/after 排除同日未知先後，不能宣稱因果或實際服用。reference 使用每筆原院原範圍；完全未知範圍不能變成正常，crossings 需同一已知範圍／院所且日期無歧義。集合工具拒絕 scalar／interval，不會默默展開它們的引用紀錄重算；alignment 的配對次數與原始 occurrence 次數分開，重複配到同一原件不會製造額外 observation。
 
 每個結果含 `id`、operatorVersion、status/reason、精確 value（numerator／denominator 字串）、unit、exposureDays、sufficiency、原件 occurrence ids 及 dataset/cache/epoch。版本與引用 closure 留裝置；outbound 改成本題 S/R ids。引擎只回傳 registry 副本，修改 input 或 returned object 不可修改既有結果。Wiki memory hook 只重用當前引擎已驗證結果；尚不接受跨題 storage 的任意頁面，持久化、重建與跨版本 lint 留後續階段。
 
@@ -51,6 +51,6 @@ builder 固定 request provider filters：ZDR、deny data collection、no fallba
 
 測試均為 synthetic；涵蓋 exact arithmetic、原院 interval、不相容／缺單位、同日重複、empty／not acquired、before/after、leap day、rate exposure、Wiki version、native schema、malformed／unknown calls、自由文字、injection data、round／deadline／取消／晚回、無 fetch。canary gate 包含30個實際builder出站檢查（0 leaks）、75個encoded/forbidden-field mutation阻擋，以及允許欄位偽裝識別資料的拒絕案例；新真實provider不能繞過同一出口。live OpenRouter red-team 仍需其書面核准，這裡只有 mocks。
 
-2026-12-02 本機驗證：`node ../scripts/build-web.mjs --check`、`npm run lint`、`npm test` 全部通過；完整275項測試中，本階段新增61項，canary gate 的30次實際payload為0洩漏、75次變形與4次允許欄位偽裝全部阻擋。邊界複查另修正空集合中間步驟不能把partial coverage升成complete，以及單位篩選拒絕必須保留造成拒絕的來源。命令均經devhost單worker執行。Windows宿主沒有可用WSL，原本Linux TSC不能執行，故從既有釘選TypeScript來源 `49e69830214c55a8cc361aa3c4e7412d0afd02fe` 以已裝Go 1.27.4建立暫時Windows TSC，僅作嚴格型別檢查，並在完成後清除；這不是釘選Go nightly的正式發行編譯證據。分支的release workflow另以釘選工具鏈執行完整發行gate，實際結論以該提交的Actions run為準；沒有部署或供應商live測試。
+2026-12-02 本機驗證：`node ../scripts/build-web.mjs --check`、`npm run lint`、`npm test` 全部通過；完整277項測試中，本階段新增63項，canary gate 的30次實際payload為0洩漏、75次變形與4次允許欄位偽裝全部阻擋。邊界複查另修正空集合中間步驟不能把partial coverage升成complete、單位篩選拒絕必須保留來源、集合／scalar型別隔離與多事件alignment的原件次數。命令均經devhost單worker執行。Windows宿主沒有可用WSL，原本Linux TSC不能執行，故從既有釘選TypeScript來源 `49e69830214c55a8cc361aa3c4e7412d0afd02fe` 以已裝Go 1.27.4建立暫時Windows TSC，僅作嚴格型別檢查，並在完成後清除；這不是釘選Go nightly的正式發行編譯證據。分支的release workflow另以釘選工具鏈執行完整發行gate，實際結論以該提交的Actions run為準；沒有部署或供應商live測試。
 
 本宿主的 apply_patch 會把新文字檔正規化為LF；以同工具建立並提交的 `scripts/format-advisor-sources.mjs` 僅對明列的11個新source/test/script作BOM／CRLF機械格式化，沒有重寫其他工作；`.gitattributes`也只為這些新增路徑指定CRLF工作樹，Git index仍採標準LF，其他既有路徑不變。腳本預設check，需明確`--write`才格式化。後續編輯同批檔案後可重跑；UTF-8解碼採fatal，避免把亂碼帶入提交。

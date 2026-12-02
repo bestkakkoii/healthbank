@@ -133,6 +133,9 @@ export class AdvisorOperators {
     if (result.status !== 'ok') throw new AdvisorFault(result.status);
     return { result, rows: this.rows(result.recordIds) };
   }
+  #recordSet(result: LocalResult, groups = false): void {
+    if (result.kind !== 'set' && !(groups && result.kind === 'groups') && !(result.kind === 'alignment' && result.value === null)) throw new AdvisorFault('invalid_call');
+  }
   filter(args: FilterArgs): LocalResult {
     const coverage = this.#data.coverage[args.category] ?? 'not_acquired';
     if (coverage === 'not_acquired') {
@@ -162,7 +165,9 @@ export class AdvisorOperators {
     return structuredClone(result);
   }
   group(args: GroupArgs): LocalResult {
-    const { rows, result: input } = this.#input(args.input_id), result = this.#save(rows, 'groups', `group:${args.by}`), groups = new Map<string, string[]>();
+    const { rows, result: input } = this.#input(args.input_id);
+    this.#recordSet(input);
+    const result = this.#save(rows, 'groups', `group:${args.by}`), groups = new Map<string, string[]>();
     result.sufficiency.coverage = input.sufficiency.coverage;
     for (const row of rows) {
       this.#check();
@@ -175,6 +180,7 @@ export class AdvisorOperators {
   }
   aggregate(args: AggregateArgs): LocalResult {
     const { result: input, rows: inputRows } = this.#input(args.input_id);
+    this.#recordSet(input, true);
     const group = args.group_id === null ? null : input.groups.find(item => item.id === args.group_id);
     if ((args.group_id !== null && !group) || (input.kind === 'groups' && !group)) throw new AdvisorFault('invalid_call');
     const rows = group ? this.rows(group.recordIds) : inputRows;
@@ -240,6 +246,7 @@ export class AdvisorOperators {
   compare(args: CompareArgs): LocalResult {
     const { result: left, rows } = this.#input(args.left_id);
     if (args.mode === 'reference' || args.mode === 'crossings') {
+      this.#recordSet(left);
       const result = this.#save(rows, 'comparison', args.mode);
       result.sufficiency.coverage = left.sufficiency.coverage;
       result.referenceRows = rows.map(row => {
@@ -286,6 +293,7 @@ export class AdvisorOperators {
   }
   align(args: AlignArgs): LocalResult {
     const { rows, result: input } = this.#input(args.input_id), { rows: events, result: eventInput } = this.#input(args.events_id);
+    this.#recordSet(input); this.#recordSet(eventInput);
     const result = this.#save([], 'alignment', args.mode, 'ok', [...input.provenance.recordIds, ...eventInput.provenance.recordIds]);
     result.sufficiency = this.#sufficiency([...rows, ...events], input.sufficiency.coverage === 'complete' && eventInput.sufficiency.coverage === 'complete' ? 'complete' : 'partial');
     if (!rows.length || !events.length || [...rows, ...events].some(row => row.date === null)) { result.status = 'insufficient'; result.reason = result.status; return structuredClone(result); }
@@ -311,7 +319,8 @@ export class AdvisorOperators {
         for (const item of selected) result.pairs.push({ recordId: item.row.id, eventId: event.id, days: item.days });
         if (result.pairs.length > 64) throw new AdvisorFault('budget_exceeded');
       }
-      result.recordIds = result.pairs.map(pair => pair.recordId);
+      // Pair multiplicity is separate from original occurrence multiplicity.
+      result.recordIds = [...new Set(result.pairs.map(pair => pair.recordId))];
       result.provenance.recordIds = [...new Set([...result.recordIds, ...events.map(event => event.id)])];
     }
     return structuredClone(result);

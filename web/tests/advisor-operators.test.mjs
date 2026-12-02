@@ -111,6 +111,28 @@ test('unit-filter refusal preserves the offending original occurrence and versio
   assert.deepEqual(refused.provenance.version, ops.version());
   assert.equal(ops.sources(refused.provenance.recordIds).length, 1);
 });
+
+test('record-set tools reject scalars and intervals instead of silently recomputing source records', () => {
+  const ops = engine(), selected = ops.filter(filter()), mean = aggregate(ops, selected, 'mean');
+  assert.throws(() => aggregate(ops, mean, 'count'), /invalid_call/);
+  assert.throws(() => ops.group({ input_id: mean.id, by: 'month' }), /invalid_call/);
+  assert.throws(() => ops.compare({ left_id: mean.id, right_id: null, mode: 'reference' }), /invalid_call/);
+  const a = ops.filter(filter({ from_day: -4, to_day: -4 })), b = ops.filter(filter({ from_day: 0, to_day: 0 }));
+  const interval = ops.align({ input_id: a.id, events_id: b.id, mode: 'interval', window_days: 10, take: 1, ties: 'reject' });
+  assert.throws(() => aggregate(ops, interval, 'count'), /invalid_call/);
+  assert.throws(() => ops.align({ input_id: mean.id, events_id: a.id, mode: 'nearest', window_days: 10, take: 1, ties: 'all' }), /invalid_call/);
+});
+
+test('multiple alignment pairs never manufacture additional source occurrences', () => {
+  const data = dataset(), event = data.records.at(-1);
+  data.records.push({ ...event, id: 'LOCAL-EVENT-OCCURRENCE-2', date: '2024-01-04' });
+  const ops = engine(data), selected = ops.filter(filter({ from_day: -4, to_day: -4 }));
+  const events = ops.filter(filter({ category: 'prescription', concept: 'statin', date_role: 'prescribed' }));
+  const aligned = ops.align({ input_id: selected.id, events_id: events.id, mode: 'before', window_days: 10, take: 1, ties: 'all' });
+  assert.equal(aligned.pairs.length, 2); assert.equal(aligned.recordIds.length, 1);
+  assert.equal(value(aggregate(ops, aligned, 'count')), '1/1');
+  assert.equal(aligned.provenance.recordIds.length, 3);
+});
 test('bounded filtering preserves unknown-date uncertainty and rejects guessed predicates', () => {
   const data = dataset(); data.records[0].date = null;
   const ops = engine(data), result = ops.filter(filter({ from_day: -5 }));
