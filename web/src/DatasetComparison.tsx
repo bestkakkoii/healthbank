@@ -1,6 +1,7 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
 import { useEffect, useRef, useState } from 'react';
 import { importDataset, MAX_DATASET_BYTES, type ImportedDataset } from './health-dataset';
+import { Button } from './components/ui/button.tsx';
 import { compareDatasets, datasetDifferenceFields, type DatasetComparison as Comparison } from './dataset-comparison';
 import { downloadText, formatTime } from './model';
 
@@ -36,8 +37,8 @@ export function DatasetComparison({ disabled }: { disabled: boolean }) {
   const kindLabels = { laboratory: '檢驗紀錄', list: '來源清單', detail: '明細紀錄', attachment: '附件' };
   return <details className="dataset-comparison"><summary>比較兩份自行保存的資料包</summary>
     <p>依序選擇前次與本次檔案。只在目前頁面比較，不會取代工作區、不會登入官方，也不會將檔案內容寫入伺服器。</p>
-    <div className="button-row"><button type="button" className="button secondary" disabled={disabled || busy || files.length === 2} onClick={() => input.current?.click()}>{files.length ? '選擇本次資料包' : '選擇前次資料包'}</button>
-      <button type="button" className="button secondary" onClick={clear} disabled={!files.length && !busy}>清除比較檔案</button>
+    <div className="button-row"><Button variant="secondary" disabled={disabled || busy || files.length === 2} onClick={() => input.current?.click()}>{files.length ? '選擇本次資料包' : '選擇前次資料包'}</Button>
+      <Button variant="secondary" onClick={clear} disabled={!files.length && !busy}>清除比較檔案</Button>
       <input ref={input} className="sr-only" type="file" accept=".json,application/json" aria-label="選擇比較用資料包" disabled={disabled || busy || files.length === 2} onChange={event => { const file = event.target.files?.[0]; if (file) void load(file); }} /></div>
     {files.map((file, index) => <p key={index}>{index ? '本次' : '前次'}：{file.name} · 保存時間 {formatTime(file.dataset.exportedAt)} · {file.dataset.producer?.version ?? '版本未知'}</p>)}
     {busy && <p role="status">正在驗證檔案並比較原始內容…</p>}{error && <p role="alert">{error}</p>}
@@ -46,8 +47,8 @@ export function DatasetComparison({ disabled }: { disabled: boolean }) {
       {result.rangeWarnings.map(warning => <p className="notice" key={warning}>{warning}</p>)}
       {result.clinicalRulesChanged && <p className="notice">兩份檔案的判讀規則版本不同；本比較只比較原始內容，不把規則變更當作新的醫療結果。</p>}
       {result.producerChanged && <details><summary>產生版本不同</summary><pre>{JSON.stringify(files.map(file => file.dataset.producer), null, 2)}</pre></details>}
-      <button type="button" className="button secondary" onClick={() => downloadText(`${JSON.stringify({ schema: 'healthbank.dataset-diff.v1', comparison: result }, null, 2)}\n`, '健康映覽-資料包差異.json', 'application/json;charset=utf-8')}>下載全部差異（{result.differences.length} 組）</button>
-      <div className="health-data-pagination"><button type="button" className="button secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>上一頁差異</button><span>差異第 {page + 1}／{pages} 頁</span><button type="button" className="button secondary" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>下一頁差異</button></div>
+      <Button variant="secondary" onClick={() => downloadText(`${JSON.stringify({ schema: 'healthbank.dataset-diff.v1', comparison: result }, null, 2)}\n`, '健康映覽-資料包差異.json', 'application/json;charset=utf-8')}>下載全部差異（{result.differences.length} 組）</Button>
+      <div className="health-data-pagination"><Button variant="secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>上一頁差異</Button><span>差異第 {page + 1}／{pages} 頁</span><Button variant="secondary" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>下一頁差異</Button></div>
       {result.differences.slice(page * 50, (page + 1) * 50).map((row, index) => <details key={`${page}:${index}`}><summary>{row.category === 'laboratory' ? '檢驗結果' : categoryLabels.get(row.category) ?? row.category} · {kindLabels[row.kind]} · {row.date || '日期未提供'} · {row.title} · 前次 {row.before}／本次 {row.after} 筆</summary>
         <dl className="dataset-diff-fields">{datasetDifferenceFields(row).map((field, fieldIndex) => <div key={fieldIndex}><dt>{field.name}</dt><dd>{field.value || '未提供'}</dd></div>)}</dl></details>)}
     </>}

@@ -1,9 +1,11 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Checkbox, Input, Select } from 'antd';
 import { api, ApiError, isSessionInvalidation, readableError, type SupplementReport, type ReportResponse, type SessionMode, type DataFieldTerm } from './api';
 import { useAnalysis } from './AnalysisContext';
 import { MedicineTimeline } from './MedicineTimeline';
-import { dateLabel, downloadText, isObject } from './model';
+import { Button } from './components/ui/button.tsx';
+import { dateLabel, downloadText, formatTime, isObject } from './model';
 import { supplementReportJSON, UNKNOWN_DATASET_PRODUCER, type DatasetProducer } from './health-dataset';
 import { AcquisitionBatches } from './AcquisitionBatches';
 import { FullAcquisition } from './FullAcquisition';
@@ -58,7 +60,7 @@ function downloadBytes(bytes: Uint8Array, name: string, type: string) {
 export function SupplementaryData({ authenticated, onSessionExpired, initialDataset, onDatasetChange,
   catalog = DEFAULT_DATA_CATEGORIES, fieldTerms = [], onAttachmentDownloaded, archivedAttachments = {}, onFetchLaboratory, onBusyChange,
   datasetProducer = UNKNOWN_DATASET_PRODUCER, onBatchActiveChange, onBeginBatch,
-  imported = false, cached = false, disabled = false, laboratory, onOpenTrends,
+  imported = false, cached = false, disabled = false, laboratory, onOpenTrends, onLiveData,
   sessionMode = authenticated ? 'official' : imported ? 'import' : 'anonymous',
 }: {
   authenticated: boolean;
@@ -80,6 +82,8 @@ export function SupplementaryData({ authenticated, onSessionExpired, initialData
   laboratory?: ReportResponse;
   sessionMode?: SessionMode;
   onOpenTrends?: (date: string) => void;
+  // Called after live official data replaced part of a device-cache view.
+  onLiveData?: () => void;
 }) {
   const [snapshot, setSnapshot] = useState<HealthDataSnapshot>(() => initialDataset ?? emptyHealthData());
   const snapshotRef = useRef(snapshot);
@@ -98,6 +102,9 @@ export function SupplementaryData({ authenticated, onSessionExpired, initialData
   const [page, setPage] = useState(0);
   const [detailView, setDetailView] = useState<DetailView>(null);
   const [markedEvent, setMarkedEvent] = useState<{ id: string; date: string } | null>(null);
+  // Narrow screens fold the source directory behind one button once records
+  // exist, so they start right under it; wide screens always show it beside them.
+  const [directoryOpen, setDirectoryOpen] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const returnHistory = useRef<RecordReturnContext[]>([]);
   const pendingFocus = useRef<RecordFocusPlan | null>(null);
@@ -114,8 +121,21 @@ export function SupplementaryData({ authenticated, onSessionExpired, initialData
   const filtered = useMemo(() => filterHealthEvents(detailView ? events.filter(event =>
     event.category === detailView.category && event.parentReference === detailView.reference) : events, filter), [events, detailView, filter]);
   const institutions = useMemo(() => [...new Set(events.map(event => event.entry.institution).filter(Boolean))].toSorted(), [events]);
+  // Records are browsed by source, like the official site's menus: a source shows
+  // its count once read, and reading it is one tap away when logged in.
+  const eventCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const event of events) counts.set(event.category, (counts.get(event.category) ?? 0) + 1);
+    return counts;
+  }, [events]);
+  const selectedSource = filter.category ? displayCatalog.find(category => category.id === filter.category) : undefined;
+  const selectedReport = selectedSource ? snapshot.reports[selectedSource.id] : undefined;
+  const selectedState = selectedSource ? snapshot.states[selectedSource.id] : undefined;
   const allReports = useMemo(() => [...Object.values(snapshot.reports),
     ...Object.values(snapshot.details).flatMap(value => Object.values(value))], [snapshot]);
+  // The prescription comparison appears where medicine records are shown.
+  const hasMedicine = allReports.some(report => (!filter.category || report.category === filter.category) &&
+    report.entries.some(entry => entry.medicine));
   const groups = [...new Set(catalog.map(category => category.group))];
   const fieldEnglish = useMemo(() => new Map(fieldTerms.map(term => [term.label, term.label_en])), [fieldTerms]);
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -127,7 +147,7 @@ export function SupplementaryData({ authenticated, onSessionExpired, initialData
   const sourceWarnings = Object.values(snapshot.reports).filter(report => report.diagnostics?.some(diagnostic => diagnostic.severity === 'warning')).length;
   const pending = catalog.reduce((count, category) => count + categoryCoverage(snapshot, category.id).pendingCount, 0);
   const acquisitionDisabled = !authenticated || busy || disabled || batchActive || fullActive;
-  const activeFilterCount = Number(Boolean(filter.category)) + Number(Boolean(filter.institution)) + Number(Boolean(filter.from || filter.to)) + Number(!filter.includeUnknownDates);
+  const activeFilterCount = Number(Boolean(filter.institution)) + Number(Boolean(filter.from || filter.to)) + Number(!filter.includeUnknownDates);
   const laboratoryCoverage = laboratory ? laboratoryCoverageStatus(laboratory, sessionMode) : null;
   const selectedDetail = detailView ? snapshot.details[detailView.category]?.[detailView.reference] : undefined;
 
@@ -175,16 +195,19 @@ export function SupplementaryData({ authenticated, onSessionExpired, initialData
     markBusy(false); setMessage('已停止取得；完成的清單與明細仍保留，可接續未完成項目。');
   }
   async function run(mode: AcquisitionMode, categories: string[], query: HealthDataSnapshot['query'], withLaboratory = false) {
-    if (acquisitionDisabled) return;
+    // Opening another source replaces an earlier read in progress, like moving to
+    // another page of the official site; bulk reads still wait for idle.
+    if (!authenticated || disabled || batchActive || fullActive || busy && mode !== 'list') return;
     if (!validAcquisitionQuery(query)) { setError('請填寫完整的有效日期；起日不得晚於迄日。'); return; }
     if (categories.length === 0 && !withLaboratory) { setError('請至少選取一個資料類別。'); return; }
     controller.current?.abort();
     const current = new AbortController(); controller.current = current;
     markBusy(true); setError(''); setMessage(''); setProgress(null);
+    let live = false;
     try {
       if (withLaboratory && onFetchLaboratory) {
         setMessage('正在取得檢驗結果…');
-        try { await onFetchLaboratory(current.signal); setLabFailed(false); }
+        try { await onFetchLaboratory(current.signal); setLabFailed(false); live = true; }
         catch (failure) {
           if (aborted(current.signal) || controller.current !== current) return;
           // A parent generation change can precede React's unmount cleanup.
@@ -204,6 +227,12 @@ export function SupplementaryData({ authenticated, onSessionExpired, initialData
       if (aborted(current.signal) || controller.current !== current) return;
       if (result.expired) { expire(); return; }
       const failedLists = categories.filter(category => result.snapshot.states[category]?.status === 'failed').length;
+      if (live || failedLists < categories.length) onLiveData?.();
+      if (mode === 'list') {
+        // The opened list is its own feedback; only a failure needs words.
+        setMessage(failedLists ? '這個來源目前無法取得；先前已保留的內容不變，可稍後再試。' : '');
+        return;
+      }
       const missingDetails = categories.reduce((count, category) => count + categoryCoverage(result.snapshot, category).pendingCount, 0);
       setMessage(failedLists || missingDetails
         ? `本輪取得已結束：${failedLists} 個類別未成功更新、${missingDetails} 筆明細未取得；成功內容已保留，可接續重試。`
@@ -232,7 +261,8 @@ export function SupplementaryData({ authenticated, onSessionExpired, initialData
       const result = await api.supplementary(category, '', '', reference, current.signal);
       if (aborted(current.signal) || controller.current !== current) return;
       publish(replaceDetailReport(snapshotRef.current, category, reference, result));
-      enter(); setMessage('已取得明細。');
+      onLiveData?.();
+      enter(); setMessage('');
     } catch (failure) {
       if (!aborted(current.signal)) {
         if (classifyFailure(failure).expired) expire(); else setError(readableError(failure));
@@ -306,13 +336,25 @@ export function SupplementaryData({ authenticated, onSessionExpired, initialData
     if (management.current) management.current.open = false;
     setDetailView(null); setFilter({ ...INITIAL_FILTER, category }); setPage(0);
   }
+  // Opening a source shows what belongs there, like the official site: an
+  // unloaded source reads its own list now, and each detail waits until opened.
+  function openSource(category: string) {
+    showCategory(category); setDirectoryOpen(false);
+    if (!authenticated) return;
+    if (category === 'laboratory') {
+      if (!laboratory?.records.length && onFetchLaboratory) void run('list', [], { from: '', to: '' }, true);
+      return;
+    }
+    if (category && !snapshotRef.current.reports[category] && snapshotRef.current.states[category]?.status !== 'loading')
+      void run('list', [category], { from: '', to: '' });
+  }
   function changePage(next: number) { pendingFocus.current = { kind: 'heading' }; setPage(next); }
   function pagination(position: 'top' | 'bottom') {
     if (pageCount < 2) return null;
     return <nav className="health-data-pagination" aria-label={`醫療紀錄分頁（${position === 'top' ? '上方' : '下方'}）`}>
-      <button className="button secondary" type="button" disabled={currentPage === 0} onClick={() => changePage(currentPage - 1)}>上一頁</button>
+      <Button variant="secondary" disabled={currentPage === 0} onClick={() => changePage(currentPage - 1)}>上一頁</Button>
       <span>第 {currentPage + 1}／{pageCount} 頁 · 每頁最多 {PAGE_SIZE} 筆</span>
-      <button className="button secondary" type="button" disabled={currentPage + 1 >= pageCount} onClick={() => changePage(currentPage + 1)}>下一頁</button>
+      <Button variant="secondary" disabled={currentPage + 1 >= pageCount} onClick={() => changePage(currentPage + 1)}>下一頁</Button>
     </nav>;
   }
   function markEventDate(event: HealthEvent) {
@@ -325,35 +367,138 @@ export function SupplementaryData({ authenticated, onSessionExpired, initialData
     } catch (failure) { setError(readableError(failure)); }
   }
 
+  function sourceStatus(category: DataCategory): { text: string; tone: 'loaded' | 'empty' | 'idle' | 'loading' | 'failed' } {
+    if (category.id === 'laboratory') return laboratory?.records.length ? { text: `${laboratory.records.length} 筆`, tone: 'loaded' }
+      : { text: authenticated ? '點選讀取' : '未載入', tone: 'idle' };
+    const state = snapshot.states[category.id], report = snapshot.reports[category.id], count = eventCounts.get(category.id) ?? 0;
+    if (state?.status === 'loading') return { text: '讀取中…', tone: 'loading' };
+    if (state?.status === 'failed') return { text: report ? `${count} 筆 · 未能更新` : '無法取得', tone: 'failed' };
+    if (report) return { text: report.cache_provenance ? `${count} 筆 · 已保存` : `${count} 筆`, tone: count ? 'loaded' : 'empty' };
+    return { text: authenticated ? '點選讀取' : '未載入', tone: 'idle' };
+  }
+  // Without a login only sources with data can be shown; with one, every source
+  // the official site offers is listed and read when opened.
+  const directoryGroups = [...displayCatalog.filter(category => authenticated || eventCounts.has(category.id))
+    .reduce((groupsByName, category) => groupsByName.set(category.group, [...groupsByName.get(category.group) ?? [], category]), new Map<string, DataCategory[]>())];
+  const directoryShown = directoryOpen || events.length === 0;
+  const directoryToggle = !detailView && (events.length > 0 || authenticated) && <button type="button" className="directory-toggle"
+    aria-expanded={directoryShown} aria-controls="health-data-directory" onClick={() => setDirectoryOpen(!directoryShown)}>
+    <span className="directory-toggle-label">來源</span><b>{selectedSource ? selectedSource.label : '全部已載入紀錄'}</b>
+    <span className="directory-status">{filter.category ? eventCounts.get(filter.category) ?? 0 : events.length} 筆</span></button>;
+  const directory = !detailView && (events.length > 0 || authenticated) && <nav id="health-data-directory"
+    className={`health-data-directory${directoryShown ? '' : ' is-collapsed'}`} aria-label="醫療紀錄來源">
+    <button type="button" className="directory-item directory-all" aria-pressed={!filter.category} onClick={() => openSource('')}>
+      <span className="directory-label">全部已載入紀錄</span><span className="directory-status">{events.length} 筆</span></button>
+    {directoryGroups.map(([group, categories], index) => <details key={group} className="directory-group"
+      open={categories.some(category => category.id === filter.category || eventCounts.has(category.id)) ||
+        // Before anything is read, the first group of official sources is open as a starting point.
+        events.length === 0 && index === directoryGroups.findIndex(([, values]) => values.some(category => category.id !== 'laboratory')) || undefined}>
+      <summary>{group}<span className="directory-group-count">{categories.length} 個來源</span></summary>
+      <div className="directory-items">{categories.map(category => {
+        const status = sourceStatus(category);
+        return <button type="button" key={category.id} className={`directory-item tone-${status.tone}`} aria-pressed={filter.category === category.id}
+          onClick={() => openSource(category.id)}><span className="directory-label">{category.label}</span><span className="directory-status">{status.text}</span></button>;
+      })}</div>
+    </details>)}
+  </nav>;
+
   return <section className="panel analysis-tools supplementary health-data-workspace" aria-label="醫療資料工作區">
     <header><h2>查找醫療紀錄</h2></header>
-    {authenticated && <FullAcquisition catalog={catalog} selectedCategories={selectedCategories} includeLaboratory={includeLaboratory}
+    {cached ? <p className="health-data-notice">目前顯示這部裝置保存的資料。打開來源時可「取得最新清單」取代保存版本；保存時的明細連結已失效，未保存的明細須在取得最新清單後再開啟。</p> : imported ? <p className="health-data-notice">匯入資料；來源與完整性記載未經本次官方核對。</p> : !authenticated && sessionMode !== 'demo' && <p className="helper-text">可查看已取得紀錄；取得新資料需要官方登入。</p>}
+    {progress && <div className="health-data-progress" role="status"><span>{progress.phase === 'lists' ? '來源清單' : '逐筆明細'}：{progress.done}／{progress.total} · {catalog.find(category => category.id === progress.category)?.label ?? progress.category}{progress.failed ? ` · ${progress.failed} 筆待重試` : ''}</span><progress max={Math.max(1, progress.total)} value={progress.done} aria-label={progress.phase === 'lists' ? '清單取得進度' : '明細取得進度'} /></div>}
+    {message && <p role="status">{message}</p>}
+    {error && <p className="error-text" role="alert">{error}</p>}
+    <div className="health-data-browser">
+    {directoryToggle}
+    {directory}
+    <section className="health-data-events" aria-label="所有醫療紀錄">
+      <h3 ref={recordsHeading} tabIndex={-1}>{detailView ? '所選紀錄的明細' : selectedSource ? selectedSource.label : '全部已載入紀錄'}</h3>
+      {!detailView && selectedSource && selectedSource.id !== 'laboratory' && (selectedReport || selectedState?.status === 'failed') && <div className="health-data-source-head">
+        <span className="helper-text">{selectedReport?.cache_provenance ? cacheProvenanceText(selectedReport.cache_provenance)
+          : selectedReport ? `取得時間 ${formatTime(selectedReport.fetched_at)}` : '這個來源目前無法取得。'}</span>
+        {authenticated && <Button variant="secondary" disabled={disabled || batchActive || fullActive || selectedState?.status === 'loading'}
+          onClick={() => { void run('list', [selectedSource.id], { from: '', to: '' }); }}>{selectedReport?.cache_provenance ? '取得最新清單（取代保存版本）' : '重新整理此來源'}</Button>}
+      </div>}
+      {detailView && <div className="health-data-actions"><Button variant="secondary" onClick={returnToRecord}>返回上一層紀錄</Button><Button variant="secondary" disabled={acquisitionDisabled} onClick={() => { const category = detailView.category; showCategory(category); void run('refresh', [category], { from: '', to: '' }); }}>重新取得此來源與明細</Button></div>}
+      {selectedDetail?.diagnostics && selectedDetail.diagnostics.length > 0 && <ul className="health-data-source-diagnostics" aria-label="所選明細的來源回應說明">{selectedDetail.diagnostics.map((diagnostic, index) => <li key={`${diagnostic.code}:${diagnostic.section}:${index}`} className={diagnostic.severity === 'warning' ? 'error-text' : 'helper-text'}>{diagnostic.severity === 'warning' ? '來源提醒：' : ''}{diagnostic.message}</li>)}</ul>}
+      <label className="field health-data-search">搜尋紀錄<Input aria-label="搜尋紀錄" type="search" allowClear value={filter.text} placeholder="藥品、檢查、原文或院所" onChange={event => updateFilter({ text: event.target.value })} /></label>
+      <details className="health-data-display-options" ref={filterOptions}><summary>類別、院所與日期篩選{activeFilterCount ? `（已套用 ${activeFilterCount} 項）` : ''}</summary>
+      <div className="scenario-controls">
+        <label className="field">顯示類別<Select aria-label="顯示類別" style={{ width: '100%' }} value={filter.category || null} placeholder="所有已取得類別" allowClear onChange={(value?: string) => updateFilter({ category: value ?? '' })} options={displayCatalog.map(category => ({ value: category.id, label: category.label }))} /></label>
+        <label className="field">顯示院所<Select aria-label="顯示院所" style={{ width: '100%' }} value={filter.institution || null} placeholder="所有院所" allowClear onChange={(value?: string) => updateFilter({ institution: value ?? '' })} options={institutions.map(institution => ({ value: institution, label: institution }))} /></label>
+      </div>
+      <div className="scenario-controls"><label className="field">顯示起日<input type="date" value={filter.from} onChange={event => updateFilter({ from: event.target.value })} /></label><label className="field">顯示迄日<input type="date" value={filter.to} onChange={event => updateFilter({ to: event.target.value })} /></label>
+        <Checkbox className="checkbox-label" checked={filter.includeUnknownDates} onChange={event => updateFilter({ includeUnknownDates: event.target.checked })}>保留日期不明紀錄</Checkbox></div>
+      <p className="helper-text">顯示篩選只改變目前畫面，不會重新查詢或刪除已取得資料；完整資料包保留所有已取得內容。</p>
+      </details>
+      {(filter.text || activeFilterCount > 0) && <Button variant="ghost" onClick={() => updateFilter({ ...INITIAL_FILTER, category: filter.category })}>清除顯示篩選</Button>}
+      <p role="status">{filter.text || activeFilterCount > 0 ? `符合條件 ${filtered.length} 筆` : `共 ${filtered.length} 筆`}</p>
+      {hasMedicine && <details className="health-data-medication"><summary>同藥品處方時間比較</summary><MedicineTimeline reports={allReports} onDate={date => analysis?.setSelectedDate(date)} onOpenTrends={onOpenTrends} /><p className="helper-text">官方處方、給藥日數、續領事件與實際服用是不同資訊。未知日數不推算停藥日期，未知劑量不畫每日服用曲線。</p></details>}
+      {pagination('top')}
+      <div className="health-data-event-list">{filtered.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE).map(event => {
+        const entry = event.entry;
+        const hasDetail = event.detailReference && Object.hasOwn(snapshot.details[event.category] ?? {}, event.detailReference);
+        const headline = eventHeadline(event);
+        return <details key={event.id} className="health-data-event" ref={element => { if (element) recordElements.current.set(event.id, element); else recordElements.current.delete(event.id); }}><summary>
+          <span className="health-data-event-date"><span>{sourceDateLabel(event.category === 'laboratory' ? 'examination' : entry.date_role)}</span><b>{event.date ? dateLabel(event.date) : entry.date || '未提供日期'}</b></span>
+          <span className="health-data-event-main"><strong>{entry.title}</strong>{headline && <span className="health-data-event-headline">{headline}</span>}<span className="health-data-event-meta">{entry.institution || '未提供院所'}</span></span>
+          <small className="health-data-event-category">{event.categoryLabel}{event.parentReference ? ' · 明細紀錄' : ''}{event.categoryLabelEn && <span className="terminology-english" lang="en">{event.categoryLabelEn}</span>}</small>
+        </summary>
+          <p className="helper-text">{entry.source} · {sourceOriginLabel(entry.origin)}{entry.end_date ? ` · ${sourceDateLabel(entry.end_date_role)} ${entry.end_date}` : ''}{event.date && event.date !== entry.date ? ` · 原始日期 ${entry.date}` : ''}</p>
+          {event.parentReference && <p className="helper-text">這筆內容由所選來源紀錄的明細取得；相同日期的其他資料不會自動被當作同次就醫。</p>}
+          {entry.medicine && <p>藥品：{entry.medicine.name || entry.medicine.code} · 代碼 {entry.medicine.code || '未提供'} · 給藥日數 {entry.medicine.days || '未提供'} · 原始數量 {entry.medicine.quantity || '未提供'}（單位未確認）</p>}
+          <dl>{entry.fields.map((field, ordinal) => <div key={`${ordinal}:${field.name}`}><dt>{field.name}{fieldEnglish.get(field.name) && <span className="terminology-english" lang="en">{fieldEnglish.get(field.name)}</span>}</dt><dd>{field.value}{field.unit ? ` ${field.unit}` : ''}</dd></div>)}</dl>
+          <div className="health-data-actions">{event.detailReference && <Button variant="secondary" data-detail-trigger="detail" disabled={busy || !hasDetail && (acquisitionDisabled || !/^[a-f0-9]{48}$/.test(event.detailReference))} onClick={() => { void openDetail(event); }}>查看明細</Button>}
+            {hasDetail && /^[a-f0-9]{48}$/.test(event.detailReference) && <Button variant="ghost" data-detail-trigger="refresh" disabled={acquisitionDisabled} onClick={() => { void openDetail(event, true); }}>更新這筆明細</Button>}
+            {event.date && <Button variant="ghost" onClick={() => markEventDate(event)}>在檢驗趨勢標示日期</Button>}
+          </div>
+          {markedEvent?.id === event.id && <div className="health-data-date-feedback"><p role="status">已標示 {dateLabel(markedEvent.date)}。{laboratory?.records.some(record => record.exam_date === markedEvent.date) ? '可在趨勢查看當日檢驗；同日不代表同次採檢。' : '目前未取得當日檢驗結果。'}</p>{onOpenTrends && <Button variant="secondary" onClick={() => { analysis?.setSelectedDate(markedEvent.date); onOpenTrends(markedEvent.date); }}>前往檢驗趨勢</Button>}</div>}
+          {entry.attachments && entry.attachments.length > 0 && <div className="health-data-attachments"><h4>原始附件</h4>{entry.attachments.map(attachment => <div key={attachment.id}><span>{attachment.name}</span><div className="health-data-actions">
+            {archivedAttachments[`${event.category}:${attachment.id}`] ? <Button variant="secondary" onClick={() => { void downloadAttachment(event, attachment); }}>下載資料包內附件</Button> : authenticated && /^[a-f0-9]{48}$/.test(attachment.id) ? <>
+              <a className="button secondary" href={attachmentURL(event.category, attachment.id)} download={attachment.name}>另存原始檔</a>
+              {onAttachmentDownloaded && (!attachment.size || attachment.size <= MAX_EMBEDDED_ATTACHMENT) && <Button variant="secondary" disabled={acquisitionDisabled} onClick={() => { void downloadAttachment(event, attachment); }}>下載並加入資料包</Button>}
+            </> : <span className="helper-text">資料包未內含檔案；原工作階段的下載連結已失效。</span>}
+          </div></div>)}<p className="helper-text">另存原始檔由瀏覽器管理；只有選擇加入資料包且成功讀取的附件，才能隨資料包再次開啟。</p></div>}
+          {entry.document_actions && entry.document_actions.length > 0 && <div className="health-data-actions">{entry.document_actions.map(action => <Button variant="secondary" key={action.id} disabled={acquisitionDisabled || !/^[a-f0-9]{48}$/.test(action.id)} onClick={() => { void prepareDocument(event.category, action.id); }}>{action.name}</Button>)}</div>}
+        </details>;
+      })}</div>
+      {pagination('bottom')}
+      {filtered.length === 0 && <p className="health-data-empty">{filter.text || activeFilterCount > 0 ? '目前顯示條件沒有符合的紀錄，可清除篩選查看。'
+        : selectedState?.status === 'loading' ? '正在讀取這個來源…'
+        : selectedState?.status === 'failed' ? '這個來源目前無法取得，可稍後再試。'
+        : selectedSource && (selectedReport || selectedSource.id === 'laboratory' && laboratory?.fetched_at) ? '這個來源目前沒有紀錄。沒有紀錄不代表沒有就醫或檢查。'
+        : authenticated ? '請在來源目錄選擇要查看的資料；點選後才向健保署讀取該來源。'
+        : '尚未取得可顯示的紀錄。請登入健保署，或匯入先前下載的完整資料包。'}</p>}
+    </section>
+    </div>
+    <section className="health-data-advanced" aria-labelledby="health-data-advanced-title">
+      <h3 id="health-data-advanced-title">一次取得、原始檔與資料包</h3>
+      <p className="helper-text">日常查閱只要點選來源與紀錄，就會即時向健保署讀取該處的內容。需要一次取得多個來源、完整備份或保存原始檔時，再使用以下功能。</p>
+    {/* A device-cache view holds retired official handles: whole-source acquisition
+        stays unavailable there; opening one source reads a fresh list instead. */}
+    {authenticated && !cached && <FullAcquisition catalog={catalog} selectedCategories={selectedCategories} includeLaboratory={includeLaboratory}
       producer={datasetProducer} disabled={disabled || batchActive || busy && !fullActive} getSnapshot={() => snapshotRef.current}
       fetchLaboratory={onFetchLaboratory} classifyFailure={classifyFailure} onPublish={publish} onBegin={onBeginBatch} onBusyChange={markBusy} onSessionExpired={expire}
       onActiveChange={active => {
         setFullActive(active); onBatchActiveChange?.(active);
         if (active) { setProgress(null); setMessage(''); setError(''); }
       }} />}
-    {authenticated && <div className="health-data-actions">
-      <button className="button secondary" type="button" disabled={acquisitionDisabled} onClick={() => { void run('refresh', selectedCategories, { from: '', to: '' }, includeLaboratory); }}>{allSourcesSelected ? '取得全部清單與明細' : '取得所選來源的全部年度清單與明細'}</button>
-      {(queried > 0 || labFailed) && <button className="button secondary" type="button" disabled={acquisitionDisabled} onClick={() => { void run('resume', selectedCategories, snapshot.query, includeLaboratory && labFailed); }}>接續未完成項目</button>}
-      {busy && !batchActive && !fullActive && <button className="button secondary" type="button" onClick={cancel}>停止取得</button>}
+    {authenticated && !cached && <div className="health-data-actions">
+      <Button variant="secondary" disabled={acquisitionDisabled} onClick={() => { void run('refresh', selectedCategories, { from: '', to: '' }, includeLaboratory); }}>{allSourcesSelected ? '取得全部清單與明細' : '取得所選來源的全部年度清單與明細'}</Button>
+      {(queried > 0 || labFailed) && <Button variant="secondary" disabled={acquisitionDisabled} onClick={() => { void run('resume', selectedCategories, snapshot.query, includeLaboratory && labFailed); }}>接續未完成項目</Button>}
+      {busy && !batchActive && !fullActive && <Button variant="secondary" onClick={cancel}>停止取得</Button>}
     </div>}
-    {cached ? <p className="health-data-notice">裝置快取：可查看已保存的清單、明細與附件；未保存的明細或原始檔不會假裝存在。請先清除舊資料並重新取得，再使用官方連線補取。</p> : imported ? <p className="health-data-notice">匯入資料；來源與完整性記載未經本次官方核對。</p> : !authenticated && sessionMode !== 'demo' && <p className="helper-text">可查看已取得紀錄；取得新資料需要官方登入。</p>}
-    {progress && <div className="health-data-progress" role="status"><span>{progress.phase === 'lists' ? '來源清單' : '逐筆明細'}：{progress.done}／{progress.total} · {catalog.find(category => category.id === progress.category)?.label ?? progress.category}{progress.failed ? ` · ${progress.failed} 筆待重試` : ''}</span><progress max={Math.max(1, progress.total)} value={progress.done} aria-label={progress.phase === 'lists' ? '清單取得進度' : '明細取得進度'} /></div>}
-    {message && <p role="status">{message}</p>}
-    {error && <p className="error-text" role="alert">{error}</p>}
     <details className="health-data-management" ref={management}><summary>來源狀態與查詢範圍 · {queried}／{catalog.length} 個來源已回應{pending ? ` · ${pending} 筆明細待取得` : ''}{failures ? ` · ${failures} 個來源失敗` : ''}{sourceWarnings ? ` · ${sourceWarnings} 個清單回應需確認` : ''}</summary>
     <p className="helper-text">預設要求全部可查年度及類型；沒有日期搜尋的來源，保留官方實際回傳範圍。只查近期的來源會個別標示。「完整取得」可集中保存原始檔；下方仍可逐項取得與下載。</p>
     <details className="health-data-options"><summary>選擇來源與查詢期間</summary>
-      {onFetchLaboratory && <label className="checkbox-label"><input type="checkbox" checked={includeLaboratory} disabled={busy || batchActive || fullActive} onChange={event => setIncludeLaboratory(event.target.checked)} />一併取得全部檢驗結果</label>}
-      <div className="health-data-actions"><button className="button secondary" type="button" disabled={busy || batchActive || fullActive} onClick={() => setExcluded(new Set())}>選取所有來源</button><button className="button secondary" type="button" disabled={busy || batchActive || fullActive} onClick={() => setExcluded(new Set(catalog.map(category => category.id)))}>清除來源選取</button></div>
+      {onFetchLaboratory && <Checkbox className="checkbox-label" checked={includeLaboratory} disabled={busy || batchActive || fullActive} onChange={event => setIncludeLaboratory(event.target.checked)}>一併取得全部檢驗結果</Checkbox>}
+      <div className="health-data-actions"><Button variant="secondary" disabled={busy || batchActive || fullActive} onClick={() => setExcluded(new Set())}>選取所有來源</Button><Button variant="secondary" disabled={busy || batchActive || fullActive} onClick={() => setExcluded(new Set(catalog.map(category => category.id)))}>清除來源選取</Button></div>
       {groups.map(group => <fieldset className="health-data-category-group" key={group}><legend>{group}</legend><div className="health-data-category-grid">
-        {catalog.filter(category => category.group === group).map(category => <label className="checkbox-label" key={category.id}><input type="checkbox" disabled={busy || batchActive || fullActive} checked={!excluded.has(category.id)} onChange={event => setExcluded(previous => { const next = new Set(previous); if (event.target.checked) next.delete(category.id); else next.add(category.id); return next; })} /><span>{category.label}{category.label_en && <span className="terminology-english" lang="en">{category.label_en}</span>}<small>{category.range_mode === 'date_search' ? '支援日期搜尋' : '官方可回傳範圍'}</small></span></label>)}
+        {catalog.filter(category => category.group === group).map(category => <Checkbox className="checkbox-label" key={category.id} disabled={busy || batchActive || fullActive} checked={!excluded.has(category.id)} onChange={event => setExcluded(previous => { const next = new Set(previous); if (event.target.checked) next.delete(category.id); else next.add(category.id); return next; })}><span>{category.label}{category.label_en && <span className="terminology-english" lang="en">{category.label_en}</span>}<small>{category.range_mode === 'date_search' ? '支援日期搜尋' : '官方可回傳範圍'}</small></span></Checkbox>)}
       </div></fieldset>)}
       <form className="health-data-custom-range" onSubmit={event => { event.preventDefault(); void run('refresh', selectedCategories, { from: fromDraft, to: toDraft }, false); }}>
         <h3>另外指定取得期間</h3><p className="helper-text">只套用支援日期搜尋的來源。修改欄位不會清除資料或改變顯示篩選；送出後才查詢。檢驗結果的指定期間請在檢驗頁操作。</p>
-        <div className="scenario-controls"><label className="field">取得起日<input type="date" required min="1912-01-01" max="2200-12-31" value={fromDraft} disabled={busy} onChange={event => setFromDraft(event.target.value)} /></label><label className="field">取得迄日<input type="date" required min={fromDraft || '1912-01-01'} max="2200-12-31" value={toDraft} disabled={busy} onChange={event => setToDraft(event.target.value)} /></label><button type="submit" className="button secondary" disabled={acquisitionDisabled}>取得指定期間</button></div>
+        <div className="scenario-controls"><label className="field">取得起日<input type="date" required min="1912-01-01" max="2200-12-31" value={fromDraft} disabled={busy} onChange={event => setFromDraft(event.target.value)} /></label><label className="field">取得迄日<input type="date" required min={fromDraft || '1912-01-01'} max="2200-12-31" value={toDraft} disabled={busy} onChange={event => setToDraft(event.target.value)} /></label><Button type="submit" variant="secondary" disabled={acquisitionDisabled}>取得指定期間</Button></div>
       </form>
     </details>
     <details className="health-data-coverage"><summary>逐來源清單、明細與重試</summary>
@@ -371,17 +516,17 @@ export function SupplementaryData({ authenticated, onSessionExpired, initialData
           </>}
           {state?.error && <p className="error-text">{state.error}{report ? '；保留上次成功內容。' : ''}</p>}
           {coverage.failedCount > 0 && <details><summary>明細失敗原因</summary>{Object.entries(state?.detail_errors ?? {}).map(([reference, reason], index) => <p className="error-text" key={reference}>第 {index + 1} 筆：{reason}</p>)}</details>}
-          <div className="health-data-actions"><button className="button secondary" type="button" disabled={acquisitionDisabled} onClick={() => { void run('refresh', [category.id], { from: '', to: '' }); }}>{report ? '重新取得此來源' : '取得此來源'}</button>
-            {report && <button className="button quiet" type="button" onClick={() => showCategory(category.id)}>查看紀錄</button>}
-            {coverage.pendingCount > 0 && <button className="button secondary" type="button" disabled={acquisitionDisabled} onClick={() => { void run('resume', [category.id], snapshot.query); }}>接續此來源明細</button>}
-            {report && <button className="button quiet" type="button" onClick={() => exportSource(report)}>匯出此清單</button>}
+          <div className="health-data-actions"><Button variant="secondary" disabled={acquisitionDisabled} onClick={() => { void run('refresh', [category.id], { from: '', to: '' }); }}>{report ? '重新取得此來源' : '取得此來源'}</Button>
+            {report && <Button variant="ghost" onClick={() => showCategory(category.id)}>查看紀錄</Button>}
+            {coverage.pendingCount > 0 && !report?.cache_provenance && <Button variant="secondary" disabled={acquisitionDisabled} onClick={() => { void run('resume', [category.id], snapshot.query); }}>接續此來源明細</Button>}
+            {report && <Button variant="ghost" onClick={() => exportSource(report)}>匯出此清單</Button>}
           </div></article>;
       })}</div>
       <p className="helper-text">「尚未查詢」、「已回應 0 筆」與「更新失敗」意義不同；沒有取得紀錄不能解讀為沒有就醫。相同紀錄可能出現在不同來源，均保留，不把來源筆數當成就醫次數。</p>
     </details>
     </details>
 
-    {authenticated && <AcquisitionBatches catalog={catalog} selectedCategories={selectedCategories} includeLaboratory={includeLaboratory}
+    {authenticated && !cached && <AcquisitionBatches catalog={catalog} selectedCategories={selectedCategories} includeLaboratory={includeLaboratory}
       onIncludeLaboratoryChange={setIncludeLaboratory} entryAllowanceFor={categories => batchEntryAllowance(snapshotRef.current, categories)} producer={datasetProducer}
       disabled={disabled || fullActive || busy && !batchActive} fetchLaboratory={onFetchLaboratory} classifyFailure={classifyFailure}
       onPublish={(next, categories) => publish(replaceBatchCategories(snapshotRef.current, next, categories))}
@@ -392,53 +537,31 @@ export function SupplementaryData({ authenticated, onSessionExpired, initialData
       onActiveChange={active => { setBatchActive(active); onBatchActiveChange?.(active); }}
       onBusyChange={markBusy} onSessionExpired={expire} />}
 
-    <section className="health-data-events" aria-label="所有醫療紀錄">
-      <h3 ref={recordsHeading} tabIndex={-1}>{detailView ? '所選紀錄的明細' : '跨來源醫療紀錄'}</h3>
-      {detailView && <div className="health-data-actions"><button className="button secondary" type="button" onClick={returnToRecord}>返回上一層紀錄</button><button className="button secondary" type="button" disabled={acquisitionDisabled} onClick={() => { const category = detailView.category; showCategory(category); void run('refresh', [category], { from: '', to: '' }); }}>重新取得此來源與明細</button></div>}
-      {selectedDetail?.diagnostics && selectedDetail.diagnostics.length > 0 && <ul className="health-data-source-diagnostics" aria-label="所選明細的來源回應說明">{selectedDetail.diagnostics.map((diagnostic, index) => <li key={`${diagnostic.code}:${diagnostic.section}:${index}`} className={diagnostic.severity === 'warning' ? 'error-text' : 'helper-text'}>{diagnostic.severity === 'warning' ? '來源提醒：' : ''}{diagnostic.message}</li>)}</ul>}
-      <label className="field health-data-search">搜尋紀錄<input type="search" value={filter.text} placeholder="藥品、檢查、原文或院所" onChange={event => updateFilter({ text: event.target.value })} /></label>
-      <details className="health-data-display-options" ref={filterOptions}><summary>類別、院所與日期篩選{activeFilterCount ? `（已套用 ${activeFilterCount} 項）` : ''}</summary>
-      <div className="scenario-controls">
-        <label className="field">顯示類別<select value={filter.category} onChange={event => updateFilter({ category: event.target.value })}><option value="">所有已取得類別</option>{displayCatalog.map(category => <option value={category.id} key={category.id}>{category.label}</option>)}</select></label>
-        <label className="field">顯示院所<select value={filter.institution} onChange={event => updateFilter({ institution: event.target.value })}><option value="">所有院所</option>{institutions.map(institution => <option key={institution} value={institution}>{institution}</option>)}</select></label>
-      </div>
-      <div className="scenario-controls"><label className="field">顯示起日<input type="date" value={filter.from} onChange={event => updateFilter({ from: event.target.value })} /></label><label className="field">顯示迄日<input type="date" value={filter.to} onChange={event => updateFilter({ to: event.target.value })} /></label>
-        <label className="checkbox-label"><input type="checkbox" checked={filter.includeUnknownDates} onChange={event => updateFilter({ includeUnknownDates: event.target.checked })} />保留日期不明紀錄</label></div>
-      <p className="helper-text">顯示篩選只改變目前畫面，不會重新查詢或刪除已取得資料；完整資料包保留所有已取得內容。</p>
-      </details>
-      {(filter.text || activeFilterCount > 0) && <button className="button quiet" type="button" onClick={() => updateFilter(INITIAL_FILTER)}>清除顯示篩選</button>}
-      <p role="status">顯示 {filtered.length}／{events.length} 筆來源紀錄 · 第 {currentPage + 1}／{pageCount} 頁</p>
-      <details className="health-data-medication"><summary>同藥品處方時間比較</summary><MedicineTimeline reports={allReports} onDate={date => analysis?.setSelectedDate(date)} onOpenTrends={onOpenTrends} /><p className="helper-text">官方處方、給藥日數、續領事件與實際服用是不同資訊。未知日數不推算停藥日期，未知劑量不畫每日服用曲線。</p></details>
-      {pagination('top')}
-      <div className="health-data-event-list">{filtered.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE).map(event => {
-        const entry = event.entry;
-        const hasDetail = event.detailReference && Object.hasOwn(snapshot.details[event.category] ?? {}, event.detailReference);
-        return <details key={event.id} className="health-data-event" ref={element => { if (element) recordElements.current.set(event.id, element); else recordElements.current.delete(event.id); }}><summary><span>{sourceDateLabel(event.category === 'laboratory' ? 'examination' : entry.date_role)}：{event.date ? dateLabel(event.date) : entry.date || '未提供日期'}</span><strong>{entry.title}</strong><span>{entry.institution || '未提供院所'}</span><small>{event.categoryLabel} · {event.parentReference ? '明細紀錄' : '來源清單'}{event.categoryLabelEn && <span className="terminology-english" lang="en">{event.categoryLabelEn}</span>}</small></summary>
-          <p className="helper-text">{entry.source} · {sourceOriginLabel(entry.origin)}{entry.end_date ? ` · ${sourceDateLabel(entry.end_date_role)} ${entry.end_date}` : ''}{event.date && event.date !== entry.date ? ` · 原始日期 ${entry.date}` : ''}</p>
-          {event.parentReference && <p className="helper-text">這筆內容由所選來源紀錄的明細取得；相同日期的其他資料不會自動被當作同次就醫。</p>}
-          {entry.medicine && <p>藥品：{entry.medicine.name || entry.medicine.code} · 代碼 {entry.medicine.code || '未提供'} · 給藥日數 {entry.medicine.days || '未提供'} · 原始數量 {entry.medicine.quantity || '未提供'}（單位未確認）</p>}
-          <dl>{entry.fields.map((field, ordinal) => <div key={`${ordinal}:${field.name}`}><dt>{field.name}{fieldEnglish.get(field.name) && <span className="terminology-english" lang="en">{fieldEnglish.get(field.name)}</span>}</dt><dd>{field.value}{field.unit ? ` ${field.unit}` : ''}</dd></div>)}</dl>
-          <div className="health-data-actions">{event.detailReference && <button className="button secondary" type="button" data-detail-trigger="detail" disabled={busy || !hasDetail && (acquisitionDisabled || !/^[a-f0-9]{48}$/.test(event.detailReference))} onClick={() => { void openDetail(event); }}>{hasDetail ? '查看已取得明細' : '取得此筆明細'}</button>}
-            {hasDetail && /^[a-f0-9]{48}$/.test(event.detailReference) && <button className="button quiet" type="button" data-detail-trigger="refresh" disabled={acquisitionDisabled} onClick={() => { void openDetail(event, true); }}>更新這筆明細</button>}
-            {event.date && <button className="button quiet" type="button" onClick={() => markEventDate(event)}>在檢驗趨勢標示日期</button>}
-          </div>
-          {markedEvent?.id === event.id && <div className="health-data-date-feedback"><p role="status">已標示 {dateLabel(markedEvent.date)}。{laboratory?.records.some(record => record.exam_date === markedEvent.date) ? '可在趨勢查看當日檢驗；同日不代表同次採檢。' : '目前未取得當日檢驗結果。'}</p>{onOpenTrends && <button className="button secondary" type="button" onClick={() => { analysis?.setSelectedDate(markedEvent.date); onOpenTrends(markedEvent.date); }}>前往檢驗趨勢</button>}</div>}
-          {entry.attachments && entry.attachments.length > 0 && <div className="health-data-attachments"><h4>原始附件</h4>{entry.attachments.map(attachment => <div key={attachment.id}><span>{attachment.name}</span><div className="health-data-actions">
-            {archivedAttachments[`${event.category}:${attachment.id}`] ? <button className="button secondary" type="button" onClick={() => { void downloadAttachment(event, attachment); }}>下載資料包內附件</button> : authenticated && /^[a-f0-9]{48}$/.test(attachment.id) ? <>
-              <a className="button secondary" href={attachmentURL(event.category, attachment.id)} download={attachment.name}>另存原始檔</a>
-              {onAttachmentDownloaded && (!attachment.size || attachment.size <= MAX_EMBEDDED_ATTACHMENT) && <button className="button secondary" type="button" disabled={acquisitionDisabled} onClick={() => { void downloadAttachment(event, attachment); }}>下載並加入資料包</button>}
-            </> : <span className="helper-text">資料包未內含檔案；原工作階段的下載連結已失效。</span>}
-          </div></div>)}<p className="helper-text">另存原始檔由瀏覽器管理；只有選擇加入資料包且成功讀取的附件，才能隨資料包再次開啟。</p></div>}
-          {entry.document_actions && entry.document_actions.length > 0 && <div className="health-data-actions">{entry.document_actions.map(action => <button className="button secondary" type="button" key={action.id} disabled={acquisitionDisabled || !/^[a-f0-9]{48}$/.test(action.id)} onClick={() => { void prepareDocument(event.category, action.id); }}>{action.name}</button>)}</div>}
-        </details>;
-      })}</div>
-      {pagination('bottom')}
-      {filtered.length === 0 && <p>{events.length ? '目前顯示條件沒有符合的紀錄，可清除篩選查看。' : '尚未取得可顯示的紀錄。請登入取得，或匯入先前下載的完整資料包。'}</p>}
     </section>
   </section>;
 }
 
-export function CoverageSummary({ report, mode = 'anonymous' }: { report: ReportResponse; mode?: SessionMode }) {
+// The value people scan a record list for, shown without opening the record: a
+// laboratory result with its unit, a medicine's days and raw quantity, or the
+// first source fields. Source text stays verbatim; nothing is inferred.
+function eventHeadline(event: HealthEvent): string {
+  const { entry } = event;
+  if (event.category === 'laboratory') {
+    const result = entry.fields.find(field => field.name === '原始結果');
+    return result?.value.trim() ? `${result.value}${result.unit ? ` ${result.unit}` : ''}` : '';
+  }
+  if (entry.medicine && (entry.medicine.days || entry.medicine.quantity)) {
+    return [entry.medicine.days && `給藥 ${entry.medicine.days} 日`, entry.medicine.quantity && `原始數量 ${entry.medicine.quantity}`].filter(Boolean).join(' · ');
+  }
+  return entry.fields.filter(field => field.value.trim() && field.value !== entry.title).slice(0, 2)
+    .map(field => `${field.name}：${field.value}${field.unit ? ` ${field.unit}` : ''}`).join('　');
+}
+
+// One compact notice above each laboratory view (2026-11-03). It used to be up
+// to four separate boxes (official query, coverage, each warning, incompleteness)
+// that pushed the data below the first screen. The query headline and every
+// warning stay visible; the year breakdown and explanations sit under 資料範圍.
+export function DataScopeNotice({ report, mode = 'anonymous', warnings }: { report: ReportResponse; mode?: SessionMode; warnings: string[] }) {
   const coverage = laboratoryCoverageStatus(report, mode);
   const counts = new Map<string, number>();
   let earliest = '', latest = '', unknown = 0;
@@ -448,11 +571,24 @@ export function CoverageSummary({ report, mode = 'anonymous' }: { report: Report
     if (!earliest || record.exam_date < earliest) earliest = record.exam_date;
     if (!latest || record.exam_date > latest) latest = record.exam_date;
   }
-  if (!report.records.length) return null;
-  return <details className="panel analysis-tools"><summary>資料範圍</summary>
-    <p>已取得：{dateLabel(earliest)} — {dateLabel(latest)} · {report.records.length} 筆。</p>
-    <p className={coverage.kind === 'mismatch' ? 'error-text' : undefined}>{coverage.summary}</p>
-    <p>{[...counts.entries()].toSorted(([a], [b]) => b.localeCompare(a)).map(([year, count]) => `${year}年：${count}筆`).join('；')}{unknown ? `；日期不明：${unknown}筆` : ''}</p>
-    <small>未列出的年度表示目前沒有取得該年度結果，不表示沒有做過檢查。同日多筆均保留，不以筆數推定檢查次數。</small>
-  </details>;
+  const query = report.official_query;
+  const incomplete = !report.complete && !query && report.records.length > 0;
+  if (!report.records.length && !query && !warnings.length) return null;
+  const cautions = [...new Set(warnings)];
+  return <section className={`data-scope-notice${cautions.length || incomplete || coverage.kind === 'mismatch' ? ' has-cautions' : ''}`} aria-label="資料範圍與提醒">
+    {query && <p className="data-scope-query"><strong>本次取得 {report.records.length} 筆原始結果</strong>
+      <span>{query.mode === 'all_history' ? '全部歷史查詢' : '自訂期間查詢'} · 送出範圍 {dateLabel(query.start_date)}～{dateLabel(query.end_date)}</span>
+      <span className={coverage.kind === 'mismatch' ? 'error-text' : undefined}>{coverage.summary}</span></p>}
+    {(cautions.length > 0 || incomplete) && <ul className="data-scope-cautions">
+      {cautions.map((warning, index) => <li key={`${warning}-${index}`}>{warning}</li>)}
+      {incomplete && <li>目前資料可能不完整。比較表僅呈現已取得的紀錄；缺少的日期不表示未曾檢驗。</li>}
+    </ul>}
+    {report.records.length > 0 && <details className="data-scope-details"><summary><span>資料範圍</span><span className="data-scope-range">{dateLabel(earliest)} — {dateLabel(latest)} · {report.records.length} 筆</span></summary>
+      <p>已取得：{dateLabel(earliest)} — {dateLabel(latest)} · {report.records.length} 筆。</p>
+      <p className={coverage.kind === 'mismatch' ? 'error-text' : undefined}>{coverage.summary}</p>
+      <p>{[...counts.entries()].toSorted(([a], [b]) => b.localeCompare(a)).map(([year, count]) => `${year}年：${count}筆`).join('；')}{unknown ? `；日期不明：${unknown}筆` : ''}</p>
+      {query?.mode === 'all_history' && <p className="helper-text">全部歷史從民國1年起查詢；實際可提供的歷史資料依健康存摺，這不是官方資料最早年度。</p>}
+      <small>未列出的年度表示目前沒有取得該年度結果，不表示沒有做過檢查。同日多筆均保留，不以筆數推定檢查次數。</small>
+    </details>}
+  </section>;
 }

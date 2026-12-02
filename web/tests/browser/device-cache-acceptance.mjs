@@ -121,7 +121,7 @@ export async function runDeviceCacheAcceptance({ createContext, baseURL, evidenc
       'A pending cache restore must block concurrent source acquisition.');
     heldRestore.release.resolve();
     panel = page.locator('#device-health-cache'); await open(panel);
-    await panel.getByText('已開啟這位使用者在此裝置保存的資料；本次登入未自動重新拉取全部歷史。', { exact: true }).waitFor();
+    await panel.getByText('已開啟這位使用者在此裝置保存的資料；更新會保留這份版本供比較。', { exact: true }).waitFor();
     assert.equal(calls.filter(call => call.kind === 'laboratory').length, 0);
     assert.equal(calls.filter(call => call.kind === 'source').length, 0);
     assert.equal(calls.filter(call => call.kind === 'restore').length, 1);
@@ -157,7 +157,7 @@ export async function runDeviceCacheAcceptance({ createContext, baseURL, evidenc
 
     const other = await context.newPage(); other.setDefaultTimeout(20000);
     await other.goto(baseURL, { waitUntil: 'networkidle' });
-    await other.getByText('醫療來源已從此裝置快取開啟；檢驗工作區保留目前另行取得的官方資料。各來源保留原始取得時間。需要更新時，請使用「清除舊資料並重新取得全部來源」。', { exact: true }).waitFor();
+    await other.getByText('醫療紀錄目前顯示這部裝置保存的版本；檢驗結果是本次另行取得的官方資料。按「取得最新檢驗結果」只更新檢驗；醫療紀錄頁可逐一來源取得最新清單，其他保存內容不受影響。', { exact: true }).waitFor();
     await panel.getByRole('button', { name: '清除此使用者快取', exact: true }).click();
     const otherPanel = other.locator('#device-health-cache'); await open(otherPanel);
     await otherPanel.getByText('本機快取已在另一個分頁清除或重新取得；本頁的舊快取已移除，沒有自動重新建立。', { exact: true }).waitFor();

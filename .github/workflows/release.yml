@@ -91,6 +91,7 @@ jobs:
           python3 -W error scripts/test_release.py
           python3 -W error scripts/test_publish_release.py
           python3 -W error scripts/test_provider_contracts.py
+          python3 -W error scripts/test_response_evidence.py
           python3 -W error scripts/check_provider_contracts.py
       - name: Check npm dependency advisories
         run: npm --prefix web audit --audit-level=low

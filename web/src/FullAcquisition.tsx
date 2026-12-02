@@ -1,6 +1,8 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
 import { useEffect, useRef, useState } from 'react';
+import { Checkbox } from 'antd';
 import { api, ApiError, assertPackageReferences, readableError, type ReportResponse } from './api';
+import { Button } from './components/ui/button.tsx';
 import { acquireHealthData, type AcquisitionFailure, type AcquisitionProgress } from './data-acquisition';
 import { categoryCoverage, replaceDetailReport, type DataCategory, type HealthDataSnapshot } from './health-data';
 import { exportDatasetPackage, type DatasetPackageProjection, type DatasetProducer } from './health-dataset';
@@ -490,49 +492,49 @@ export function FullAcquisition({ catalog, selectedCategories, includeLaboratory
     <h3>完整取得與原始檔保存</h3>
     {!plan ? <>
       <p>取得所選來源的全部可查清單、巢狀明細及檢驗，將可下載的原始檔集中成 ZIP。來源的實際期間、未取得及失敗項目會保留在索引中。</p>
-      <label className="checkbox-label"><input type="checkbox" checked={requestPreparation} disabled={disabled} onChange={event => setRequestPreparation(event.target.checked)} />一併要求官方產製尚未就緒的 JPEG、DICOM 與原始匯出檔</label>
+      <Checkbox className="checkbox-label" checked={requestPreparation} disabled={disabled} onChange={event => setRequestPreparation(event.target.checked)}>一併要求官方產製尚未就緒的 JPEG、DICOM 與原始匯出檔</Checkbox>
       <p className="helper-text">按下開始即要求本次所選的產製操作，每項送出一次；結果不明時保留待確認狀態。可展開來源選項調整範圍。</p>
-      <button type="button" className="button primary" disabled={disabled} onClick={start}>完整取得並保存原始檔</button>
+      <Button variant="primary" disabled={disabled} onClick={start}>完整取得並保存原始檔</Button>
     </> : <>
       <p>{plan.categories.length} 個來源{plan.includeLaboratory ? '及檢驗結果' : ''} · {tasks.length} 項來源產製操作 · {remaining} 筆明細待取得。</p>
       {progress && <p role="status">{progress.phase === 'lists' ? '來源清單' : '逐筆明細'} {progress.done}／{progress.total} · {catalog.find(item => item.id === progress.category)?.label ?? progress.category}</p>}
       <div className="health-data-actions">
-        {busy ? <button type="button" className="button secondary" onClick={() => { void stop(); }}>停止本輪取得／傳輸</button>
-          : <>{!packageInfo && !savedParts.length && <button type="button" className="button secondary" disabled={disabled} onClick={() => { void acquire(plan, true); }}>接續未完成項目與更新產製狀態</button>}
-            <button type="button" className="button quiet" onClick={() => { void finish(); }}>結束完整取得計畫</button></>}
+        {busy ? <Button variant="secondary" onClick={() => { void stop(); }}>停止本輪取得／傳輸</Button>
+          : <>{!packageInfo && !savedParts.length && <Button variant="secondary" disabled={disabled} onClick={() => { void acquire(plan, true); }}>接續未完成項目與更新產製狀態</Button>}
+            <Button variant="ghost" onClick={() => { void finish(); }}>結束完整取得計畫</Button></>}
       </div>
       {tasks.length > 0 && <details><summary>逐項產製狀態（{tasks.length}）</summary>
         <p className="helper-text">已受理與檔案可下載不同。更新來源後只收錄實際可讀取檔案，不以新增檔名、時間或筆數推斷哪一項產製已完成。產製只送出初次取得的操作；更新後的操作仍可在來源紀錄查看，不會當成新要求重送。</p>
         <ol start={visibleTaskPage * 50 + 1}>{tasks.slice(visibleTaskPage * 50, (visibleTaskPage + 1) * 50).map(task => <li key={`${task.category}:${task.id}`}>
           {catalog.find(item => item.id === task.category)?.label ?? task.category} · {task.title} · {task.name}：{plan.requestPreparation ? PREPARATION_LABELS[task.state] : '本次未要求產製'}{task.message ? `；${task.message}` : ''}
         </li>)}</ol>
-        {taskPages > 1 && <nav className="health-data-pagination" aria-label="產製狀態分頁"><button type="button" className="button secondary" disabled={visibleTaskPage === 0} onClick={() => setTaskPage(visibleTaskPage - 1)}>上一頁</button><span>{visibleTaskPage + 1}／{taskPages}</span><button type="button" className="button secondary" disabled={visibleTaskPage + 1 >= taskPages} onClick={() => setTaskPage(visibleTaskPage + 1)}>下一頁</button></nav>}
+        {taskPages > 1 && <nav className="health-data-pagination" aria-label="產製狀態分頁"><Button variant="secondary" disabled={visibleTaskPage === 0} onClick={() => setTaskPage(visibleTaskPage - 1)}>上一頁</Button><span>{visibleTaskPage + 1}／{taskPages}</span><Button variant="secondary" disabled={visibleTaskPage + 1 >= taskPages} onClick={() => setTaskPage(visibleTaskPage + 1)}>下一頁</Button></nav>}
       </details>}
       {bundle && <div className="health-data-package">
         <h4>保存原始檔包 · {bundle.projection.files.length} 個已知附件 · 本輪 {bundle.groups.length} 部分</h4>
         <details><summary>檔案內容與取得限制</summary><p className="helper-text">每部分最多 1,000 個附件、8 GiB 原始內容及 30 分鐘；超過或失敗均寫入 manifest.json。ZIP 內含資料 JSON、逐檔 SHA-256 與實際結果。原始附件逐檔串流下載。</p></details>
         {externalRequired && <>
           <p>完整資料 JSON 將獨立保存（{Math.ceil(bundle.dataset.size / 1024 / 1024)} MiB），每個 ZIP 明確記錄其 SHA-256，不會宣稱已內含。</p>
-          <button type="button" className="button secondary" disabled={busy} onClick={() => { downloadText(bundle.projection.content, bundle.dataset.name, 'application/json;charset=utf-8'); setExternalDownloaded(true); }}>下載完整資料 JSON</button>
-          <label className="checkbox-label"><input type="checkbox" disabled={!externalDownloaded || busy} checked={externalSaved} onChange={event => setExternalSaved(event.target.checked)} />我已確認完整資料 JSON 已保存，會與原始檔包一起保留</label>
+          <Button variant="secondary" disabled={busy} onClick={() => { downloadText(bundle.projection.content, bundle.dataset.name, 'application/json;charset=utf-8'); setExternalDownloaded(true); }}>下載完整資料 JSON</Button>
+          <Checkbox className="checkbox-label" disabled={!externalDownloaded || busy} checked={externalSaved} onChange={event => setExternalSaved(event.target.checked)}>我已確認完整資料 JSON 已保存，會與原始檔包一起保留</Checkbox>
         </>}
-        {!packageInfo && !allSaved && <button type="button" className="button secondary" disabled={disabled || busy || externalRequired && !externalSaved} onClick={() => { void prepareCurrentPart(); }}>準備第 {part} 部分原始檔包</button>}
+        {!packageInfo && !allSaved && <Button variant="secondary" disabled={disabled || busy || externalRequired && !externalSaved} onClick={() => { void prepareCurrentPart(); }}>準備第 {part} 部分原始檔包</Button>}
         {packageInfo && <>
           <a className={`button primary${downloadDisabled ? ' disabled' : ''}`} href={`/api/acquisition/packages/download?${new URLSearchParams({ id: packageInfo.id })}`}
             download={partName(plan.id, part)} aria-disabled={downloadDisabled}
             onClick={event => { if (controller.current || downloadDisabled) event.preventDefault(); else void watchDownload(); }}>下載第 {part}／{bundle.groups.length} 部分 ZIP</a>
           <p className="helper-text">原始下載由瀏覽器管理。伺服器傳輸完成不等於裝置已保存；請查看瀏覽器的下載結果後確認。可在「保存／還原資料包」直接選取 ZIP 還原，也可先解壓縮取出 healthbank.dataset.v2.json，或另存的完整資料 JSON。</p>
           {receipt && <p role="status">檔案結果：{receipt.completed} 成功、{receipt.failed} 失敗／共 {receipt.total}；{Math.ceil(receipt.bytes / 1024 / 1024)} MiB 已傳輸。</p>}
-          {!busy && !receipt?.package_sha256 && <button type="button" className="button secondary" onClick={() => { void watchDownload(); }}>重新核對下載狀態</button>}
-          <label className="checkbox-label"><input type="checkbox" checked={savedAcknowledged} disabled={busy || !receipt?.package_sha256} onChange={event => setSavedAcknowledged(event.target.checked)} />我已確認第 {part} 部分 ZIP 已保存</label>
-          <button type="button" className="button secondary" disabled={busy || !receipt?.package_sha256 || !savedAcknowledged || externalRequired && !externalSaved} onClick={() => { void confirmPart(); }}>{part < bundle.groups.length ? '確認保存並準備下一部分' : '確認最後一部分已保存'}</button>
-          {!savedParts.length && <button type="button" className="button quiet" disabled={busy} onClick={() => { void releaseForSourceResume(); }}>解除目前下載包以接續來源</button>}
+          {!busy && !receipt?.package_sha256 && <Button variant="secondary" onClick={() => { void watchDownload(); }}>重新核對下載狀態</Button>}
+          <Checkbox className="checkbox-label" checked={savedAcknowledged} disabled={busy || !receipt?.package_sha256} onChange={event => setSavedAcknowledged(event.target.checked)}>我已確認第 {part} 部分 ZIP 已保存</Checkbox>
+          <Button variant="secondary" disabled={busy || !receipt?.package_sha256 || !savedAcknowledged || externalRequired && !externalSaved} onClick={() => { void confirmPart(); }}>{part < bundle.groups.length ? '確認保存並準備下一部分' : '確認最後一部分已保存'}</Button>
+          {!savedParts.length && <Button variant="ghost" disabled={busy} onClick={() => { void releaseForSourceResume(); }}>解除目前下載包以接續來源</Button>}
         </>}
         {(allSaved && outstandingOriginals > 0 || packageInfo?.state === 'cancelled' || !receipt?.package_sha256 && (receipt?.state === 'failed' || packageInfo && error)) && <>
           <p>尚有 {outstandingOriginals} 個已知原始檔未成功保存；只重試未完成項目，已保存成功的檔案不再下載。每個檔案失敗 {MAX_ORIGINAL_FAILURES} 次後，本計畫保留失敗狀態並停止重試；容量／時間上限跳過的項目可接續。</p>
-          <button type="button" className="button secondary" disabled={busy || disabled || !retryableCount && bundle.projection.files.length > 0} onClick={() => { void retryOriginalFiles(); }}>重新下載未保存的原始檔（不重送產製）</button>
+          <Button variant="secondary" disabled={busy || disabled || !retryableCount && bundle.projection.files.length > 0} onClick={() => { void retryOriginalFiles(); }}>重新下載未保存的原始檔（不重送產製）</Button>
         </>}
-        {savedParts.length > 0 && <button type="button" className="button secondary" disabled={busy} onClick={saveIndex}>下載整組檔案索引與校驗碼（已確認 {savedParts.length} 個 ZIP）</button>}
+        {savedParts.length > 0 && <Button variant="secondary" disabled={busy} onClick={saveIndex}>下載整組檔案索引與校驗碼（已確認 {savedParts.length} 個 ZIP）</Button>}
       </div>}
     </>}
     {message && <p role="status">{message}</p>}

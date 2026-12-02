@@ -150,12 +150,15 @@ func (m *sessionMemory) referenceBudget(previous, next int64) bool {
 	return m.resize(true, previous, next)
 }
 
-func (m *sessionMemory) replaceReports(rows []lab.RawRecord) bool {
+func (m *sessionMemory) replaceReports(sets ...[]lab.RawRecord) bool {
 	// Include slice/string headers, map/key discovery and per-record metadata.
 	// Source text is counted even where Go may share string backing storage.
-	bytes := int64(len(rows)) * 512
-	for _, row := range rows {
-		bytes += int64(len(row.CheckDate) + len(row.OrderCode) + len(row.OrderName) + len(row.ItemName) + len(row.Result) + len(row.Unit) + len(row.Reference) + len(row.Institution) + len(row.VisitDate) + len(row.Source) + len(row.OfficialFlag) + len(row.UploadDate) + len(row.SourceName))
+	var bytes int64
+	for _, rows := range sets {
+		bytes += int64(len(rows)) * 512
+		for _, row := range rows {
+			bytes += int64(len(row.CheckDate) + len(row.OrderCode) + len(row.OrderName) + len(row.ItemName) + len(row.Result) + len(row.Unit) + len(row.Reference) + len(row.Institution) + len(row.VisitDate) + len(row.Source) + len(row.OfficialFlag) + len(row.UploadDate) + len(row.SourceName))
+		}
 	}
 	m.budget.mu.Lock()
 	previous := m.reports
@@ -181,14 +184,17 @@ func (a *App) operationWorkingSet(r *http.Request, s *session) (int64, bool) {
 			return 0, false
 		}
 		return 192 << 20, true
-	case "/api/reports", "/api/supplementary":
+	case "/api/reports", "/api/reports/stage", "/api/supplementary":
+		if r.Method == http.MethodDelete {
+			return 0, false
+		}
 		return 128 << 20, true
 	case "/api/documents":
 		if s.official != nil {
 			return s.official.DocumentWorkingSet(r.URL.Query().Get("category"), r.URL.Query().Get("id")), true
 		}
 		return 1 << 20, false
-	case "/api/reports/current", "/api/catalog":
+	case "/api/reports/current", "/api/reports/stage/commit", "/api/catalog":
 		return 96 << 20, false
 	case "/api/auth/captcha", "/api/auth/login", "/api/documents/prepare":
 		return 16 << 20, true
@@ -209,5 +215,6 @@ func (a *App) admitReport(w http.ResponseWriter, r *http.Request, s *session, ro
 		a.resourceFailure(w, r, "retained_capacity", "目前資料保留容量已達上限；先前資料保持不變，請縮小取得範圍或登出後重新取得。")
 		return false
 	}
+	s.stagedReport = nil
 	return true
 }

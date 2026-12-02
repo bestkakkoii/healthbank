@@ -1,9 +1,12 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
 import { useEffect, useRef, useState } from 'react';
+import { Checkbox } from 'antd';
 import type { ReportResponse } from './api';
+import { Button } from './components/ui/button.tsx';
 import type { DataCategory, DownloadedAttachment, HealthDataSnapshot } from './health-data';
 import { categoryCoverage } from './health-data';
 import { exportDataset, importDataset, MAX_DATASET_BYTES, type ImportedDataset, type DatasetProducer } from './health-dataset';
+import { ResearchSnapshotTools } from './ResearchSnapshotTools';
 import { DatasetComparison } from './DatasetComparison';
 import { CollectionTools } from './CollectionTools';
 import type { CollectionRestoration } from './collection-restoration';
@@ -69,19 +72,20 @@ export function DatasetTools({ report, snapshot, attachments, catalog, producer,
     <p>匯出全部已取得資料，不受畫面搜尋或年度篩選影響。還原會結束目前官方登入，以獨立的匯入模式開啟。</p>
     <p className="helper-text">目前 {report.records.length} 筆檢驗、{loaded.length} 個已查詢來源、{pending} 筆明細待取得；{attachments.length} 個附件已加入資料包，另有 {absent} 個附件尚未加入。已讀取回應不代表官方終身資料完整。</p>
     <div className="health-data-actions">
-      <button className="button secondary" type="button" disabled={disabled || busy || !report.fetched_at && loaded.length === 0} onClick={() => { void save(); }}>{busy ? '處理中…' : '匯出全部已取得資料'}</button>
-      <button className="button secondary" type="button" disabled={disabled || busy} onClick={() => input.current?.click()}>還原資料包</button>
+      <Button variant="secondary" disabled={disabled || busy || !report.fetched_at && loaded.length === 0} onClick={() => { void save(); }}>{busy ? '處理中…' : '匯出全部已取得資料'}</Button>
+      <Button variant="secondary" disabled={disabled || busy} onClick={() => input.current?.click()}>還原資料包</Button>
       <input className="sr-only" ref={input} type="file" accept=".json,application/json" aria-label="選擇 Healthbank 完整資料包" disabled={disabled || busy} onChange={event => { const file = event.target.files?.[0]; if (file) void restore(file); }} />
     </div>
     <details className="dataset-format-options"><summary>檔案格式與附件限制</summary>
-      <label className="checkbox-label"><input type="checkbox" checked={bom} onChange={event => setBOM(event.target.checked)} disabled={busy} />文字編輯器需要時加 UTF-8 BOM</label>
+      <Checkbox className="checkbox-label" checked={bom} onChange={event => setBOM(event.target.checked)} disabled={busy}>文字編輯器需要時加 UTF-8 BOM</Checkbox>
       <p className="helper-text">資料包使用 UTF-8，總量上限 128 MiB；其中檢驗內容及已加入附件各上限 32 MiB，附件附 SHA-256。大型原始檔請另存，未加入的檔案只保留來源描述，沒有宣稱已備份。檔案由您保管；登入憑證與官方操作識別不會寫入資料包。</p>
       <p className="helper-text">新版資料包 v2 記錄產生版本、連接器與判讀規則識別；仍可讀取 v1。版本資訊由檔案提供，不是身分或官方真實性的證明。檢驗重新匯入時依目前規則判讀，保留原始結果。</p>
       <p className="helper-text">本次產生版本：{producer.version}；連接器：{producer.connector_revision}。{importedFrom ? `匯入來源版本：${importedFrom.version}。` : ''}</p>
     </details>
-    {attachments.length > 0 && <details><summary>已加入的原始附件（{attachments.length}）</summary><ul>{attachments.map(file => <li key={`${file.category}:${file.id}`}><button className="text-button" type="button" onClick={() => downloadAttachment(file)}>{file.name}</button> · {Math.ceil(file.bytes.length / 1024)} KiB</li>)}</ul></details>}
+    {attachments.length > 0 && <details><summary>已加入的原始附件（{attachments.length}）</summary><ul>{attachments.map(file => <li key={`${file.category}:${file.id}`}><Button variant="ghost" onClick={() => downloadAttachment(file)}>{file.name}</Button> · {Math.ceil(file.bytes.length / 1024)} KiB</li>)}</ul></details>}
     <CollectionTools initial={collection} disabled={disabled || busy} onImport={onImport} onChange={onCollectionChange} />
     <DatasetComparison disabled={disabled || busy} />
+    <ResearchSnapshotTools disabled={disabled || busy} />
     {message && <p role="status">{message}</p>}
     {error && <p className="error-text" role="alert">{error}</p>}
   </details>;

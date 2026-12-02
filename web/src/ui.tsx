@@ -1,7 +1,9 @@
 // Copyright (c) 2026 bestkakkoii llc.
 // SPDX-License-Identifier: MIT
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { Alert as AntAlert, Modal as AntModal, Spin } from 'antd';
 import type { Level } from './api';
+import { Button } from './components/ui/button.tsx';
 import { COPYRIGHT_YEAR, LEVELS } from './model';
 
 export type IconName =
@@ -30,6 +32,7 @@ export type IconName =
   | 'calendar'
   | 'file'
   | 'heart'
+  | 'chat'
   | 'external'
   | 'eye'
   | 'eyeOff'
@@ -149,6 +152,12 @@ const paths: Record<IconName, ReactNode> = {
       <path d="M4 12h4l2-4 3 8 2-4h5" />
     </>
   ),
+  chat: (
+    <>
+      <path d="M4 5h16v11H10l-6 4Z" />
+      <path d="M8 9h8m-8 3.5h5" />
+    </>
+  ),
   external: (
     <>
       <path d="M14 3h7v7M10 14 21 3M10 3H3v18h18v-7" />
@@ -235,6 +244,9 @@ export function Legend() {
   );
 }
 
+// Shared modal reimplemented on antd Modal (overlay widget) while preserving the
+// original props API, so every caller migrates with no change. The footer close
+// uses the in-repo shadcn/ui Button; antd owns focus trap, labelling and Esc.
 export function Modal({
   title,
   subtitle,
@@ -250,55 +262,32 @@ export function Modal({
   wide?: boolean;
   busy?: boolean;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  const descriptionId = useId();
-  useEffect(() => {
-    const dialog = ref.current;
-    const previous = document.activeElement as HTMLElement | null;
-    dialog?.showModal();
-    return () => {
-      dialog?.close();
-      previous?.focus();
-    };
-  }, []);
   return (
-    <dialog
-      ref={ref}
-      className={`modal ${wide ? 'modal-wide' : ''}`}
-      aria-labelledby={titleId}
-      aria-describedby={subtitle ? descriptionId : undefined}
-      onCancel={(event) => {
-        event.preventDefault();
-        if (!busy) onClose();
-      }}
-    >
-      <div className="modal-header">
-        <div>
-          <h2 id={titleId}>{title}</h2>
-          {subtitle && <p id={descriptionId}>{subtitle}</p>}
+    <AntModal
+      title={<h2>{title}</h2>}
+      open
+      centered
+      destroyOnHidden
+      width={wide ? 960 : 640}
+      mask={{ closable: !busy }}
+      keyboard={!busy}
+      closable={busy ? false : { 'aria-label': '關閉視窗' }}
+      onCancel={() => { if (!busy) onClose(); }}
+      footer={
+        <div className="modal-footer">
+          <Button variant="secondary" onClick={onClose} disabled={busy}>關閉</Button>
+          <Copyright />
         </div>
-        <button
-          type="button"
-          className="icon-button"
-          onClick={onClose}
-          aria-label="關閉視窗"
-          disabled={busy}
-        >
-          <Icon name="close" />
-        </button>
-      </div>
+      }
+    >
+      {subtitle && <p className="modal-subtitle">{subtitle}</p>}
       <div className="modal-content">{children}</div>
-      <div className="modal-footer">
-        <button type="button" className="button secondary" onClick={onClose} disabled={busy}>
-          關閉
-        </button>
-        <Copyright />
-      </div>
-    </dialog>
+    </AntModal>
   );
 }
 
+// antd Alert keeps the tone→type mapping and icon; the error tone still announces
+// via role="alert" for assistive technology, preserving the prior behaviour.
 export function Alert({
   children,
   tone = 'info',
@@ -307,21 +296,19 @@ export function Alert({
   tone?: 'info' | 'error' | 'success' | 'warning';
 }) {
   return (
-    <div className={`notice notice-${tone}`} role={tone === 'error' ? 'alert' : undefined}>
-      <Icon
-        name={
-          tone === 'error' || tone === 'warning' ? 'alert' : tone === 'success' ? 'check' : 'info'
-        }
-      />
-      <div>{children}</div>
-    </div>
+    <AntAlert
+      className={`notice notice-${tone}`}
+      type={tone}
+      showIcon
+      title={<div {...(tone === 'error' ? { role: 'alert' } : {})}>{children}</div>}
+    />
   );
 }
 
 export function Loading({ label = '資料處理中…' }: { label?: string }) {
   return (
     <span className="loading" role="status">
-      <span className="spinner" />
+      <Spin size="small" />
       {label}
     </span>
   );

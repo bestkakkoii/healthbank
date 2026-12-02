@@ -76,6 +76,37 @@ test('acquisition dates are independent complete ranges and reject invalid or re
     { from: '2026-10-28', to: '2026-10-27' }, { from: '1911-01-01', to: '2201-01-01' }]) assert.equal(validAcquisitionQuery(query), false);
 });
 
+test('invalid acquisition budgets fail before requests or publication and preserve the input snapshot', async () => {
+  const snapshot = emptyHealthData();
+  snapshot.reports.medicine = report('medicine', [entry('既有資料', '', { detail_id: 'existing' })]);
+  const before = structuredClone(snapshot);
+  for (const field of ['entries', 'detailRequests']) {
+    for (const value of [NaN, Infinity, -Infinity, -1, 0.5, Number.MAX_SAFE_INTEGER + 1]) {
+      await assert.rejects(acquireHealthData(options({ snapshot,
+        limits: { entries: 100, detailRequests: 100, [field]: value },
+        fetchReport: async () => assert.fail('invalid budget must not contact the source'),
+        onUpdate: () => assert.fail('invalid budget must not publish'),
+      })), /非負安全整數/);
+    }
+  }
+  await assert.rejects(acquireHealthData(options({ snapshot, limits: { entries: 0, detailRequests: 0 },
+    fetchReport: async () => assert.fail('over-budget snapshot must not retire source handles'),
+    onUpdate: () => assert.fail('over-budget snapshot must not publish'),
+  })), /現有資料已超出/);
+  assert.deepEqual(snapshot, before);
+});
+
+test('zero detail budget retains the list and explicitly discloses pending details', async () => {
+  const result = await acquireHealthData(options({ categories: ['medicine'], limits: { entries: 1, detailRequests: 0 },
+    fetchReport: async (category, reference) => {
+      assert.equal(reference, '');
+      return report(category, [entry('待取得明細', '', { detail_id: 'pending' })]);
+    },
+  }));
+  assert.deepEqual(pendingDetailReferences(result.snapshot, 'medicine'), ['pending']);
+  assert.match(result.snapshot.states.medicine.detail_errors.pending, /請求上限/);
+});
+
 test('acquisition reads all category lists first then every detail beyond the old 24-record boundary', async () => {
   const calls = [];
   const result = await acquireHealthData(options({ fetchReport: async (category, reference, query) => {
@@ -88,6 +119,23 @@ test('acquisition reads all category lists first then every detail beyond the ol
   assert.equal(Object.keys(result.snapshot.details.medicine).length, 31);
   assert.equal(Object.keys(result.snapshot.details.hospital).length, 2);
   assert.equal(result.expired, false);
+});
+
+test('opening one source reads only its list; each detail waits until that record is opened', async () => {
+  const calls = [];
+  const result = await acquireHealthData(options({ mode: 'list', categories: ['medicine'], fetchReport: async (category, reference) => {
+    calls.push([category, reference]);
+    return report(category, [entry('清單項目', '115/10/28', { detail_id: 'detail1' }), entry('第二筆', '115/10/27', { detail_id: 'detail2' })]);
+  } }));
+  assert.deepEqual(calls, [['medicine', '']], 'Opening a source must not traverse every detail or other sources.');
+  assert.equal(result.snapshot.reports.medicine.entries.length, 2);
+  assert.equal(result.snapshot.states.medicine.status, 'ready');
+  assert.deepEqual(pendingDetailReferences(result.snapshot, 'medicine'), ['detail1', 'detail2'], 'Unopened details stay explicitly pending.');
+  const again = await acquireHealthData(options({ mode: 'list', categories: ['medicine'], snapshot: result.snapshot, fetchReport: async (category, reference) => {
+    calls.push([category, reference]); return report(category, []);
+  } }));
+  assert.deepEqual(calls.at(-1), ['medicine', ''], 'An explicit list refresh re-reads the list.');
+  assert.equal(again.snapshot.reports.medicine.entries.length, 0);
 });
 
 test('transient list failure retains prior data while other categories succeed and resume only fetches failures', async () => {

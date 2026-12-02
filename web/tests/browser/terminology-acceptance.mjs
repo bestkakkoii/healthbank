@@ -108,10 +108,15 @@ export async function runTerminologyAcceptance({ createContext, baseURL, evidenc
       assert.equal(measured.clipped, false); assert.equal(measured.overflow_wrap, 'anywhere');
       assert.equal(measured.wraps, true, 'Long English names must wrap visibly rather than being clamped or omitted.');
       await screen.locator('button.result-cell').first().click();
+      const exact = await detail.locator('.detail-result strong').evaluate(element => {
+        const wrap = element.closest('.ant-modal-wrap');
+        return { clipped: element.scrollWidth > element.clientWidth + 1, dialog_overflow: Boolean(wrap && wrap.scrollWidth > wrap.clientWidth + 1) };
+      });
+      assert.deepEqual(exact, { clipped: false, dialog_overflow: false }, 'Every character of an exact result must wrap inside the detail dialog.');
       await detail.getByRole('button', { name: '關閉視窗', exact: true }).click();
       await english.scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(evidenceDir, `synthetic-terminology-${size.width}x${size.height}.png`) });
-      layouts.push({ ...size, font_scale: 2, english_wrapped: true, detail_operable: true });
+      layouts.push({ ...size, font_scale: 2, english_wrapped: true, detail_operable: true, exact_result_unclipped: true });
     }
     return { synthetic_only: true, official_login_tested: false, source_rows: records.length, acr_channels: 2,
       duplicate_rows_retained: true, raw_item_order_result_source_and_dates_retained: true, raw_unit_and_uninterpreted_flags_visible: true,

@@ -1,13 +1,22 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
+import { Checkbox, Select } from 'antd';
 import { useMemo, useState } from 'react';
 import type { LabRecord } from './api';
 import { useAnalysis } from './AnalysisContext';
+import { Button } from './components/ui/button.tsx';
 import { dateLabel, referenceLabel } from './model';
 import {
   ANALYTE_KEYS, COMPARISON_ANALYTES, CLINICAL_SOURCE_DATE, CLINICAL_SOURCES, compareInterval, comparisonInput, intervalLabel, defaultAnalysis,
   egfrCreatinine2021, estimatedGFRLabel, exactAgeOn, recordAnalyte, scenarioInterval,
   type ComparisonAnalyte, type ComparisonScenario, type ReferenceSex,
 } from './clinical-comparison';
+
+// Framework controls with unchanged clinical semantics. The age input stays a
+// native number field: antd InputNumber clamps to min/max on blur, which would
+// silently replace an out-of-range age that the clinical logic must report as
+// unavailable. Option values and every onChange narrowing are kept identical.
+const SEX_OPTIONS = [{ value: 'unknown', label: '未提供' }, { value: 'male', label: '男性' }, { value: 'female', label: '女性' }];
+const MODE_OPTIONS = [{ value: 'off', label: '僅原院／個人基準' }, { value: 'primary', label: '本人／基準情境' }, { value: 'comparison', label: '比較情境（模擬）' }];
 
 function ScenarioFields({ label, value, onChange, ageDisabled = false }: {
   label: string; value: ComparisonScenario; onChange: (next: ComparisonScenario) => void; ageDisabled?: boolean;
@@ -19,10 +28,10 @@ function ScenarioFields({ label, value, onChange, ageDisabled = false }: {
         disabled={ageDisabled} onChange={event => onChange({ ...value, age: event.target.value === '' ? null : Number(event.target.value) })} />
     </label>
     <label className="field">公式／範本的性別條件
-      <select aria-label="公式／範本的性別條件" value={value.sex} onChange={event => {
-        const sex: ReferenceSex = event.target.value === 'male' ? 'male' : event.target.value === 'female' ? 'female' : 'unknown';
+      <Select aria-label="公式／範本的性別條件" style={{ width: '100%' }} value={value.sex} options={SEX_OPTIONS} onChange={(next: string) => {
+        const sex: ReferenceSex = next === 'male' ? 'male' : next === 'female' ? 'female' : 'unknown';
         onChange({ ...value, sex });
-      }}><option value="unknown">未提供</option><option value="male">男性</option><option value="female">女性</option></select>
+      }} />
     </label>
   </fieldset>;
 }
@@ -62,27 +71,27 @@ export function ClinicalComparison({ records }: { records: LabRecord[] }) {
       <p>即時比較同一結果；不修改原院數值、旗標、個人基準或既有警示。切換即時套用表格、圖表與匯出；按儲存才同步判讀情境，生日只留當頁。</p></div></div>
     <div className="scenario-controls">
       <label className="field">參考項目
-        <select value={analyte} onChange={event => {
-          const next = ANALYTE_KEYS.find(key => key === event.target.value);
-          if (next) setAnalyte(next); setSelectedId(''); setConfirmedRecordID(null);
-        }}>{ANALYTE_KEYS.map(key => <option key={key} value={key}>{COMPARISON_ANALYTES[key].name}</option>)}</select>
+        <Select aria-label="參考項目" style={{ width: '100%' }} value={analyte}
+          options={ANALYTE_KEYS.map(key => ({ value: key, label: COMPARISON_ANALYTES[key].name }))} onChange={(next: string) => {
+            const key = ANALYTE_KEYS.find(candidate => candidate === next);
+            if (key) setAnalyte(key); setSelectedId(''); setConfirmedRecordID(null);
+          }} />
       </label>
       <label className="field">原始檢驗紀錄
-        <select value={selected?.id ?? ''} disabled={candidates.length === 0} onChange={event => {
-          setSelectedId(event.target.value); setConfirmedRecordID(null);
-        }}>{candidates.length === 0 ? <option value="">尚無結果，仍可比較內建區間</option> : candidates.map(record =>
-          <option key={record.id} value={record.id}>{dateLabel(record.exam_date)} · {record.result} {record.unit} · {record.institution} · {record.id.slice(-6)}</option>)}</select>
+        <Select aria-label="原始檢驗紀錄" style={{ width: '100%' }} value={selected ? selected.id : null} disabled={candidates.length === 0}
+          placeholder="尚無結果，仍可比較內建區間" popupMatchSelectWidth={false}
+          options={candidates.map(record => ({ value: record.id, label: `${dateLabel(record.exam_date)} · ${record.result} ${record.unit} · ${record.institution} · ${record.id.slice(-6)}` }))}
+          onChange={(next: string) => { setSelectedId(next); setConfirmedRecordID(null); }} />
       </label>
     </div>
     <div className="scenario-controls">
       <label className="field">表格與圖表套用條件
-        <select aria-label="表格與圖表套用條件" value={preferences.mode} onChange={event => {
-          const mode = event.target.value;
+        <Select aria-label="表格與圖表套用條件" style={{ width: '100%' }} value={preferences.mode} options={MODE_OPTIONS} onChange={(mode: string) => {
           if (mode === 'off' || mode === 'primary' || mode === 'comparison') setPreferences({ ...preferences, mode });
-        }}><option value="off">僅原院／個人基準</option><option value="primary">本人／基準情境</option><option value="comparison">比較情境（模擬）</option></select>
+        }} />
       </label>
-      <button className="button secondary" disabled={saving} onClick={() => void savePreferences()}>{saving ? '儲存中…' : '儲存判讀情境'}</button>
-      <button className="button secondary" onClick={() => { setPreferences(defaultAnalysis()); setBirthDate(''); setSaveMessage('已回到原院／個人基準；需儲存才覆寫同步設定。'); }}>還原情境預設</button>
+      <Button variant="secondary" disabled={saving} onClick={() => void savePreferences()}>{saving ? '儲存中…' : '儲存判讀情境'}</Button>
+      <Button variant="secondary" onClick={() => { setPreferences(defaultAnalysis()); setBirthDate(''); setSaveMessage('已回到原院／個人基準；需儲存才覆寫同步設定。'); }}>還原情境預設</Button>
     </div>
     {saveMessage && <p role="status">{saveMessage}</p>}
     {selected && <p className="helper-text">原始結果：{selected.result} {selected.unit}；原院參考：{referenceLabel(selected)}；原院旗標：{selected.official_flag || '未提供'}。</p>}
@@ -95,17 +104,17 @@ export function ClinicalComparison({ records }: { records: LabRecord[] }) {
     <details className="scenario-birthdate"><summary>選填生日，依所選檢查日期計算本人當時年齡</summary>
       <label className="field">出生日期（不保存、不傳送）<input type="date" value={birthDate} onChange={event => setBirthDate(event.target.value)} /></label>
       {birthDate && activePerson.age === null && <p role="status">缺少有效檢查日期，或年齡不在本功能範圍；不推定生日或年齡。</p>}
-      {birthDate && <button className="button secondary" onClick={() => setBirthDate('')}>清除生日，改用手動情境年齡</button>}
+      {birthDate && <Button variant="secondary" onClick={() => setBirthDate('')}>清除生日，改用手動情境年齡</Button>}
     </details>
     {!birthDate && <p className="helper-text">手動年齡視為固定比較情境，套用所有選定日期；要依每次採檢當時年齡計算，請在當頁選填生日。同步設定不包含生日。</p>}
     <div className="scenario-grid">
       <ScenarioFields label="本人／基準情境" value={activePerson} onChange={setPerson} ageDisabled={birthDate !== ''} />
       <ScenarioFields label="比較情境" value={comparison} onChange={setComparison} />
     </div>
-    {analyte === 'creatinine' && <label className="checkbox-label scenario-confirmation"><input type="checkbox" checked={confirmed}
-      onChange={event => setConfirmedRecordID(event.target.checked && selected ? selected.id : null)} />
-      <span>另作 CKD-EPI 2021 情境估算：我已確認所選檢驗為 IDMS 標準化血液肌酸酐、腎功能穩定，且此成人公式適用。不用來自行調整藥量。</span>
-    </label>}
+    {analyte === 'creatinine' && <Checkbox className="scenario-confirmation" checked={confirmed}
+      onChange={event => setConfirmedRecordID(event.target.checked && selected ? selected.id : null)}>
+      另作 CKD-EPI 2021 情境估算：我已確認所選檢驗為 IDMS 標準化血液肌酸酐、腎功能穩定，且此成人公式適用。不用來自行調整藥量。
+    </Checkbox>}
     <div className="scenario-grid" aria-live="polite" aria-atomic="true">
       {scenarios.map(({ label, context }) => {
         const interval = scenarioInterval(analyte, context);

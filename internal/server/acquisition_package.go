@@ -250,6 +250,9 @@ func (a *App) cancelPackagesBeforeMutation(r *http.Request) {
 		}
 	}
 	a.mu.Unlock()
+	if owner != nil && a.research != nil {
+		a.research.RetireOwner(researchOwner(cookie.Value, r.Header.Get("X-CSRF-Token")))
+	}
 	for _, p := range found {
 		p.cancelTransfer()
 	}

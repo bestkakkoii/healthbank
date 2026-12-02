@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/bestkakkoii/healthbank/internal/config"
+	"github.com/bestkakkoii/healthbank/internal/localai"
 	"github.com/bestkakkoii/healthbank/internal/server"
 	"github.com/bestkakkoii/healthbank/internal/store"
 	"golang.org/x/net/netutil"
@@ -38,20 +39,39 @@ func run(args []string) error {
 		return nil
 	}
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
-		fmt.Print("healthbank [serve]\nhealthbank --version\nhealthbank diagnose-nhi\nhealthbank settings export <new-file.json>\nhealthbank settings import <file.json>\nhealthbank settings import-legacy <file.json>\nhealthbank settings verify-key\nhealthbank settings bind-legacy-key\n\nDefault:127.0.0.1:8787; SQLite and identity.key in executable-adjacent data/.\nEnvironment:HEALTHBANK_ADDR, PORT, HEALTHBANK_DATA_DIR, HEALTHBANK_DB_DRIVER, HEALTHBANK_MYSQL_DSN.\n\n舊版設定：先停止服務並備份原資料庫與 identity.key；bind-legacy-key 明確確認目前檔案就是原金鑰。import-legacy 僅供沒有金鑰核對值的舊備份，不能略過新版備份的配對檢查。\n診斷：diagnose-nhi 只測試官方登入頁及驗證碼，不登入、不讀取資料庫、不改動現有服務。\nCopyright (c) 2026 bestkakkoii llc.\n")
+		fmt.Print("healthbank [serve]\nhealthbank local [runtime-config.json]\nhealthbank local-research <runtime-config.json> <request.json> <new-result.json>\nhealthbank --version\nhealthbank diagnose-nhi\nhealthbank settings export <new-file.json>\nhealthbank settings import <file.json>\nhealthbank settings import-legacy <file.json>\nhealthbank settings verify-key\nhealthbank settings bind-legacy-key\n\nlocal：在本人設備啟動；僅允許 loopback 監聽與直接本機存取，不支援反向代理。提供 runtime-config.json 才會啟用本機研究 API。\nDefault:127.0.0.1:8787; SQLite and identity.key in executable-adjacent data/.\nEnvironment:HEALTHBANK_ADDR, PORT, HEALTHBANK_DATA_DIR, HEALTHBANK_DB_DRIVER, HEALTHBANK_MYSQL_DSN.\n\n舊版設定：先停止服務並備份原資料庫與 identity.key；bind-legacy-key 明確確認目前檔案就是原金鑰。import-legacy 僅供沒有金鑰核對值的舊備份，不能略過新版備份的配對檢查。\n診斷：diagnose-nhi 只測試官方登入頁及驗證碼，不登入、不讀取資料庫、不改動現有服務。\nCopyright (c) 2026 bestkakkoii llc.\n")
 		return nil
 	}
 	if len(args) == 1 && args[0] == "diagnose-nhi" {
 		return diagnoseNHI(os.Stdout)
 	}
+	if len(args) == 4 && args[0] == "local-research" {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return localResearch(ctx, args[1], args[2], args[3])
+	}
 	maintenance := len(args) == 3 && args[0] == "settings" && (args[1] == "export" || args[1] == "import" || args[1] == "import-legacy")
+	localMode := (len(args) == 1 || len(args) == 2) && args[0] == "local"
 	keyMaintenance := len(args) == 2 && args[0] == "settings" && (args[1] == "verify-key" || args[1] == "bind-legacy-key")
-	if !(len(args) == 0 || (len(args) == 1 && args[0] == "serve") || maintenance || keyMaintenance) {
+	if !(len(args) == 0 || (len(args) == 1 && args[0] == "serve") || localMode || maintenance || keyMaintenance) {
 		return errors.New("unknown command; use --help")
+	}
+	var researchConfig *localai.Config
+	if localMode && len(args) == 2 {
+		value, err := readResearchConfig(args[1])
+		if err != nil {
+			return err
+		}
+		researchConfig = &value
 	}
 	cfg, err := config.Load()
 	if err != nil {
 		return err
+	}
+	if localMode {
+		if err := server.ValidateLocalAddress(cfg.Addr); err != nil {
+			return err
+		}
 	}
 	lock, err := config.Lock(cfg.DataDir)
 	if err != nil {
@@ -111,7 +131,12 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
-	app, err := server.New(db, secret, version)
+	var app *server.App
+	if researchConfig != nil {
+		app, err = server.NewLocalWithResearch(db, secret, version, *researchConfig)
+	} else {
+		app, err = server.New(db, secret, version)
+	}
 	if err != nil {
 		return err
 	}
@@ -120,7 +145,11 @@ func run(args []string) error {
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}
-	httpServer := &http.Server{Handler: app.Handler(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 125 * time.Second, WriteTimeout: 130 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 << 10}
+	handler := app.Handler()
+	if localMode {
+		handler = server.LocalOnly(handler)
+	}
+	httpServer := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 125 * time.Second, WriteTimeout: 130 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 << 10}
 	stopped, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	failures := make(chan error, 1)

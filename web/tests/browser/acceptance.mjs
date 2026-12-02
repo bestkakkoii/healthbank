@@ -9,6 +9,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox, webkit } from 'playwright';
 import { replacementLaboratory, syntheticDataset } from './fixtures.mjs';
+import { antdSelectedLabel, chooseAntdOption } from './antd_select.mjs';
 import { browserExecutable, engineExecutables, fontConfig, root, sha256, toolchain, verifyBrowserSetup } from './toolchain.mjs';
 
 async function unusedPort() {
@@ -110,7 +111,13 @@ export async function runBrowserAcceptance({ binary, evidenceDir }) {
       const fixtureOrigin = new URL(syntheticOrigin);
       assert.ok(fixtureOrigin.protocol === 'http:' && fixtureOrigin.hostname === '127.0.0.1' && fixtureOrigin.pathname === '/',
         'A synthetic fixture may only use an isolated loopback origin.');
-      const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'zh-TW', timezoneId: 'Asia/Taipei', serviceWorkers: 'block' });
+      // Reduced motion is a supported user setting (styles.css plus the antd motion
+      // token in UiProvider). It keeps overlay geometry final from the first frame:
+      // with entrance motion, an antd Modal mounts scaled down on a paused first
+      // keyframe, and slower engines can pass Playwright's two-frame stability check
+      // there. A traced WebKit run then delivered pointerdown to the close icon but
+      // click to .ant-modal-container as the dialog grew, so nothing was activated.
+      const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'zh-TW', timezoneId: 'Asia/Taipei', serviceWorkers: 'block', reducedMotion: 'reduce' });
       context.on('page', opened => opened.on('pageerror', () => { result.page_errors++; }));
       await context.route(/^https?:/, route => {
         const url = new URL(route.request().url());
@@ -152,7 +159,7 @@ export async function runBrowserAcceptance({ binary, evidenceDir }) {
       assert.ok(response.ok(), 'Archive restoration must import its labs through real Go.');
       await page.getByText('完整資料包已還原至獨立匯入模式', { exact: false }).waitFor();
       await page.locator('.busy-strip').waitFor({ state: 'hidden' });
-      await page.getByRole('status').filter({ hasText: '顯示 621／621 筆來源紀錄' }).waitFor();
+      await page.getByRole('status').filter({ hasText: '共 621 筆' }).waitFor();
       return response.json();
     };
     const setFont = async (scale) => {
@@ -190,13 +197,22 @@ export async function runBrowserAcceptance({ binary, evidenceDir }) {
       for (const [view, short, key] of [['檢驗總覽', '總覽', 'overview'], ['醫療紀錄', '紀錄', 'records'], ['年度比較', '比較', 'comparison'], ['數值趨勢', '趨勢', 'trends'], ['個人設定', '設定', 'settings']]) {
         await navigate(view, short);
         await page.evaluate(() => globalThis.document.fonts.ready);
-        const measurement = await page.evaluate(({ size, key }) => ({ view: key, ...size,
-          font_scale: globalThis.document.documentElement.style.getPropertyValue('--font-scale'),
-          document_width: globalThis.document.documentElement.scrollWidth,
-          heading_width: globalThis.document.querySelector('#main-content h1').getBoundingClientRect().width,
-        }), { size, key });
+        const measurement = await page.evaluate(({ size, key }) => {
+          const fontPx = element => Number.parseFloat(globalThis.getComputedStyle(element).fontSize);
+          const root = fontPx(globalThis.document.documentElement);
+          const antd = [...globalThis.document.querySelectorAll('.ant-select, .ant-checkbox-wrapper, .ant-input-affix-wrapper, .ant-input')]
+            .filter(element => element.getClientRects().length > 0);
+          return { view: key, ...size,
+            font_scale: globalThis.document.documentElement.style.getPropertyValue('--font-scale'),
+            document_width: globalThis.document.documentElement.scrollWidth,
+            heading_width: globalThis.document.querySelector('#main-content h1').getBoundingClientRect().width,
+            antd_controls: antd.length, antd_text_ratio: Math.min(1, ...antd.map(element => fontPx(element) / root)) };
+        }, { size, key });
         assert.ok(measurement.document_width <= size.width + 1, `200% ${key} at ${size.width}×${size.height} must not overflow the page.`);
         assert.equal(measurement.font_scale, '2');
+        // antd text stuck in px measures 14–16px against the 36px root at 200%
+        // (≈0.4); every rem-based size scales, the smallest app text being 0.63rem.
+        assert.ok(measurement.antd_text_ratio >= 0.6, `antd controls in ${key} must follow the 200% text size (text/root ${measurement.antd_text_ratio.toFixed(2)}).`);
         result.layouts.push(measurement);
         const workSurface = { overview: '.summary-grid', records: '.health-data-search', comparison: '.comparison-screen', trends: '.chart-viewport', settings: '.font-choices' }[key];
         await page.locator(workSurface).first().scrollIntoViewIfNeeded();
@@ -230,7 +246,7 @@ export async function runBrowserAcceptance({ binary, evidenceDir }) {
     phase = 'detail navigation';
     await navigate('醫療紀錄', '紀錄');
     await openDisclosure(page.locator('.health-data-display-options'));
-    await page.getByRole('combobox', { name: '顯示類別', exact: true }).selectOption('medicine');
+    await chooseAntdOption(page.getByRole('combobox', { name: '顯示類別', exact: true }), '用藥紀錄');
     await page.getByRole('searchbox', { name: '搜尋紀錄', exact: true }).fill('合成回診');
     const upper = page.getByRole('navigation', { name: '醫療紀錄分頁（上方）' });
     await upper.getByRole('button', { name: '下一頁', exact: true }).click();
@@ -238,13 +254,13 @@ export async function runBrowserAcceptance({ binary, evidenceDir }) {
     assert.match(await page.getByRole('navigation', { name: '醫療紀錄分頁（下方）' }).innerText(), /第 2／3 頁/);
     const parent = page.locator('.health-data-event').filter({ has: page.getByText('合成回診 025', { exact: true }) });
     await openDisclosure(parent);
-    const detailButton = parent.getByRole('button', { name: '查看已取得明細', exact: true });
+    const detailButton = parent.getByRole('button', { name: '查看明細', exact: true });
     await detailButton.click();
     await page.getByRole('heading', { name: '所選紀錄的明細', exact: true }).waitFor();
     assert.ok(await page.locator('.health-data-events > h3').evaluate(element => element === globalThis.document.activeElement), 'Opening detail focuses its heading.');
     await page.getByRole('button', { name: '返回上一層紀錄', exact: true }).click();
     assert.equal(await page.getByRole('searchbox', { name: '搜尋紀錄', exact: true }).inputValue(), '合成回診');
-    assert.equal(await page.getByRole('combobox', { name: '顯示類別', exact: true }).inputValue(), 'medicine');
+    assert.equal(await antdSelectedLabel(page.getByRole('combobox', { name: '顯示類別', exact: true })), '用藥紀錄');
     assert.match(await upper.innerText(), /第 2／3 頁/);
     assert.ok(await detailButton.evaluate(element => element === globalThis.document.activeElement), 'Returning restores focus to the originating detail button.');
     const backBounds = await detailButton.boundingBox();
@@ -289,7 +305,7 @@ export async function runBrowserAcceptance({ binary, evidenceDir }) {
 
     phase = 'actual downloaded scope';
     await navigate('年度比較', '比較');
-    await page.getByRole('combobox', { name: '比較年度', exact: true }).selectOption('2016');
+    await chooseAntdOption(page.getByRole('combobox', { name: '比較年度', exact: true }), '2016 年 · 民國 105 年');
     const expectedYear = fixture.laboratory.records.filter(row => row.check_date.startsWith('2016-')).length;
     await page.getByRole('button', { name: `匯出篩選的 ${expectedYear} 筆 CSV`, exact: true }).waitFor();
     const portableButton = page.getByRole('button', { name: '匯出全部 500 筆檢驗 JSON（UTF-8）', exact: true });
@@ -340,7 +356,7 @@ export async function runBrowserAcceptance({ binary, evidenceDir }) {
     assert.equal(await page.getByText('SYNTHETIC_REPLACEMENT_SESSION', { exact: true }).count(), 0);
     await page.reload({ waitUntil: 'networkidle' });
     await navigate('醫療紀錄', '紀錄');
-    await page.getByRole('status').filter({ hasText: '顯示 1／1 筆來源紀錄' }).waitFor();
+    await page.getByRole('status').filter({ hasText: '共 1 筆' }).waitFor();
     record('another tab rotates the real session; stale read/write are rejected and old workspace is cleared');
 
     phase = 'delayed same-mode hydration';

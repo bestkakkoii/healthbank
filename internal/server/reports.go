@@ -146,6 +146,15 @@ func (a *App) currentResponse(s *session) reportResponse {
 	return reportResponse{Records: records, SessionToken: s.csrf, FetchedAt: s.fetched, Complete: s.complete, Warnings: warnings, OfficialQuery: s.officialQuery, CacheProvenance: s.cacheProvenance}
 }
 func (a *App) fetchReports(w http.ResponseWriter, r *http.Request, s *session) {
+	a.fetchReportsForMode(w, r, s, false)
+}
+
+func (a *App) stageReports(w http.ResponseWriter, r *http.Request, s *session) {
+	a.fetchReportsForMode(w, r, s, true)
+}
+
+func (a *App) fetchReportsForMode(w http.ResponseWriter, r *http.Request, s *session, staged bool) {
+	s.expireReportStage()
 	if s.mode != "official" || s.official == nil {
 		a.fail(w, r, 401, "login_required", "請先完成官方登入與圖形驗證碼。")
 		return
@@ -192,7 +201,11 @@ func (a *App) fetchReports(w http.ResponseWriter, r *http.Request, s *session) {
 		a.upstreamError(w, r, err)
 		return
 	}
-	a.publishOfficialReport(w, r, s, report)
+	if staged {
+		a.retainStagedReport(w, r, s, report)
+	} else {
+		a.publishOfficialReport(w, r, s, report)
+	}
 }
 
 // The caller holds the session lock. Settings discovery can wait behind another
@@ -210,6 +223,10 @@ func (a *App) publishOfficialReport(w http.ResponseWriter, r *http.Request, s *s
 	s.raw, s.officialQuery, s.fetched, s.complete, s.warnings = next.raw, next.officialQuery, next.fetched, next.complete, next.warnings
 	s.cacheProvenance = nil
 	s.reportRevision++
+	a.finishOfficialReport(w, r, s)
+}
+
+func (a *App) finishOfficialReport(w http.ResponseWriter, r *http.Request, s *session) {
 	_ = a.catalog.Normalize(s.raw, &s.settings)
 	if err := a.persistDiscovered(r.Context(), s); err != nil {
 		if errors.Is(err, store.ErrInvalid) {
@@ -224,6 +241,7 @@ func (a *App) publishOfficialReport(w http.ResponseWriter, r *http.Request, s *s
 	a.json(w, 200, a.currentResponse(s))
 }
 func (a *App) currentReports(w http.ResponseWriter, r *http.Request, s *session) {
+	s.expireReportStage()
 	if err := a.refreshSettings(r.Context(), s); err != nil {
 		if !a.requireCurrentSubject(w, r, s) {
 			return

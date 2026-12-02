@@ -3,6 +3,7 @@
 import { StrictMode, Component, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { UiProvider } from './components/UiProvider.tsx';
 import { COPYRIGHT_YEAR } from './model';
 import './styles.css';
 import './report-tools.css';
@@ -40,7 +41,9 @@ createRoot(root, {
 }).render(
   <StrictMode>
     <ApplicationBoundary>
-      <App />
+      <UiProvider>
+        <App />
+      </UiProvider>
     </ApplicationBoundary>
   </StrictMode>,
 );

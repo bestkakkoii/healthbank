@@ -1,6 +1,8 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
 import { useEffect, useRef, useState } from 'react';
+import { Checkbox, Select } from 'antd';
 import { api, readableError, type ReportResponse } from './api';
+import { Button } from './components/ui/button.tsx';
 import { acquireHealthData, MAX_DETAIL_REQUESTS_PER_RUN, type AcquisitionFailure, type AcquisitionProgress } from './data-acquisition';
 import { emptyHealthData, healthDataEntryCount, type DataCategory, type HealthDataSnapshot } from './health-data';
 import { exportDataset, type DatasetProducer } from './health-dataset';
@@ -200,31 +202,31 @@ export function AcquisitionBatches({ catalog, selectedCategories, includeLaborat
       <div className="scenario-controls">
         <label className="field">分批起日<input type="date" required min="1912-01-01" max="2200-12-31" value={from} disabled={disabled} onChange={event => setFrom(event.target.value)} /></label>
         <label className="field">分批迄日<input type="date" required min={from || '1912-01-01'} max="2200-12-31" value={to} disabled={disabled} onChange={event => setTo(event.target.value)} /></label>
-        <label className="field">每批期間<select value={period} disabled={disabled} onChange={event => setPeriod(event.target.value === 'month' ? 'month' : 'year')}><option value="year">按年</option><option value="month">按月</option></select></label>
+        <label className="field">每批期間<Select aria-label="每批期間" style={{ width: '100%' }} value={period} disabled={disabled} onChange={(value: string) => setPeriod(value === 'month' ? 'month' : 'year')} options={[{ value: 'year', label: '按年' }, { value: 'month', label: '按月' }]} /></label>
       </div>
-      {fetchLaboratory && <label className="checkbox-label"><input type="checkbox" checked={includeLaboratory} disabled={disabled} onChange={event => onIncludeLaboratoryChange(event.target.checked)} />本計畫一併取得檢驗結果</label>}
+      {fetchLaboratory && <Checkbox className="checkbox-label" checked={includeLaboratory} disabled={disabled} onChange={event => onIncludeLaboratoryChange(event.target.checked)}>本計畫一併取得檢驗結果</Checkbox>}
       <p>目前納入 {selection.eligible.length} 個已選且支援日期搜尋的來源{fetchLaboratory && includeLaboratory ? '，以及檢驗結果' : ''}。可在「選擇來源與查詢期間」調整來源。</p>
       {selection.excluded.length > 0 && <details><summary>{selection.excluded.length} 個已選來源不支援日期搜尋，不納入分批</summary><p>{selection.excluded.map(item => item.label).join('、')}。這些來源仍可用原本的全部資料操作取得。</p></details>}
       <p className="helper-text">開始第一批或下一批會取代所選來源在工作區的資料，未選來源保留。請先保存需要留下的既有資料。每次最多 600 批，附件不會自動下載。</p>
-      <button type="submit" className="button secondary" disabled={disabled}>開始第一批</button>
+      <Button type="submit" variant="secondary" disabled={disabled}>開始第一批</Button>
     </form> : <>
       <h4>第 {state.index + 1}／{state.plan.ranges.length} 批：{currentRange?.from} 至 {currentRange?.to}</h4>
       <p role="status">本批已保留 {healthDataEntryCount(batch)} 筆來源紀錄、{laboratory?.records.length ?? 0} 筆檢驗。{status && !status.acquired ? `待取得：${status.listsPending} 個清單、${status.detailsPending} 筆明細${status.laboratoryPending ? '及檢驗結果' : ''}。` : '本批可讀取項目已處理。'}</p>
       {progress && <p role="status">{progress.phase === 'lists' ? '來源清單' : '逐筆明細'} {progress.done}／{progress.total} · {catalog.find(item => item.id === progress.category)?.label ?? progress.category}</p>}
       <div className="health-data-actions">
-        {busy ? <button type="button" className="button secondary" onClick={() => controller.current?.abort()}>停止本批取得</button>
-          : <button type="button" className="button secondary" disabled={disabled || saving || status?.acquired} onClick={() => { void run(state, batchRef.current, false); }}>接續本批未完成項目</button>}
-        <button type="button" className="button secondary" disabled={disabled || busy || saving} onClick={() => { void save(); }}>{saving ? '產生資料包中…' : '匯出本批資料包 v2'}</button>
-        <button type="button" className="button quiet" disabled={busy || saving} onClick={finish}>結束分批計畫</button>
+        {busy ? <Button variant="secondary" onClick={() => controller.current?.abort()}>停止本批取得</Button>
+          : <Button variant="secondary" disabled={disabled || saving || status?.acquired} onClick={() => { void run(state, batchRef.current, false); }}>接續本批未完成項目</Button>}
+        <Button variant="secondary" disabled={disabled || busy || saving} onClick={() => { void save(); }}>{saving ? '產生資料包中…' : '匯出本批資料包 v2'}</Button>
+        <Button variant="ghost" disabled={busy || saving} onClick={finish}>結束分批計畫</Button>
       </div>
-      <label className="checkbox-label"><input type="checkbox" checked={savedAcknowledged} disabled={!exported || busy || saving} onChange={event => acknowledgeSaved(event.target.checked)} />我已確認本批資料包已保存</label>
-      <button type="button" className="button primary" disabled={disabled || busy || saving || !status?.acquired || !exported || !savedAcknowledged} onClick={advance}>{finalBatch ? '完成分批計畫' : '開始下一批並釋放這批資料'}</button>
+      <Checkbox className="checkbox-label" checked={savedAcknowledged} disabled={!exported || busy || saving} onChange={event => acknowledgeSaved(event.target.checked)}>我已確認本批資料包已保存</Checkbox>
+      <Button variant="primary" disabled={disabled || busy || saving || !status?.acquired || !exported || !savedAcknowledged} onClick={advance}>{finalBatch ? '完成分批計畫' : '開始下一批並釋放這批資料'}</Button>
       <p className="helper-text">資料包只包含本批成功取得的清單、明細與本批檢驗；未取得項目保留狀態。附件須另外保存，本流程不自動備份檔案。若未完成項目無法取得，可保存部分結果後結束計畫，改用較小期間。</p>
       {state.summaries.length > 0 && <details><summary>已確認保存的批次摘要（{state.summaries.length}）</summary><ul>{state.summaries.map(summary => <li key={summary.from}>{summary.from} 至 {summary.to}：{summary.sources} 個來源、{summary.entries} 筆來源紀錄、{summary.laboratory} 筆檢驗。</li>)}</ul></details>}
     </>}
     {collection && <div className="batch-collection-export">
       <p>分批保存索引：{collection.query.from} 至 {collection.query.to}；{collection.batches.filter(item => item.dataset).length}／{collection.batches.length} 批曾匯出，{collection.batches.filter(item => item.dataset?.saved_acknowledged).length} 批已確認保存。</p>
-      <button type="button" className="button secondary" disabled={busy || saving} onClick={saveCollection}>下載分批保存索引</button>
+      <Button variant="secondary" disabled={busy || saving} onClick={saveCollection}>下載分批保存索引</Button>
       <p className="helper-text">請將這份索引與各批 JSON 一起保留。日後可在「保存／還原資料包」選取索引及各批檔案，逐批切換原始資料；不跨批去重，也不把不同查詢的完整性混在一起。每批重新匯出會更新該批索引，請重新保存索引。</p>
     </div>}
     {message && <p role="status">{message}</p>}

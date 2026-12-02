@@ -31,11 +31,136 @@ def synthetic_registry(script, body):
             "assets": [{"module": "IHKE3202S01", "file": "IHKE3202S01.12345678.js", "sha256": digest(body)}]}
 
 
+def registry_with_app_entry_only():
+    value = json.loads((Path(__file__).resolve().parents[1] / "internal/nhi/provider-contracts.json").read_text(encoding="utf-8"))
+    value["entry_assets"] = [item for item in value["entry_assets"] if item["file"] == value["app_asset"]["file"]]
+    value["public_graph"]["entry_scripts"] = 1
+    value["public_graph"]["unique_js_assets"] = len(value["assets"]) + 1
+    return value
+
+
 class PublicContractTests(unittest.TestCase):
+    def test_reviewed_same_origin_helpers_are_classified_without_losing_versions(self):
+        helpers = {
+            "/IHKE3000/fancybox/jquery.fancybox.js": "fancybox",
+            "/IHKE3000/fancybox/jquery.fancybox.pack.js?v=2.1.5": "fancybox",
+            "/IHKE3000/fancybox/jquery.fancybox-buttons.js?v=1.0.5": "fancybox",
+            "/IHKE3000/fancybox/jquery.fancybox-media.js?v=1.0.6": "fancybox",
+            "/IHKE3000/fancybox/jquery.fancybox-thumbs.js?v=1.0.7": "fancybox",
+            "/IHKE3000/ValiCodeVoice/Scripts/jquery.jplayer.min.js": "captcha_audio",
+            "/IHKE3000/ValiCodeVoice/Scripts/jplayer.playlist.min.js": "captcha_audio",
+            "/IHKE3000/assets/plugins/bootstrap/bootstrap.bundle.min.js": "ui_support",
+            "/IHKE3000/assets/js/script.js": "ui_support",
+        }
+        entry = b'<script src="js/app.11111111.js"></script>' + ''.join(
+            f'<script src="{path}"></script>' for path in helpers).encode()
+        self.assertEqual(checker.current_entry_paths(entry), ["/IHKE3000/js/app.11111111.js", *helpers])
+        for path, kind in helpers.items():
+            with self.subTest(path=path):
+                self.assertEqual(checker.public_script_kind(path), kind)
+                self.assertEqual(checker.public_url(path), checker.ORIGIN + path)
+        self.assertEqual(checker.current_app_path(entry), "/IHKE3000/js/app.11111111.js")
+
+    def test_helper_drift_remains_visible_and_pinned_helpers_are_hashed(self):
+        script, body = app_script(), b"synthetic source"
+        helper = "/IHKE3000/fancybox/jquery.fancybox.pack.js?v=2.1.5"
+        entry = ('<script src="js/app.11111111.js"></script>'
+                 f'<script src="{helper}"></script>').encode()
+        registry = synthetic_registry(script, body)
+        registry["public_graph"]["entry_sha256"] = digest(entry)
+        requests = []
+        def fetch(path):
+            requests.append(path)
+            return {checker.ENTRY_PATH: entry,
+                    "/IHKE3000/js/app.11111111.js": script,
+                    "/IHKE3000/js/IHKE3202S01.12345678.js": body,
+                    helper: b"changed helper"}[path]
+        added = checker.online_check(registry, fetch)
+        self.assertEqual(added["status"], "changed")
+        self.assertEqual(added["entry_script_set"]["added"], [helper])
+        self.assertNotIn(helper, requests)
+        registry["entry_assets"].append({"file": "jquery.fancybox.pack.js", "path": helper, "sha256": digest(b"old helper")})
+        changed = checker.online_check(registry, fetch)
+        self.assertEqual(changed["entry_assets"][1]["status"], "changed")
+        self.assertIn(helper, requests)
+
+    def test_helper_allowlist_does_not_admit_other_paths_or_private_queries(self):
+        rejected = [
+            "/IHKE3000/assets/js/unknown.js", "/IHKE3000/fancybox/unknown.js",
+            "/IHKE3000/ValiCodeVoice/Scripts/private.js", "/api/private.js",
+            "/IHKE3000/fancybox/jquery.fancybox.pack.js?token=synthetic",
+            "/IHKE3000/fancybox/jquery.fancybox.pack.js?v=2.1.5&token=synthetic",
+            "/IHKE3000/fancybox/jquery.fancybox.pack.js?v=2.1.5&v=2.1.5",
+            "/IHKE3000/fancybox/jquery.fancybox.pack.js?v=%32.1.5",
+            "/IHKE3000/fancybox/jquery.fancybox.pack.js#fragment",
+            "/IHKE3000/assets/js/script.js?v=1", "/IHKE3000/fancybox/../assets/js/script.js",
+        ]
+        for path in rejected:
+            with self.subTest(path=path):
+                with self.assertRaises(checker.ContractCheckError): checker.public_url(path)
+        redirect = checker.FixedOriginRedirects()
+        good = checker.ORIGIN + "/IHKE3000/fancybox/jquery.fancybox.pack.js?v=2.1.5"
+        self.assertEqual(redirect.redirect_request(Request(checker.ORIGIN + checker.ENTRY_PATH), None, 302, "redirect", {}, good).full_url, good)
+        for url in [good.replace(checker.ORIGIN, "https://example.com"), good + "&token=synthetic"]:
+            with self.assertRaises(checker.ContractCheckError):
+                redirect.redirect_request(Request(checker.ORIGIN + checker.ENTRY_PATH), None, 302, "redirect", {}, url)
+
+    def test_reviewed_helper_can_be_pinned_but_private_query_cannot(self):
+        value = registry_with_app_entry_only()
+        helper = {"file": "jquery.fancybox.pack.js", "path": "/IHKE3000/fancybox/jquery.fancybox.pack.js?v=2.1.5", "sha256": digest(b"synthetic helper")}
+        value["entry_assets"].append(helper)
+        value["public_graph"]["entry_scripts"] += 1
+        value["public_graph"]["unique_js_assets"] += 1
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "registry.json"
+            path.write_text(json.dumps(value), encoding="utf-8")
+            self.assertEqual(checker.read_registry(path)["entry_assets"][-1], helper)
+            helper["path"] += "&token=synthetic"
+            path.write_text(json.dumps(value), encoding="utf-8")
+            with self.assertRaisesRegex(checker.ContractCheckError, "registry_entry_asset_invalid"):
+                checker.read_registry(path)
+
+    def test_distinct_helper_versions_are_distinct_asset_references(self):
+        value = registry_with_app_entry_only()
+        for version in ["2.1.5", "2.1.6"]:
+            value["entry_assets"].append({"file": "jquery.fancybox.pack.js",
+                "path": "/IHKE3000/fancybox/jquery.fancybox.pack.js?v=" + version,
+                "sha256": digest(version.encode())})
+        value["public_graph"]["entry_scripts"] += 2
+        value["public_graph"]["unique_js_assets"] += 2
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "registry.json"
+            path.write_text(json.dumps(value), encoding="utf-8")
+            self.assertEqual(checker.read_registry(path)["entry_assets"][-2:], value["entry_assets"][-2:])
+            value["public_graph"]["unique_js_assets"] -= 1
+            path.write_text(json.dumps(value), encoding="utf-8")
+            with self.assertRaisesRegex(checker.ContractCheckError, "registry_public_graph_invalid"):
+                checker.read_registry(path)
+
+    def test_helper_version_changes_and_duplicate_sources_remain_explicit(self):
+        script, body = app_script(), b"synthetic source"
+        old = "/IHKE3000/fancybox/jquery.fancybox.pack.js?v=2.1.5"
+        new = old.replace("2.1.5", "2.1.6")
+        registry = synthetic_registry(script, body)
+        registry["entry_assets"].append({"file": "jquery.fancybox.pack.js", "path": old, "sha256": digest(b"helper")})
+        entry = ('<script src="js/app.11111111.js"></script>' f'<script src="{new}"></script>').encode()
+        def fetch(path):
+            return {checker.ENTRY_PATH: entry, "/IHKE3000/js/app.11111111.js": script,
+                    "/IHKE3000/js/IHKE3202S01.12345678.js": body}[path]
+        result = checker.online_check(registry, fetch)
+        self.assertEqual(result["status"], "changed")
+        self.assertEqual(result["entry_script_set"], {"added": [new], "removed": [old]})
+        self.assertEqual(result["entry_assets"][1]["error_code"], "entry_script_removed")
+        with self.assertRaisesRegex(checker.ContractCheckError, "entry_script_set_invalid"):
+            checker.current_entry_paths(entry + f'<script src="{new}"></script>'.encode())
+
     def test_repository_registry_is_valid_without_network(self):
         registry = checker.read_registry(Path(__file__).resolve().parents[1] / "internal/nhi/provider-contracts.json")
         inventory = json.loads((Path(__file__).resolve().parents[1] / "docs/provider-source-inventory.json").read_text(encoding="utf-8"))
         self.assertEqual({item["file"] for item in registry["assets"] + registry["entry_assets"]}, {item["file"] for item in inventory["assets"]})
+        expected = {(checker.ORIGIN + item["path"], item["sha256"]) for item in registry["entry_assets"]}
+        expected.update((checker.ORIGIN + "/IHKE3000/js/" + item["file"], item["sha256"]) for item in registry["assets"])
+        self.assertEqual(expected, {(item["url"], item["sha256"]) for item in inventory["assets"]})
         self.assertEqual(len(registry["assets"]), registry["public_graph"]["lazy_chunks"])
         self.assertEqual({item["id"] for item in registry["contracts"]}, set(inventory["provider_categories"]))
 

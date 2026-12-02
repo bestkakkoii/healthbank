@@ -8,6 +8,16 @@ contracts in `internal/nhi/provider-contracts.json`.
 It extends the [session and laboratory protocol](nhi_protocol.md); it is not
 an official, supported public API specification or evidence of live account access.
 
+The credentialless drift checker classifies the application scripts under
+`/IHKE3000/js/` and a finite reviewed set of entry helpers: Fancybox, CAPTCHA
+audio players, Bootstrap and the entry UI script. Only the four observed
+versioned Fancybox helpers admit a bounded numeric `v` query; other query
+parameters, unknown helper paths and off-origin redirects remain rejected.
+The full versioned reference remains part of entry-set comparison. Newly
+discovered references require review and are reported as changes, not silently
+accepted into the pinned registry. Static fetching does not execute scripts or
+establish authenticated source availability.
+
 ## Product boundary
 
 The official service supplies authorized data. Healthbank organizes the returned
@@ -124,8 +134,8 @@ absence does not authorize retroactive inference of dates, origins or methods.
 
 `internal/nhi/provider-contracts.json` records the current provider projections,
 observed list/detail roots, collection shapes, known field/unit declarations,
-source asset loci and every one of the **215 current lazy chunks** plus **nine
-entry scripts** (224 distinct JavaScript assets). Go regression validation
+source asset loci and every one of the **215 current lazy chunks** plus **18
+entry scripts** (233 distinct JavaScript assets). Go regression validation
 requires those projections to remain consistent with the implementation.
 The factual [source inventory](provider-source-inventory.json) retains each
 asset's classification and every observed HTTP call-site/operation decision;
@@ -151,12 +161,25 @@ medical APIs, use cookies, authenticate, execute scripts or update the registry.
 Exit 0 means the checked snapshot matched; exit 2 reports changed bytes/map;
 exit 3 reports unavailable or unrecognized evidence. Network failure is not a
 successful no-change check and does not automatically alter clinical rules.
-The complete source graph was retrieved on **2026-10-28 08:49:29–08:49:46 UTC**.
-It contained `app.64b5ac08.js`, 215 lazy chunks and nine entry scripts; all 224
-distinct assets were read without executing them or calling personal APIs.
+The public capture was checked again on **2026-10-28 19:32 UTC**.
+It contained `app.64b5ac08.js`, 215 lazy chunks and 18 entry scripts. The earlier
+registry omitted nine presentation/CAPTCHA audio helpers outside `/js/`; the
+original 224 asset digests did not change. All 233 current assets match the
+earlier private capture. Only factual identifiers and hashes are checked in.
+REA 6.8.0 classified 188 sources as complete, 44 as partial and one as skipped;
+the shared Highcharts module exhausted the bounded analysis worker heap.
+Dynamic semantics and expanded cross-source relationships remain incomplete.
+The inventory retains these limits separately from the earlier application
+HTTP call-site mapping; that mapping is not proof of all possible transports.
 The latest executable checker result is recorded in the verification document.
 
 ## Reference capacity and atomic refresh
+
+The separate [raw-response evidence verifier](response-evidence.zh-TW.md) checks
+private saved bytes against acquisition receipt IDs and digests without parsing
+medical content. A local research adapter now captures the observed laboratory
+initial response; full acquisition and product exports remain unconnected.
+Byte verification cannot establish source authenticity or completeness.
 
 Opaque detail/document handles remain session memory only. Their admission counts
 exact retained string/payload bytes with fixed map/entry allowances. A connector

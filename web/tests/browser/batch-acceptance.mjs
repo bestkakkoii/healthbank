@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { chooseAntdOption } from './antd_select.mjs';
 
 const json = body => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 const unavailable = () => ({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'synthetic_unavailable', message: '合成測試：本次來源暫時無法取得。' } }) });
@@ -124,7 +125,7 @@ export async function runBatchAcceptance({ createContext, baseURL, evidenceDir, 
     await batch.locator(':scope > summary').click();
     await batch.getByLabel('分批起日', { exact: true }).fill('2024-01-15');
     await batch.getByLabel('分批迄日', { exact: true }).fill('2024-02-20');
-    await batch.getByRole('combobox', { name: '每批期間', exact: true }).selectOption('month');
+    await chooseAntdOption(batch.getByRole('combobox', { name: '每批期間', exact: true }), '按月');
     await batch.getByRole('checkbox', { name: '本計畫一併取得檢驗結果', exact: true }).check();
     assert.match(await batch.innerText(), /1 個已選來源不支援日期搜尋/);
     await batch.getByRole('button', { name: '開始第一批', exact: true }).click();

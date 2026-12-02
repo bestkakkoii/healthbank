@@ -80,7 +80,7 @@ func (s *Session) Fetch(ctx context.Context, query Query) (Report, error) {
 	if err != nil {
 		return Report{}, err
 	}
-	if now.Sub(s.tokenObtainedAt) >= 8*time.Minute {
+	if now.Sub(s.tokenObtainedAt) >= tokenRenewalAge {
 		if err := s.refresh(ctx); err != nil {
 			return Report{}, err
 		}
@@ -334,7 +334,7 @@ func detectAPIError(fields map[string]json.RawMessage) error {
 			continue
 		}
 		if present {
-			return changedError()
+			return changedAt("field.error_code.duplicate")
 		}
 		value, present = candidate, true
 	}
@@ -343,7 +343,7 @@ func detectAPIError(fields map[string]json.RawMessage) error {
 	}
 	var code string
 	if json.Unmarshal(value, &code) != nil {
-		return changedError()
+		return changedAt("field.error_code")
 	}
 	if code == "0000" || code == "" {
 		return nil
@@ -356,6 +356,57 @@ func detectAPIError(fields map[string]json.RawMessage) error {
 
 func changedError() *Error {
 	return failure("UPSTREAM_CHANGED", "健保署回傳的資料格式與目前版本不符，未使用不完整回應。請稍後重試或更新 Healthbank。")
+}
+
+// changedAt is changedError naming the check that failed, e.g. "field.hid".
+// The reason is a fixed parser identifier or official API field name, never a
+// response value, so a changed official response can be located from the log.
+func changedAt(reason string) *Error {
+	err := changedError()
+	err.Reason = reason
+	return err
+}
+
+// shapeReason names the top-level JSON kind of a value that failed decoding as
+// subject + ".kind", from its first byte and validity only (never its content),
+// e.g. "response.markup" for an HTML page or "response.string" for a JSON string.
+func shapeReason(subject string, body []byte) string {
+	trimmed := bytes.TrimSpace(bytes.TrimPrefix(body, []byte{0xef, 0xbb, 0xbf}))
+	kind := "scalar"
+	switch {
+	case len(trimmed) == 0:
+		kind = "empty"
+	case bytes.Equal(trimmed, []byte("null")):
+		kind = "null"
+	case trimmed[0] == '<':
+		kind = "markup"
+	case !json.Valid(trimmed):
+		kind = "not_json"
+	case trimmed[0] == '{':
+		kind = "object_rejected" // valid JSON refused by strict validation, e.g. duplicate keys
+	case trimmed[0] == '[':
+		kind = "array"
+	case trimmed[0] == '"':
+		kind = "string"
+	}
+	return subject + "." + kind
+}
+
+// withReason prefixes the active parser stage onto an *Error's reason without
+// mutating the original, so "lifestyle.score_2" + "field.hid" becomes
+// "lifestyle.score_2/field.hid". Errors of other types pass through unchanged.
+func withReason(err error, stage string) error {
+	var upstream *Error
+	if !errors.As(err, &upstream) {
+		return err
+	}
+	tagged := *upstream
+	if tagged.Reason == "" {
+		tagged.Reason = stage
+	} else if !strings.HasPrefix(tagged.Reason, stage) {
+		tagged.Reason = stage + "/" + tagged.Reason
+	}
+	return &tagged
 }
 
 func (s *Session) invalidateOnAuthError(err error) {

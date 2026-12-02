@@ -164,7 +164,7 @@ func personalAppendRow(report *SupplementReport, category, scope string, index i
 				return sourceSectionDiagnostic(report, category, scope, nil, true, false, 0)
 			}
 		}
-		return changedError()
+		return changedAt("row.no_known_fields")
 	}
 	entry := SupplementEntry{Key: medicalKey(category, scope, section.root, index), Title: section.title, Source: section.source, Origin: origin, ContractID: sourceContractID(category, scope), Fields: fields}
 	for _, property := range []struct {
@@ -600,6 +600,19 @@ func personalQuestions(object wireRow) (map[string]personalQuestion, error) {
 	return questions, nil
 }
 
+// lifestyleNoData reports the official "no score history" sentinel. The official
+// page (vue-resource) tests `"NoData" != t.body`, and vue-resource yields that
+// string both for a JSON string body and for a non-JSON text body, so both exact
+// wire forms are accepted; anything else must still parse as the score object.
+func lifestyleNoData(body []byte) bool {
+	trimmed := bytes.TrimSpace(bytes.TrimPrefix(body, []byte{0xef, 0xbb, 0xbf}))
+	if string(trimmed) == "NoData" {
+		return true
+	}
+	var status string
+	return json.Unmarshal(trimmed, &status) == nil && status == "NoData"
+}
+
 func (s *Session) personalScore(ctx context.Context, request providerRequest) (wireRow, bool, error) {
 	payload, err := json.Marshal(request.payload)
 	if err != nil {
@@ -611,8 +624,7 @@ func (s *Session) personalScore(ctx context.Context, request providerRequest) (w
 		return nil, false, err
 	}
 	defer clear(body)
-	var status string
-	if json.Unmarshal(body, &status) == nil && status == "NoData" {
+	if lifestyleNoData(body) {
 		return nil, true, nil
 	}
 	object, err := providerObject(body)
@@ -623,40 +635,59 @@ func (s *Session) personalScore(ctx context.Context, request providerRequest) (w
 	return object, false, nil
 }
 
-func (s *Session) personalLifestyle(ctx context.Context, report *SupplementReport, requests []providerRequest) error {
+func (s *Session) personalLifestyle(ctx context.Context, report *SupplementReport, requests []providerRequest) (err error) {
+	// Every failure carries the official response stage it came from (plus the
+	// field, when a field check failed), so a changed response can be located.
+	stage := "lifestyle.group"
+	defer func() {
+		if err != nil {
+			err = withReason(err, stage)
+		}
+	}()
 	group, err := s.providerRead(ctx, requests[0])
 	if err != nil {
 		return err
 	}
 	code, err := rowText(group, "codE_CNAME")
-	if err != nil || code == "" || len(code) > 128 {
-		return changedError()
+	if err != nil {
+		return err
 	}
+	if code == "" || len(code) > 128 {
+		return changedAt("field.code_cname")
+	}
+	stage = "lifestyle.fields"
 	labels, err := s.providerRead(ctx, requests[1])
 	if err != nil {
 		return err
 	}
 	fieldRows, present, err := providerSectionRows(labels, requests[1].sections[0])
-	if err != nil || !present {
-		return changedError()
+	if err != nil {
+		return err
+	}
+	if !present {
+		return changedAt("section.field_type")
 	}
 	fieldNames := map[string]string{}
 	for _, row := range fieldRows {
 		id, err := rowText(row, "code")
-		if err != nil || id == "" || len(id) > 128 {
-			return changedError()
+		if err != nil {
+			return err
+		}
+		if id == "" || len(id) > 128 {
+			return changedAt("field.code")
 		}
 		name, err := rowText(row, "text")
 		if err != nil {
 			return err
 		}
 		if _, duplicate := fieldNames[id]; duplicate {
-			return changedError()
+			return changedAt("field.code.duplicate")
 		}
 		fieldNames[id] = name
 	}
 	var scores [2]wireRow
 	for index := range scores {
+		stage = "lifestyle.score_" + strconv.Itoa(index+1)
 		request := requests[3]
 		request.payload = map[string]any{"C_GRP_QUES_CODE": code, "C_LAST_N": index + 1}
 		object, noData, err := s.personalScore(ctx, request)
@@ -699,8 +730,11 @@ func (s *Session) personalLifestyle(ctx context.Context, report *SupplementRepor
 		}
 		section := request.sections[0]
 		rows, present, err := providerSectionRows(object, section)
-		if err != nil || !present {
-			return changedError()
+		if err != nil {
+			return err
+		}
+		if !present {
+			return changedAt("section.score_list")
 		}
 		if err := sourceSectionDiagnostic(report, report.Category, scope, object["score_list"], present, false, len(rows)); err != nil {
 			return err
@@ -727,6 +761,7 @@ func (s *Session) personalLifestyle(ctx context.Context, report *SupplementRepor
 	}
 	// Official S03 indexes mixed-source scores, while S04 indexes self answers.
 	// Its second-score link is q=1 when the first score has an institution ID.
+	stage = "lifestyle.answer_links"
 	answerIndices := map[int]bool{}
 	for index, score := range scores {
 		if score == nil {
@@ -758,6 +793,7 @@ func (s *Session) personalLifestyle(ctx context.Context, report *SupplementRepor
 	if len(answerIndices) == 0 {
 		return nil
 	}
+	stage = "lifestyle.questions"
 	definitionRequest := requests[2]
 	definitionRequest.payload = map[string]string{"C_GRP_QUES_CODE": code}
 	definitions, err := s.providerRead(ctx, definitionRequest)
@@ -772,6 +808,7 @@ func (s *Session) personalLifestyle(ctx context.Context, report *SupplementRepor
 		if !answerIndices[index] {
 			continue
 		}
+		stage = "lifestyle.answers_" + strconv.Itoa(index)
 		request := requests[4]
 		request.payload = map[string]any{"C_GRP_QUES_CODE": code, "C_LAST_N": index}
 		object, err := s.providerRead(ctx, request)
@@ -791,8 +828,11 @@ func personalLifestyleAnswers(report *SupplementReport, slot int, object wireRow
 		return err
 	}
 	rows, present, err := providerSectionRows(object, section)
-	if err != nil || !present {
-		return changedError()
+	if err != nil {
+		return err
+	}
+	if !present {
+		return changedAt("section.ans_list")
 	}
 	scope := "answers_" + strconv.Itoa(slot)
 	if err := sourceSectionDiagnostic(report, report.Category, scope, object["ans_list"], present, false, len(rows)); err != nil {

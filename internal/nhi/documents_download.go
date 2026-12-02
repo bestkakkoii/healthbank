@@ -79,6 +79,18 @@ func (s *Session) DownloadDocument(ctx context.Context, category, reference stri
 	if err := s.supplementReady(ctx); err != nil {
 		return err
 	}
+	err := s.downloadDocumentKind(ctx, ref, consume)
+	// A consumer can read a clean EOF that raced the cancellation (the cancelled
+	// handler ends its response before the transport tears the connection down)
+	// and hold a truncated file. Once the transfer context has ended, never report
+	// the copy as complete; a download finished an instant earlier is retryable.
+	if err == nil && ctx.Err() != nil {
+		return networkFailure(ctx.Err())
+	}
+	return err
+}
+
+func (s *Session) downloadDocumentKind(ctx context.Context, ref documentReference, consume func(DocumentInfo, io.Reader) error) error {
 	switch ref.kind {
 	case "hospital_markup":
 		return s.downloadHospitalMarkup(ctx, ref, consume)

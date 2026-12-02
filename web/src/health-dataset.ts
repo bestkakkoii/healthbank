@@ -394,6 +394,60 @@ export function supplementReportJSON(report: SupplementReport): string {
 export interface DatasetPackageFile { category: string; id: string; archive_id: string }
 export interface DatasetPackageProjection { content: string; files: DatasetPackageFile[] }
 
+// A retained snapshot is readable history, not a set of reusable official
+// capabilities. Use the same projection as exported datasets so loaded detail
+// relationships survive while actions and live attachment handles do not.
+export function detachHealthDataSnapshot(data: HealthDataSnapshot): HealthDataSnapshot {
+  return detachHealthDataWorkspace(data, []).snapshot;
+}
+
+export interface DetachedHealthDataWorkspace {
+  snapshot: HealthDataSnapshot;
+  attachments: DownloadedAttachment[];
+}
+
+// Own one bounded copy of downloaded bytes. The same mapping covers visible
+// attachments and older saved originals no longer linked by the latest list.
+export function detachHealthDataWorkspace(data: HealthDataSnapshot, files: DownloadedAttachment[]): DetachedHealthDataWorkspace {
+  if (files.length > MAX_ARCHIVE_ATTACHMENTS) return invalid();
+  let total = 0;
+  const downloaded = new Map<string, DownloadedAttachment>();
+  for (const file of files) {
+    total += file.bytes.byteLength;
+    const key = JSON.stringify([file.category, file.id]);
+    if (total > MAX_ARCHIVE_ATTACHMENT_BYTES || downloaded.has(key)) return invalid();
+    categoryID(file.category); filename(file.name);
+    if (!/^(?:[a-f0-9]{48}|archive_[1-9][0-9]*)$/.test(text(file.id, 128))) return invalid();
+    validateAttachment(file.bytes, file.content_type);
+    downloaded.set(key, file);
+  }
+  const handles = new Map<string, string>();
+  const local = (category: string, kind: string, id: string) => {
+    const key = JSON.stringify([category, kind, id]);
+    let handle = handles.get(key);
+    if (!handle) { handle = `archive_${handles.size + 1}`; handles.set(key, handle); }
+    return handle;
+  };
+  const retained = projectHealthDataSnapshot(data, local, downloaded);
+  const attachments = files.map(file => ({ ...file, id: local(file.category, 'attachment', file.id), bytes: new Uint8Array(file.bytes) }));
+  return { snapshot: retained, attachments };
+}
+
+function projectHealthDataSnapshot(data: HealthDataSnapshot, local: (category: string, kind: string, id: string) => string,
+  downloaded: Map<string, DownloadedAttachment>): HealthDataSnapshot {
+  return {
+    reports: Object.fromEntries(Object.entries(data.reports).map(([category, value]) => [category, portableSupplementReport(category, value, local, downloaded)])),
+    details: Object.fromEntries(Object.entries(data.details).map(([category, values]) => [category,
+      Object.fromEntries(Object.entries(values).map(([id, value]) => [local(category, 'detail', id), portableSupplementReport(category, value, local, downloaded)]))])),
+    states: Object.fromEntries(Object.entries(data.states).map(([category, state]) => [category, {
+      status: state.status === 'loading' ? 'cancelled' : state.status,
+      ...(state.error === undefined ? {} : { error: state.error }),
+      ...(state.query === undefined ? {} : { query: { ...state.query } }),
+      detail_errors: Object.fromEntries(Object.entries(state.detail_errors).map(([key, value]) => [local(category, 'detail', key), value])),
+    }])), query: { ...data.query },
+  };
+}
+
 async function projectDataset(report: ReportResponse, data: HealthDataSnapshot, files: DownloadedAttachment[], categories: DataCategory[], bom = false,
   producedBy: DatasetProducer = UNKNOWN_DATASET_PRODUCER, importedFrom?: DatasetProducer): Promise<DatasetPackageProjection> {
   if (files.length > MAX_ARCHIVE_ATTACHMENTS) return invalid();
@@ -410,17 +464,7 @@ async function projectDataset(report: ReportResponse, data: HealthDataSnapshot, 
     return handle;
   };
 
-  const sanitized: HealthDataSnapshot = {
-    reports: Object.fromEntries(Object.entries(data.reports).map(([category, value]) => [category, portableSupplementReport(category, value, local, downloaded)])),
-    details: Object.fromEntries(Object.entries(data.details).map(([category, values]) => [category,
-      Object.fromEntries(Object.entries(values).map(([id, value]) => [local(category, 'detail', id), portableSupplementReport(category, value, local, downloaded)]))])),
-    states: Object.fromEntries(Object.entries(data.states).map(([category, state]) => [category, {
-      status: state.status === 'loading' ? 'cancelled' : state.status,
-      ...(state.error === undefined ? {} : { error: state.error }),
-      ...(state.query === undefined ? {} : { query: { ...state.query } }),
-      detail_errors: Object.fromEntries(Object.entries(state.detail_errors).map(([key, value]) => [local(category, 'detail', key), value])),
-    }])), query: { ...data.query },
-  };
+  const sanitized = projectHealthDataSnapshot(data, local, downloaded);
   const attachments: StoredAttachment[] = [];
   let total = 0;
   const unique = new Set<string>();

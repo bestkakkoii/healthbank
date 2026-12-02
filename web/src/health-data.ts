@@ -115,6 +115,10 @@ export function validAcquisitionQuery(query: HealthDataSnapshot['query']): boole
 }
 
 export function pendingDetailReferences(snapshot: HealthDataSnapshot, category: string): string[] {
+  // A list restored from a device cache carries retired handles that the
+  // official site no longer accepts; its unsaved details need a fresh list,
+  // which replaces the saved version only when the person asks for it.
+  if (snapshot.reports[category]?.cache_provenance) return [];
   const loaded = snapshot.details[category] ?? {};
   const entries = [...snapshot.reports[category]?.entries ?? [], ...Object.values(loaded).flatMap(report => report.entries)];
   return [...new Set(entries

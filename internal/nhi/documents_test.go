@@ -428,6 +428,27 @@ func TestDocumentDownloadCancellationAndRedirectDoNotDeliverSuccess(t *testing.T
 			t.Fatal("canceled source file transfer reported success")
 		}
 	})
+	t.Run("canceled_after_clean_eof", func(t *testing.T) {
+		// Deterministic form of the race above: the body ends cleanly, then the
+		// transfer context ends before completion is reported.
+		s := fixtureSession(t, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/zip")
+			_, _ = io.WriteString(w, "PK\x03\x04synthetic-possibly-truncated")
+		})
+		s.token, s.tokenObtainedAt = "synthetic", time.Now()
+		s.documentReferences = map[string]documentReference{"ref": {category: "official_files", kind: "official_archive", sequence: "synthetic"}}
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		err := s.DownloadDocument(ctx, "official_files", "ref", func(_ DocumentInfo, reader io.Reader) error {
+			_, err := io.Copy(io.Discard, reader)
+			cancel()
+			return err
+		})
+		var upstream *Error
+		if !errors.As(err, &upstream) || upstream.Code != "REQUEST_CANCELED" {
+			t.Fatalf("a transfer whose context ended was reported complete: %v", err)
+		}
+	})
 	t.Run("redirect", func(t *testing.T) {
 		var calls atomic.Int32
 		s := fixtureSession(t, func(w http.ResponseWriter, r *http.Request) {

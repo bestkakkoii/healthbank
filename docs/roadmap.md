@@ -8,6 +8,30 @@ and its exact commit. See [real-environment acceptance](acceptance.zh-TW.md).
 
 ## Product direction
 
+The 2026-10-29 product requirement adds a personal AI Agent knowledge base and
+advisor spanning medicine, pharmacy, nutrition, chemistry and biology. See the
+[personal AI advisor requirements](plans/personal-ai-advisor.zh-TW.md) for scope,
+provenance, local-only private-data handling and acceptance criteria. This is a
+planned extension, not implemented functionality or a change to current storage
+and authorization boundaries.
+
+Official acquisition should preferentially originate from the user's own device
+and authorized official session. The [device-origin acquisition requirements](plans/device-origin-acquisition.zh-TW.md)
+separate account/session isolation from actual network origin and define the
+feasibility checks and fallback boundaries; device-origin acquisition is not yet
+implemented or verified.
+
+The [background synchronization contract](plans/background-sync.zh-TW.md) now has
+a staged acquisition core: retained read-only history and a separate candidate
+share one record budget. A manual medical-source refresh now offers retained/new
+workspace views and separate downloads, with matched attachment references and
+cache writes suspended during comparison. Laboratory candidates now join that
+flow and are explicitly adopted after preview; response loss uses read-only
+revision/content reconciliation. Normal login now queues one refresh after device
+cache initialization, with progress and cancellation visible on the overview.
+Synthetic cached-login, unavailable/corrupt storage and different-profile checks pass.
+Cross-tab race acceptance and durable multi-version history remain pending.
+
 The official service is an authenticated data provider. Healthbank supplies its own
 acquisition controls, source-aware medical timeline, search, laboratory comparison,
 medication context, original-document access and portable datasets. The objective

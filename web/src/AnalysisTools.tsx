@@ -1,7 +1,9 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
 import { portableReportJSON, portableReportXML } from './portable-report';
 import { useMemo, useState } from 'react';
+import { Checkbox, Select } from 'antd';
 import type { LabRecord, Settings } from './api';
+import { Button } from './components/ui/button.tsx';
 import { useAnalysis } from './AnalysisContext';
 import { dateLabel, downloadText, finiteExtent, type MeasurementGroup } from './model';
 import { assessLipids } from './lipid-analysis';
@@ -19,15 +21,12 @@ export function MultiIndicator({ groups, settings, onDetail }: {
   const chosen = groups.filter(group => selected.includes(group.id));
   const extent = finiteExtent(chosen.flatMap(group => group.records.map(record => Date.parse(`${record.exam_date}T00:00:00Z`))));
   return <details className="panel analysis-tools"><summary>多指標同步比較（選擇最多3項）</summary>
-    <label className="field">新增比較項目<select value="" onChange={event => {
-      const id = event.target.value;
-      if (id && selected.length < 3 && !selected.includes(id)) setSelected([...selected, id]);
-    }} disabled={selected.length >= 3}>
-      <option value="">選擇項目</option>{groups.filter(group => !selected.includes(group.id)).map(group => <option key={group.id} value={group.id}>{group.name} · {group.unit}</option>)}
-    </select></label>
+    <label className="field">新增比較項目<Select aria-label="新增比較項目" style={{ width: '100%' }} value={null} placeholder="選擇項目" disabled={selected.length >= 3}
+      onChange={(id: string) => { if (id && selected.length < 3 && !selected.includes(id)) setSelected([...selected, id]); }}
+      options={groups.filter(group => !selected.includes(group.id)).map(group => ({ value: group.id, label: `${group.name} · ${group.unit}` }))} /></label>
     <p className="helper-text">共用日期範圍，各自保留單位與縱軸；選擇資料點時以同一天對照，不補造缺少的量測。</p>
     {chosen.map(group => <section className="multi-indicator-item" key={group.id}>
-      <button className="button secondary" onClick={() => setSelected(selected.filter(id => id !== group.id))}>移除 {group.name}</button>
+      <Button variant="secondary" onClick={() => setSelected(selected.filter(id => id !== group.id))}>移除 {group.name}</Button>
       <TrendChart group={group} override={settings.overrides[group.configurationKey]} onDetail={onDetail} timeDomain={extent ?? undefined} />
     </section>)}
   </details>;
@@ -42,14 +41,14 @@ export function LipidCalculation({ records }: { records: LabRecord[] }) {
   const total = totals.find(record => record.id === totalId), hdl = hdls.find(record => record.id === hdlId);
   const tg = triglycerides.find(record => record.id === tgId);
   const result = assessLipids(total, hdl, tg, confirmed, estimate, typeIII);
-  const options = (rows: LabRecord[]) => rows.map(record => <option key={record.id} value={record.id}>{dateLabel(record.exam_date)} · {record.result} {record.unit} · {record.institution} · {record.id.slice(-6)}</option>);
+  const options = (rows: LabRecord[]) => rows.map(record => ({ value: record.id, label: `${dateLabel(record.exam_date)} · ${record.result} ${record.unit} · ${record.institution} · ${record.id.slice(-6)}` }));
   return <details className="panel analysis-tools"><summary>血脂輔助分析（含高TG適用性）</summary><div className="scenario-grid">
-    <label className="field">總膽固醇<select value={totalId} onChange={event => { setTotalId(event.target.value); setConfirmed(false); }}><option value="">選擇原始結果</option>{options(totals)}</select></label>
-    <label className="field">HDL<select value={hdlId} onChange={event => { setHdlId(event.target.value); setConfirmed(false); }}><option value="">選擇原始結果</option>{options(hdls)}</select></label>
-    <label className="field">TG（選填，用於核對LDL公式）<select value={tgId} onChange={event => { setTgId(event.target.value); setConfirmed(false); }}><option value="">不選TG，僅計算non-HDL</option>{options(triglycerides)}</select></label>
-  </div><label className="checkbox-label"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />已核對所選項目為同次採檢，且檢體、單位與檢驗方法適合比較</label>
-    <label className="checkbox-label"><input type="checkbox" checked={typeIII} onChange={event => { setTypeIII(event.target.checked); setEstimate(false); }} />已知或疑似第三型高脂蛋白血症（Type III，停用LDL估算）</label>
-    <label className="checkbox-label"><input type="checkbox" checked={estimate} disabled={typeIII} onChange={event => setEstimate(event.target.checked)} />另顯示Sampson/NIH研究輔助估算（不超出TG≤800 mg/dL）</label>
+    <label className="field">總膽固醇<Select aria-label="總膽固醇" style={{ width: '100%' }} value={totalId || null} placeholder="選擇原始結果" allowClear onChange={(value?: string) => { setTotalId(value ?? ''); setConfirmed(false); }} options={options(totals)} /></label>
+    <label className="field">HDL<Select aria-label="HDL" style={{ width: '100%' }} value={hdlId || null} placeholder="選擇原始結果" allowClear onChange={(value?: string) => { setHdlId(value ?? ''); setConfirmed(false); }} options={options(hdls)} /></label>
+    <label className="field">TG（選填，用於核對LDL公式）<Select aria-label="TG（選填，用於核對LDL公式）" style={{ width: '100%' }} value={tgId || null} placeholder="不選TG，僅計算non-HDL" allowClear onChange={(value?: string) => { setTgId(value ?? ''); setConfirmed(false); }} options={options(triglycerides)} /></label>
+  </div><Checkbox className="checkbox-label" checked={confirmed} onChange={event => setConfirmed(event.target.checked)}>已核對所選項目為同次採檢，且檢體、單位與檢驗方法適合比較</Checkbox>
+    <Checkbox className="checkbox-label" checked={typeIII} onChange={event => { setTypeIII(event.target.checked); setEstimate(false); }}>已知或疑似第三型高脂蛋白血症（Type III，停用LDL估算）</Checkbox>
+    <Checkbox className="checkbox-label" checked={estimate} disabled={typeIII} onChange={event => setEstimate(event.target.checked)}>另顯示Sampson/NIH研究輔助估算（不超出TG≤800 mg/dL）</Checkbox>
     <p role="status">{result.nonHdl === null ? '尚未計算' : `non-HDL-C：${result.nonHdl} ${total?.unit ?? ''}`}。{result.message}</p>
     {result.sampson !== null && <p>系統估算LDL-C：{result.sampson.toFixed(1)} mg/dL · Sampson/NIH 2020（非直接量測）</p>}
     <p className="helper-text">原院LDL、TG及其他結果不會被此計算覆寫。原始研究排除第三型高脂蛋白血症；未確認病型不代表公式已適用於個人，空腹狀態與檢驗方法仍須核對。非HDL亦不取代TG相關風險；不由數值診斷遺傳疾病。</p>
@@ -76,7 +75,7 @@ export function AnalysisExport({ records }: { records: LabRecord[] }) {
     const safe = rows.map(row => row.map(value => csvCell(/^[\s]*[=+\-@\t\r]/.test(value) ? `'${value}` : value)).join(',')).join('\r\n');
     downloadText(`\uFEFF${safe}\r\n"© 2026 bestkakkoii llc. · 情境比較非病情預測"\r\n`, 'healthbank-情境比較.csv', 'text/csv;charset=utf-8');
   }
-  return <div className="analysis-export"><button className="button secondary" disabled={records.length === 0} onClick={exportAnalysis}>匯出目前 {records.length} 筆的情境比較 CSV</button>
+  return <div className="analysis-export"><Button variant="secondary" disabled={records.length === 0} onClick={exportAnalysis}>匯出目前 {records.length} 筆的情境比較 CSV</Button>
     <span className="helper-text">範圍：{dateSummary}。依目前選擇保留原院結果與情境條件；檔案由您保管。<Copyright /></span></div>;
 }
 
@@ -94,8 +93,8 @@ export function PortableReportExport({ records }: { records: LabRecord[] }) {
   return <section className="portable-export no-print" aria-label="全部檢驗原始資料匯出">
     <h3>全部檢驗原始資料</h3>
     <p className="helper-text">包含全部 {records.length} 筆檢驗；{dateSummary}。不受目前項目、搜尋或年度篩選影響，請確認後再分享。</p>
-    <div className="button-row"><button className="button secondary" type="button" disabled={records.length === 0} onClick={() => { exportReport('json'); }}>匯出全部 {records.length} 筆檢驗 JSON（UTF-8）</button><button className="button secondary" type="button" disabled={records.length === 0} onClick={() => { exportReport('xml'); }}>匯出全部 {records.length} 筆檢驗 XML</button></div>
-    <details className="portable-export-options"><summary>文字編碼與檔案說明</summary><label className="checkbox-label small"><input type="checkbox" checked={textEditorMode} onChange={event => setTextEditorMode(event.target.checked)} />JSON 加 UTF-8 BOM（文字檢視器亂碼時使用）</label><p className="helper-text">檔案含健康資料，由您保管；可由本站重新匯入，不代表官方完整歷史。只匯出原始檢驗欄位，不把推算結果寫成原始量測。</p></details>
+    <div className="button-row"><Button variant="secondary" disabled={records.length === 0} onClick={() => { exportReport('json'); }}>匯出全部 {records.length} 筆檢驗 JSON（UTF-8）</Button><Button variant="secondary" disabled={records.length === 0} onClick={() => { exportReport('xml'); }}>匯出全部 {records.length} 筆檢驗 XML</Button></div>
+    <details className="portable-export-options"><summary>文字編碼與檔案說明</summary><Checkbox className="checkbox-label small" checked={textEditorMode} onChange={event => setTextEditorMode(event.target.checked)}>JSON 加 UTF-8 BOM（文字檢視器亂碼時使用）</Checkbox><p className="helper-text">檔案含健康資料，由您保管；可由本站重新匯入，不代表官方完整歷史。只匯出原始檢驗欄位，不把推算結果寫成原始量測。</p></details>
     {error && <p role="alert">{error}</p>}
   </section>;
 }

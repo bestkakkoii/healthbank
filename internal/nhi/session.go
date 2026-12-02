@@ -65,6 +65,13 @@ type Error struct {
 	ExpectedCount int          `json:"expectedCount,omitempty"`
 	ReceivedCount int          `json:"receivedCount,omitempty"`
 	Diagnostics   *Diagnostics `json:"diagnostics,omitempty"`
+	// Reason names the structural check that rejected an official response (a
+	// parser stage and/or API field name, never a response value). It is only
+	// logged with the request ID; the API wire format does not carry it.
+	Reason string `json:"-"`
+	// TokenAge is how long the official token had been in use when the official
+	// service ended the login (zero when unknown). Log-only, like Reason.
+	TokenAge time.Duration `json:"-"`
 }
 
 func (e *Error) Error() string { return e.Message }
@@ -298,7 +305,12 @@ func (s *Session) Login(ctx context.Context, credentials Credentials) error {
 	return nil
 }
 
-// Refresh renews the official token. Fetch also refreshes after eight minutes.
+// tokenRenewalAge is the official token age at which Healthbank renews it with
+// RefreshJWT (the official page renews every ten minutes while it is open).
+const tokenRenewalAge = 8 * time.Minute
+
+// Refresh renews the official token. Reads and KeepAlive renew it once it is
+// tokenRenewalAge old.
 func (s *Session) Refresh(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -308,10 +320,31 @@ func (s *Session) Refresh(ctx context.Context) error {
 	return s.refresh(ctx)
 }
 
+// KeepAlive renews the official token once it is tokenRenewalAge old, so a page
+// in active use keeps its login through a pause in official reads. Renewal was
+// otherwise only triggered by the next read, after the short-lived token could
+// already have expired. It reads no medical data and reports whether it renewed.
+func (s *Session) KeepAlive(ctx context.Context) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return false, closedError()
+	}
+	if s.token == "" {
+		return false, sessionExpired()
+	}
+	if time.Since(s.tokenObtainedAt) < tokenRenewalAge {
+		return false, nil
+	}
+	return true, s.refresh(ctx)
+}
+
 func (s *Session) refresh(ctx context.Context) error {
 	if s.token == "" {
 		return sessionExpired()
 	}
+	// Read before the request: a rejected request clears the login first.
+	age := time.Since(s.tokenObtainedAt)
 	body, _, err := s.request(ctx, http.MethodGet, refreshPath, nil, nil, maxAuthBytes, true)
 	if err != nil {
 		return err
@@ -320,7 +353,9 @@ func (s *Session) refresh(ctx context.Context) error {
 	var response loginResponse
 	if decodeStructJSON(body, &response) != nil || response.Code != "0000" || !validToken(response.Token) {
 		s.clearAuth()
-		return s.annotateResponseError(sessionExpired())
+		expired := sessionExpired()
+		expired.UpstreamCode, expired.TokenAge = safeCode(response.Code), age
+		return s.annotateResponseError(expired)
 	}
 	s.token = response.Token
 	s.tokenObtainedAt = time.Now()
@@ -433,8 +468,9 @@ func (s *Session) requestWithClient(ctx context.Context, client *http.Client, me
 	trace.response(response)
 	if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden {
 		if authenticated {
+			age := time.Since(s.tokenObtainedAt)
 			s.clearAuth()
-			return nil, nil, &Error{Code: "SESSION_EXPIRED", Message: "健保署未接受此工作階段，請重新登入。", HTTPStatus: response.StatusCode}
+			return nil, nil, &Error{Code: "SESSION_EXPIRED", Message: "健保署未接受此工作階段，請重新登入。", HTTPStatus: response.StatusCode, TokenAge: age}
 		}
 		return nil, nil, &Error{Code: "UPSTREAM_ACCESS_DENIED", Message: "官方連線拒絕此請求（HTTP " + strconv.Itoa(response.StatusCode) + "）。目前尚未完成登入，請網站管理者確認主機的官方連線。", HTTPStatus: response.StatusCode}
 	}

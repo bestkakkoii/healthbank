@@ -18,7 +18,8 @@ interface Options extends Inputs {
   session: Session; ready: boolean; blocked: boolean; cacheView: boolean; loginRequest: number;
   restore: (dataset: ImportedDataset, metadata: DeviceCacheMetadata, lease: DeviceCacheLease, signal: AbortSignal) => Promise<void>;
   clearWorkspace: (key: string, scope: 'cache_only' | 'all_reports', signal: AbortSignal) => Promise<void>;
-  initialFetch: (signal: AbortSignal) => Promise<void>;
+  /** After a login's cache check settles; `restored` when a saved version opened. */
+  onLoginReady: (restored: boolean) => void;
   refresh: (signal: AbortSignal) => Promise<void>;
 }
 function sameInput(first: Inputs | null, second: Inputs): boolean {
@@ -52,6 +53,7 @@ export function useDeviceHealthCache(options: Options) {
     lease.current = null; paused.current = false; lastSaved.current = null;
     if (!options.ready) return () => controller.abort();
     async function initialize() {
+      let loginReady = false, restored = false;
       try {
         if (!key) {
           // No database read, user enumeration or retained lease for anonymous,
@@ -67,12 +69,13 @@ export function useDeviceHealthCache(options: Options) {
         if (loaded.dataset && loaded.state.metadata && loaded.state.lease) {
           await latest.current.restore(loaded.dataset, loaded.state.metadata, loaded.state.lease, controller.signal);
           controller.signal.throwIfAborted();
-          setNotice('已開啟這位使用者在此裝置保存的資料；本次登入未自動重新拉取全部歷史。');
+          restored = true;
+          setNotice('已開啟這位使用者在此裝置保存的資料；更新會保留這份版本供比較。');
         } else {
           await latest.current.clearWorkspace(key, 'cache_only', controller.signal);
           controller.signal.throwIfAborted();
-          if (options.loginRequest > 0) await latest.current.initialFetch(controller.signal);
         }
+        loginReady = true;
       } catch (failure) {
         if (!controller.signal.aborted && currentIdentity.current === identity) {
           paused.current = true;
@@ -86,12 +89,14 @@ export function useDeviceHealthCache(options: Options) {
           if (failure instanceof DeviceCacheError && failure.code === 'unavailable' && options.loginRequest > 0) {
             // Device storage is optional; a browser refusing IndexedDB must
             // still be able to use the verified, transient official workflow.
-            try { await latest.current.initialFetch(controller.signal); }
-            catch (fetchFailure) { if (!aborted(controller.signal)) setError(readableError(fetchFailure)); }
+            loginReady = true;
           }
         }
       } finally {
-        if (!controller.signal.aborted && currentIdentity.current === identity) { setOwner(identity); setPhase('idle'); load.current = null; }
+        if (!controller.signal.aborted && currentIdentity.current === identity) {
+          setOwner(identity); setPhase('idle'); load.current = null;
+          if (loginReady && options.loginRequest > 0) latest.current.onLoginReady(restored);
+        }
       }
     }
     void initialize();

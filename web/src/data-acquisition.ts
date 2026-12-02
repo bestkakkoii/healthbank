@@ -5,7 +5,9 @@ import { emptyHealthData, healthDataEntryCount, HealthDataLimitError, MAX_HEALTH
 
 export const MAX_DETAIL_REQUESTS_PER_RUN = 50_000;
 
-export type AcquisitionMode = 'refresh' | 'resume' | 'details';
+// 'list' reads one source's list for the place the user opened, like the
+// official site; its details are read only when a record is opened.
+export type AcquisitionMode = 'refresh' | 'resume' | 'details' | 'list';
 export interface AcquisitionFailure { message: string; expired: boolean; retryable: boolean }
 export interface AcquisitionProgress {
   phase: 'lists' | 'details';
@@ -31,6 +33,13 @@ export interface AcquisitionOptions {
 
 function aborted(signal: AbortSignal): boolean { return signal.aborted; }
 
+function acquisitionLimit(value: number | undefined, ceiling: number): number {
+  if (value === undefined) return ceiling;
+  if (!Number.isSafeInteger(value) || value < 0)
+    throw new HealthDataLimitError('資料取得容量必須是非負安全整數。');
+  return Math.min(value, ceiling);
+}
+
 async function retryDelay(signal: AbortSignal): Promise<void> {
   if (aborted(signal)) return;
   await new Promise<void>(resolve => {
@@ -49,8 +58,12 @@ export async function acquireHealthData(options: AcquisitionOptions): Promise<{ 
   const categories = [...new Set(options.categories)];
   let snapshot: HealthDataSnapshot = { ...options.snapshot, query: { ...options.query } };
   let entryCount = healthDataEntryCount(snapshot);
-  const entryLimit = Math.min(MAX_HEALTH_DATA_ENTRIES, options.limits?.entries ?? MAX_HEALTH_DATA_ENTRIES);
-  const requestLimit = Math.min(MAX_DETAIL_REQUESTS_PER_RUN, options.limits?.detailRequests ?? MAX_DETAIL_REQUESTS_PER_RUN);
+  const entryLimit = acquisitionLimit(options.limits?.entries, MAX_HEALTH_DATA_ENTRIES);
+  const requestLimit = acquisitionLimit(options.limits?.detailRequests, MAX_DETAIL_REQUESTS_PER_RUN);
+  // Admission must precede upstream requests: a successful list refresh can
+  // retire the old detail capabilities even if its response is not published.
+  if (entryCount > entryLimit)
+    throw new HealthDataLimitError('現有資料已超出本輪取得容量，請先保存資料包並調整取得範圍。');
   const publish = () => { if (!aborted(signal)) onUpdate(snapshot); };
   async function fetchOne(category: string, reference: string, query: HealthDataSnapshot['query']) {
     try { return await fetchReport(category, reference, query, signal); }
@@ -62,7 +75,7 @@ export async function acquireHealthData(options: AcquisitionOptions): Promise<{ 
     }
   }
   const listCategories = options.mode === 'details' ? [] : categories.filter(category =>
-    options.mode === 'refresh' || !snapshot.reports[category] ||
+    options.mode === 'refresh' || options.mode === 'list' || !snapshot.reports[category] ||
     ['failed', 'cancelled', 'loading'].includes(snapshot.states[category]?.status ?? 'unqueried'));
   let failed = 0;
   for (const [index, category] of listCategories.entries()) {
@@ -93,6 +106,7 @@ export async function acquireHealthData(options: AcquisitionOptions): Promise<{ 
     }
     publish(); onProgress({ phase: 'lists', category, done: index + 1, total: listCategories.length, failed });
   }
+  if (options.mode === 'list') return { snapshot, expired: false };
   const queue = categories.flatMap(category => snapshot.states[category]?.status === 'failed' ? [] :
     pendingDetailReferences(snapshot, category).map(reference => ({ category, reference })));
   const queued = new Set(queue.map(task => `${task.category}:${task.reference}`));

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { exportDataset, exportDatasetPackage, importDataset, supplementReportJSON, DATASET_SCHEMA, MAX_ARCHIVE_ATTACHMENT_BYTES } from '../src/health-dataset.ts';
+import { exportDataset, exportDatasetPackage, importDataset, supplementReportJSON, detachHealthDataWorkspace, DATASET_SCHEMA, MAX_ARCHIVE_ATTACHMENT_BYTES } from '../src/health-dataset.ts';
 import { MAX_PORTABLE_REPORT_BYTES, portableReportJSON, portableReportXML } from '../src/portable-report.ts';
 
 const encoded = value => new TextEncoder().encode(value);
@@ -32,6 +32,19 @@ function fixture() {
   const files = [{ category: 'medicine', id: attachmentRef, name: '合成報告.txt', content_type: 'text/plain', bytes: encoded('合成中文附件\n原文不執行 <script>') }];
   return { lab, snapshot, files };
 }
+
+test('retained snapshot and remapped originals export and restore with exact byte relationships', async () => {
+  const { lab, snapshot, files } = fixture();
+  const retained = detachHealthDataWorkspace(snapshot, files);
+  const content = await exportDataset(lab, retained.snapshot, retained.attachments, categories);
+  const restored = await importDataset(encoded(content));
+  assert.equal(restored.attachments.length, 1);
+  assert.deepEqual(restored.attachments[0].bytes, files[0].bytes);
+  const linked = Object.values(restored.snapshot.details.medicine).flatMap(report => report.entries)
+    .flatMap(entry => entry.attachments ?? []);
+  assert.equal(linked[0].id, restored.attachments[0].id);
+  assert.equal(content.includes(attachmentRef), false);
+});
 
 test('streaming package projection binds live attachment handles to the exact portable relationship without exporting capabilities', async () => {
   const { lab, snapshot } = fixture();

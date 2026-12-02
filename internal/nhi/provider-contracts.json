@@ -8947,11 +8947,11 @@
     "chart_series": "Source care charts are acquired independently through fixed selectors and session-bound case references. Matching table fields are not treated as evidence of identical source rowsets. Raw values retain source precision; missing units stay missing."
   },
   "public_graph": {
-    "retrieved_at": "2026-10-28T08:49:46.969922+00:00",
+    "retrieved_at": "2026-10-28T19:32:04.358114+00:00",
     "entry_sha256": "18455d1ff1b9c208ca945e175865bd775497e0bb3bfe70c4cfbe1775c7785f43",
-    "unique_js_assets": 224,
+    "unique_js_assets": 233,
     "lazy_chunks": 215,
-    "entry_scripts": 9,
+    "entry_scripts": 18,
     "execution": "none",
     "authentication": "none"
   },
@@ -8997,6 +8997,60 @@
       "path": "/IHKE3000/js/jquery.qrcode.min.js",
       "sha256": "d0b13b3337dc0a4118c0647e861a4906026662e7db1e685c0850576c7e7b5938",
       "bytes": 14023
+    },
+    {
+      "file": "jquery.fancybox.js",
+      "path": "/IHKE3000/fancybox/jquery.fancybox.js",
+      "sha256": "ba729661c14d7e8d902bb104a410fdab3fe511fa87084d400d6575bd65cd71c4",
+      "bytes": 50725
+    },
+    {
+      "file": "jquery.fancybox.pack.js",
+      "path": "/IHKE3000/fancybox/jquery.fancybox.pack.js?v=2.1.5",
+      "sha256": "2be721560b8cae178785531dc523d2f7b9b173bb6571536fed94a85c0d31c525",
+      "bytes": 23180
+    },
+    {
+      "file": "jquery.fancybox-buttons.js",
+      "path": "/IHKE3000/fancybox/jquery.fancybox-buttons.js?v=1.0.5",
+      "sha256": "91b4ff4d1c2d818156f0a9d654585696522895245265785a8eac0cfe6216cf58",
+      "bytes": 3163
+    },
+    {
+      "file": "jquery.fancybox-media.js",
+      "path": "/IHKE3000/fancybox/jquery.fancybox-media.js?v=1.0.6",
+      "sha256": "a5eba75057bafff683775e760b7d9ed2156170e86339b6e59affec2deacf0f78",
+      "bytes": 5503
+    },
+    {
+      "file": "jquery.fancybox-thumbs.js",
+      "path": "/IHKE3000/fancybox/jquery.fancybox-thumbs.js?v=1.0.7",
+      "sha256": "2997ae1940af211bd71182a0a10721c1e2ff7e5678c7f08529588d65b0c40143",
+      "bytes": 3997
+    },
+    {
+      "file": "jquery.jplayer.min.js",
+      "path": "/IHKE3000/ValiCodeVoice/Scripts/jquery.jplayer.min.js",
+      "sha256": "eb350d90b94ce0051190c62a83f781ca9c1747a3c853f67ed35dbebd88e3daaf",
+      "bytes": 60952
+    },
+    {
+      "file": "jplayer.playlist.min.js",
+      "path": "/IHKE3000/ValiCodeVoice/Scripts/jplayer.playlist.min.js",
+      "sha256": "8620e4b4867d09e101f85dc1ddeaf820c933d273cbaf16229f341ec0f974eb35",
+      "bytes": 8946
+    },
+    {
+      "file": "bootstrap.bundle.min.js",
+      "path": "/IHKE3000/assets/plugins/bootstrap/bootstrap.bundle.min.js",
+      "sha256": "eb37e4d8bf11df00a045b673a64122ed4602d9b73a7d81888057cd7aac8e5a74",
+      "bytes": 80727
+    },
+    {
+      "file": "script.js",
+      "path": "/IHKE3000/assets/js/script.js",
+      "sha256": "1461cea5a59cef881ae101e112dea041fedc899421690ac945ddf64c150fe11e",
+      "bytes": 8712
     },
     {
       "file": "chunk-vendors.5ebb76d6.js",

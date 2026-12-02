@@ -26,6 +26,25 @@ MAX_ENTRY_ASSETS = 32
 ASSET = re.compile(r"[A-Za-z0-9_~.-]+\.[a-f0-9]{8,64}\.js\Z")
 IDENTIFIER = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
 HASH = re.compile(r"[a-f0-9]{64}\Z")
+# Reviewed credentialless entry helpers outside the application bundle directory.
+# Keep this finite: a same-origin URL alone is not proof of a public asset.
+PUBLIC_HELPERS = {
+    "/IHKE3000/fancybox/jquery.fancybox.js": "fancybox",
+    "/IHKE3000/fancybox/jquery.fancybox.pack.js": "fancybox",
+    "/IHKE3000/fancybox/jquery.fancybox-buttons.js": "fancybox",
+    "/IHKE3000/fancybox/jquery.fancybox-media.js": "fancybox",
+    "/IHKE3000/fancybox/jquery.fancybox-thumbs.js": "fancybox",
+    "/IHKE3000/ValiCodeVoice/Scripts/jquery.jplayer.min.js": "captcha_audio",
+    "/IHKE3000/ValiCodeVoice/Scripts/jplayer.playlist.min.js": "captcha_audio",
+    "/IHKE3000/assets/plugins/bootstrap/bootstrap.bundle.min.js": "ui_support",
+    "/IHKE3000/assets/js/script.js": "ui_support",
+}
+VERSIONED_HELPERS = {
+    "/IHKE3000/fancybox/jquery.fancybox.pack.js",
+    "/IHKE3000/fancybox/jquery.fancybox-buttons.js",
+    "/IHKE3000/fancybox/jquery.fancybox-media.js",
+    "/IHKE3000/fancybox/jquery.fancybox-thumbs.js",
+}
 
 
 class ContractCheckError(ValueError):
@@ -70,8 +89,8 @@ def read_registry(path: Path) -> dict:
     entry_paths = set()
     for asset in entries:
         path = asset.get("path", "")
-        if (not re.fullmatch(r"/IHKE3000/js/[A-Za-z0-9_~.-]+\.js", path)
-                or asset.get("file") != path.rsplit("/", 1)[1]
+        if (not public_script_kind(path)
+                or asset.get("file") != path.partition("?")[0].rsplit("/", 1)[1]
                 or not HASH.fullmatch(asset.get("sha256", "")) or path in entry_paths):
             raise ContractCheckError("registry_entry_asset_invalid")
         entry_paths.add(path)
@@ -81,7 +100,7 @@ def read_registry(path: Path) -> dict:
     if (not HASH.fullmatch(graph.get("entry_sha256", ""))
             or graph.get("lazy_chunks") != len(assets)
             or graph.get("entry_scripts") != len(entries)
-            or graph.get("unique_js_assets") != len({item["file"] for item in entries + assets})):
+            or graph.get("unique_js_assets") != len(entry_paths | {"/IHKE3000/js/" + item["file"] for item in assets})):
         raise ContractCheckError("registry_public_graph_invalid")
     ids = set()
     contracts = value.get("contracts")
@@ -98,8 +117,19 @@ def read_registry(path: Path) -> dict:
     return value
 
 
+def public_script_kind(path: str) -> str | None:
+    if re.fullmatch(r"/IHKE3000/js/[A-Za-z0-9_~.-]+\.js", path):
+        return "application"
+    base, separator, query = path.partition("?")
+    kind = PUBLIC_HELPERS.get(base)
+    if kind and (not separator or (base in VERSIONED_HELPERS
+                                  and re.fullmatch(r"v=[0-9]{1,4}(?:\.[0-9]{1,4}){0,3}", query))):
+        return kind
+    return None
+
+
 def public_url(path: str) -> str:
-    if path != ENTRY_PATH and not re.fullmatch(r"/IHKE3000/js/[A-Za-z0-9_~.-]+\.js", path):
+    if path != ENTRY_PATH and not public_script_kind(path):
         raise ContractCheckError("nonpublic_path_rejected")
     return ORIGIN + path
 
@@ -107,9 +137,9 @@ def public_url(path: str) -> str:
 class FixedOriginRedirects(HTTPRedirectHandler):
     def redirect_request(self, request, fp, code, message, headers, new_url):
         parsed = urlsplit(new_url)
-        if parsed.scheme != "https" or parsed.netloc != "myhealthbank.nhi.gov.tw" or parsed.query or parsed.fragment:
+        if parsed.scheme != "https" or parsed.netloc != "myhealthbank.nhi.gov.tw" or parsed.fragment:
             raise ContractCheckError("off_origin_redirect_rejected")
-        public_url(parsed.path)
+        public_url(parsed.path + ("?" + parsed.query if parsed.query else ""))
         return super().redirect_request(request, fp, code, message, headers, new_url)
 
 
@@ -139,13 +169,13 @@ class EntryScripts(HTMLParser):
         if len(sources) != 1 or sources[0] is None:
             raise ContractCheckError("entry_script_source_unrecognized")
         parsed = urlsplit(urljoin(ORIGIN + ENTRY_PATH, sources[0]))
+        path = parsed.path + ("?" + parsed.query if parsed.query else "")
         if (parsed.scheme != "https" or parsed.netloc != "myhealthbank.nhi.gov.tw"
-                or parsed.query or parsed.fragment
-                or not re.fullmatch(r"/IHKE3000/js/[A-Za-z0-9_~.-]+\.js", parsed.path)):
+                or parsed.fragment or not public_script_kind(path)):
             raise ContractCheckError("entry_script_origin_or_path_changed")
-        if parsed.path in self.paths or len(self.paths) >= MAX_ENTRY_ASSETS:
+        if path in self.paths or len(self.paths) >= MAX_ENTRY_ASSETS:
             raise ContractCheckError("entry_script_set_invalid")
-        self.paths.append(parsed.path)
+        self.paths.append(path)
 
 
 def current_entry_paths(html: bytes) -> list[str]:
@@ -223,6 +253,7 @@ def online_check(registry: dict, fetch=fetch_public) -> dict:
     report["lazy_module_set"] = {"added": sorted(set(actual_map) - expected_modules), "removed": sorted(expected_modules - set(actual_map))}
     expected_entries = {item["path"]: item for item in registry["entry_assets"]}
     report["entry_script_set"] = {"added": sorted(set(entry_paths) - set(expected_entries)), "removed": sorted(set(expected_entries) - set(entry_paths))}
+    report["entry_script_classification"] = [{"path": item, "kind": public_script_kind(item)} for item in entry_paths]
 
     def inspect_entry(asset):
         if asset["path"] not in entry_paths:

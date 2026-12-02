@@ -103,6 +103,44 @@ func TestUpstreamErrorsKeepDiagnosticsWithoutBecomingGatewayErrors(t *testing.T)
 	}
 }
 
+func TestUpstreamFailureReasonIsLoggedOnlyWhenSafe(t *testing.T) {
+	for _, tc := range []struct {
+		reason, logged string
+	}{
+		{"lifestyle.score_2/field.hid", "lifestyle.score_2/field.hid"},
+		{"field.code_cname", "field.code_cname"},
+		{"lifestyle.score_1/section.score_list/rows.null_row", "lifestyle.score_1/section.score_list/rows.null_row"},
+		{"lifestyle.score_1/field.error_code.duplicate", "lifestyle.score_1/field.error_code.duplicate"},
+		{"field.hid; SECRET=1", ""},
+		{"Field.Upper", ""},
+		{"a/b/c/d/e", ""},
+		{strings.Repeat("a", 97), ""},
+	} {
+		var logs bytes.Buffer
+		previous := slog.Default()
+		slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
+		app := &App{mux: http.NewServeMux()}
+		app.mux.HandleFunc("GET /api/supplementary", func(w http.ResponseWriter, r *http.Request) {
+			app.upstreamError(w, r, &nhi.Error{Code: "UPSTREAM_CHANGED", Message: "格式不符。", Reason: tc.reason})
+		})
+		response := httptest.NewRecorder()
+		app.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "https://healthbank.test/api/supplementary", nil))
+		slog.SetDefault(previous)
+		var entry struct {
+			Reason string `json:"reason"`
+		}
+		if err := json.Unmarshal(logs.Bytes(), &entry); err != nil {
+			t.Fatal(err)
+		}
+		if entry.Reason != tc.logged {
+			t.Fatalf("reason %q logged as %q, want %q", tc.reason, entry.Reason, tc.logged)
+		}
+		if strings.Contains(response.Body.String(), "reason") || strings.Contains(logs.String(), "SECRET") {
+			t.Fatal("failure reason reached the API response, or an unsafe reason reached the log")
+		}
+	}
+}
+
 func TestUpstreamConnectionDiagnosticsAreSanitizedInResponseAndLog(t *testing.T) {
 	for _, tc := range []struct {
 		name        string

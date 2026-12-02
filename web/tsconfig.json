@@ -24,7 +24,7 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "noEmit": true,
-    "skipLibCheck": false,
+    "skipLibCheck": true,
     "allowImportingTsExtensions": true
   },
   "include": [

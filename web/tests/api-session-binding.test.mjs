@@ -10,7 +10,7 @@ const source = await readFile(new URL('../src/api.ts', import.meta.url), 'utf8')
 const compiled = ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext },
 }).outputText;
-const { api, ApiError, isSessionInvalidation, setCsrfToken } = await import(
+const { api, ApiError, isSessionInvalidation, setCsrfToken, captureApiGeneration } = await import(
   `data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`
 );
 const tokenA = 'a'.repeat(64);
@@ -19,6 +19,44 @@ const emptyReport = { records: [], fetched_at: '', complete: false, warnings: []
 const packageID = 'c'.repeat(48);
 const packageStatus = () => ({ id: packageID, state: 'ready', total: 1, completed: 0, failed: 0, bytes: 0,
   files: [{ archive_id: 'archive_1', state: 'queued', bytes: 0 }], expires_at: '2026-10-28T00:30:00Z', package_bytes: 0 });
+
+test('captured API generations cancel on identity change and cannot revive after an ABA token sequence', t => {
+  setCsrfToken(tokenA); t.after(() => setCsrfToken());
+  const first = captureApiGeneration();
+  setCsrfToken(tokenA); assert.equal(first.signal.aborted, false);
+  setCsrfToken(tokenB); assert.equal(first.signal.aborted, true); assert.equal(first.isCurrent(), false);
+  setCsrfToken(tokenA); assert.equal(first.isCurrent(), false);
+  assert.equal(captureApiGeneration().isCurrent(), true);
+  assert.equal(first.token, tokenA);
+});
+
+test('laboratory staging validates identity, revision and expiry and sends each explicit mutation once', async t => {
+  const calls = [], stage = { id: 'c'.repeat(64), base_report_revision: 1, expires_at: '2026-10-29T00:05:00Z',
+    report: { ...emptyReport, session_token: tokenA } };
+  let response = stage, expectedToken = tokenA;
+  t.mock.method(globalThis, 'fetch', async (path, options) => {
+    calls.push({ path, options });
+    assert.equal(new Headers(options.headers).get('X-CSRF-Token'), expectedToken);
+    return Response.json(response);
+  });
+  setCsrfToken(tokenA); t.after(() => setCsrfToken());
+  assert.equal((await api.stageReports('', '')).id, stage.id);
+  response = stage.report;
+  await api.commitStagedReport(stage.id);
+  response = { status: 'discarded' };
+  await api.discardStagedReport(stage.id);
+  assert.deepEqual(calls.map(call => call.options.method), ['POST', 'POST', 'DELETE']);
+  assert.deepEqual(JSON.parse(calls[1].options.body), { id: stage.id });
+  for (const invalid of [{ ...stage, id: 'bad' }, { ...stage, base_report_revision: -1 }, { ...stage, expires_at: 'invalid' }]) {
+    response = invalid;
+    await assert.rejects(api.stageReports('', ''), error => error.code === 'invalid_report_stage');
+  }
+  response = { ...stage, report: { ...stage.report, session_token: tokenB } };
+  await assert.rejects(api.stageReports('', ''), isSessionInvalidation);
+  expectedToken = 'invalid'; setCsrfToken(expectedToken);
+  response = { ...stage, report: { ...stage.report, session_token: expectedToken } };
+  await assert.rejects(api.stageReports('', ''), isSessionInvalidation);
+});
 
 test('stateful reads and downloaded attachment bytes stay bound to the page generation', async t => {
   const calls = [];

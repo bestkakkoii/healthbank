@@ -179,6 +179,13 @@ export interface LiveReportResponse extends ReportResponse {
   session_token: string;
 }
 
+export interface StagedLaboratory {
+  id: string;
+  base_report_revision: number;
+  expires_at: string;
+  report: LiveReportResponse;
+}
+
 export interface CatalogItem {
   id: string;
   configuration_key: string;
@@ -286,8 +293,20 @@ export function isSessionInvalidation(error: unknown): boolean {
 }
 
 let csrfToken = '';
+let apiGeneration = new AbortController();
 export function setCsrfToken(token?: string) {
-  csrfToken = token ?? '';
+  const next = token ?? '';
+  if (next !== csrfToken) {
+    csrfToken = next;
+    apiGeneration.abort();
+    apiGeneration = new AbortController();
+  }
+}
+
+export function captureApiGeneration() {
+  const token = csrfToken, generation = apiGeneration;
+  return Object.freeze({ token, signal: generation.signal,
+    isCurrent: () => !generation.signal.aborted && csrfToken === token });
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -381,6 +400,31 @@ async function requestReport(path: string, options: RequestInit = {}): Promise<L
   if (typeof report.session_token !== 'string' || !/^[a-f0-9]{64}$/.test(report.session_token))
     throw new ApiError('伺服器未提供有效的資料使用階段識別，未套用這份報告。請重新載入頁面。', 'invalid_report_session', 200);
   return { ...report, session_token: report.session_token };
+}
+
+function requireReportGeneration(report: LiveReportResponse, expected: string): void {
+  if (!/^[a-f0-9]{64}$/.test(expected) || csrfToken !== expected || report.session_token !== expected)
+    throw new ApiError('檢驗回應不屬於目前使用階段，未套用資料。', 'invalid_report_session', 200);
+}
+
+async function stageReports(from: string, to: string, signal?: AbortSignal): Promise<StagedLaboratory> {
+  const expected = csrfToken;
+  const value = await request<Partial<StagedLaboratory>>(`/api/reports/stage?${new URLSearchParams({ from, to })}`, { method: 'POST', signal: signal ?? null });
+  if (typeof value.id !== 'string' || !/^[a-f0-9]{64}$/.test(value.id) ||
+    typeof value.base_report_revision !== 'number' || !Number.isSafeInteger(value.base_report_revision) || value.base_report_revision < 0 || value.base_report_revision >= Number.MAX_SAFE_INTEGER ||
+    typeof value.expires_at !== 'string' || !Number.isFinite(Date.parse(value.expires_at)) ||
+    !value.report || !Array.isArray(value.report.records) || typeof value.report.fetched_at !== 'string' ||
+    typeof value.report.complete !== 'boolean' || !Array.isArray(value.report.warnings))
+    throw new ApiError('檢驗暫存版本格式不正確，未套用資料。', 'invalid_report_stage', 200);
+  requireReportGeneration(value.report, expected);
+  return { id: value.id, base_report_revision: value.base_report_revision, expires_at: value.expires_at, report: value.report };
+}
+
+async function commitStagedReport(id: string, signal?: AbortSignal): Promise<LiveReportResponse> {
+  const expected = csrfToken;
+  const report = await requestReport('/api/reports/stage/commit', { method: 'POST', body: JSON.stringify({ id }), signal: signal ?? null });
+  requireReportGeneration(report, expected);
+  return report;
 }
 
 async function fetchDataCatalog(signal?: AbortSignal): Promise<DataCatalogResponse> {
@@ -521,6 +565,11 @@ function acquisitionPackageReceipt(value: Record<string, unknown>): PackageRecei
 }
 
 export const api = {
+  stageReports,
+  commitStagedReport,
+  discardStagedReport: (id: string, signal?: AbortSignal) => request<{ status: 'discarded' }>('/api/reports/stage', {
+    method: 'DELETE', body: JSON.stringify({ id }), signal: signal ?? null,
+  }),
   dataCatalog: fetchDataCatalog,
   document: (category: string, id: string, signal: AbortSignal) =>
     fetch(`/api/documents?${new URLSearchParams({ category, id })}`, {
@@ -537,6 +586,9 @@ export const api = {
   privacy: (signal?: AbortSignal) => request<PrivacyInfo>('/api/privacy', signal ? { signal } : {}),
   deleteSettings: (revision: number) => request<Session>('/api/settings', { method: 'DELETE', body: JSON.stringify({ revision }) }),
   session: (signal?: AbortSignal) => request<Session>('/api/session', { signal: signal ?? null }),
+  keepAlive: (signal?: AbortSignal) => request<{ status: 'active'; renewed: boolean }>('/api/session/keepalive', {
+    method: 'POST', body: '{}', signal: signal ?? null,
+  }),
   captcha: (signal?: AbortSignal) => request<CaptchaResponse>('/api/auth/captcha', { signal: signal ?? null }),
   login: (body: LoginInput) =>
     request<Session>('/api/auth/login', { method: 'POST', body: JSON.stringify(body) }),

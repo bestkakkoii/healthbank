@@ -62,8 +62,24 @@ export async function runGradingContextAcceptance({ createContext, baseURL, evid
     await preview.screenshot({ path: path.join(evidenceDir, 'synthetic-qualified-chart.png'), fullPage: true });
     await preview.close();
 
+    // Record every class the dialog panel and mask take while opening. A one-step
+    // "-prepare" class is expected (rc-motion still runs rc-dialog's transform-origin
+    // handler, with antd holding transform:none); the "-start"/"-active" phases that
+    // scale and animate the panel must not occur under reduced motion.
+    await page.evaluate(() => {
+      const phases = [], observer = new globalThis.MutationObserver(() => {
+        for (const element of globalThis.document.querySelectorAll('.ant-modal, .ant-modal-mask')) phases.push(element.getAttribute('class'));
+      });
+      observer.observe(globalThis.document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+      globalThis.healthbankMotionPhases = () => { observer.disconnect(); return phases; };
+    });
     await page.getByRole('button', { name: '列印／PDF', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: '製作列印／PDF 報表', exact: true });
+    await dialog.waitFor();
+    await page.waitForTimeout(600); // Longer than antd's entrance motion would last.
+    assert.equal(await page.evaluate(() => globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches), true);
+    const entrance = await page.evaluate(() => globalThis.healthbankMotionPhases().filter(name => /-(?:appear|enter)-(?:start|active)\b/.test(name)));
+    assert.deepEqual(entrance, [], 'Under reduced motion a dialog mounts in final geometry, without antd entrance motion.');
     const html = await download(dialog.getByRole('button', { name: '下載專用報表 HTML', exact: true }), 'synthetic-qualified-report.html');
     for (const value of contexts) assert.ok(html.includes(value.note));
     for (const record of records) assert.ok(html.includes(record.result));
@@ -72,7 +88,7 @@ export async function runGradingContextAcceptance({ createContext, baseURL, evid
     return { synthetic_only: true, official_login_tested: false, real_go_grading_contexts: true,
       compact_visible_labels: true, source_flags_preserved: true, full_notes_accessible: true,
       downloaded_csv_and_print_qualifications: true, downloaded_svg_visible_and_accessible_qualifications: true,
-      svg_qualification_text_inside_bounds: true, original_exact_results_preserved: true };
+      svg_qualification_text_inside_bounds: true, original_exact_results_preserved: true, reduced_motion_dialog_static: true };
   } catch (failure) {
     if (!page.isClosed()) await page.screenshot({ path: path.join(evidenceDir, 'synthetic-grading-context-failure.png') }).catch(() => {});
     throw failure;

@@ -12,8 +12,9 @@ import {
   type MeasurementGroup,
 } from './model';
 import { Copyright, Icon, LevelBadge } from './ui';
+import { Button } from './components/ui/button.tsx';
 import { groupTerminology, type TerminologyIndex } from './terminology-display';
-import { summarizeGradingContexts } from './grading-context';
+import { gradingContextLabel, summarizeGradingContexts } from './grading-context';
 import { GradingContextLabel } from './GradingContextNotes';
 
 const PRINT_ITEM_COLUMNS = 4;
@@ -157,9 +158,10 @@ function ComparisonScroller({ id, children }: { id: string; children: ReactNode 
           <span aria-hidden="true">{positionLabel}</span>
         </div>
         <div className="comparison-scroll-actions">
-          <button
-            type="button"
-            className="comparison-scroll-button comparison-scroll-left"
+          <Button
+            variant="secondary"
+            size="icon"
+            className="comparison-scroll-button comparison-scroll-left size-[48px]"
             aria-label="向左捲動比較表"
             aria-controls={id}
             title="向左查看檢驗項目"
@@ -167,7 +169,7 @@ function ComparisonScroller({ id, children }: { id: string; children: ReactNode 
             onClick={() => movePage(-1)}
           >
             <Icon name="arrow" size={24} />
-          </button>
+          </Button>
           <input
             id={`${id}-range`}
             className="comparison-scroll-range"
@@ -182,9 +184,10 @@ function ComparisonScroller({ id, children }: { id: string; children: ReactNode 
             disabled={!overflowing}
             onChange={(event) => moveTo((event.currentTarget.valueAsNumber / 100) * scroll.maximum)}
           />
-          <button
-            type="button"
-            className="comparison-scroll-button"
+          <Button
+            variant="secondary"
+            size="icon"
+            className="comparison-scroll-button size-[48px]"
             aria-label="向右捲動比較表"
             aria-controls={id}
             title="向右查看檢驗項目"
@@ -192,7 +195,7 @@ function ComparisonScroller({ id, children }: { id: string; children: ReactNode 
             onClick={() => movePage(1)}
           >
             <Icon name="arrow" size={24} />
-          </button>
+          </Button>
         </div>
       </div>
       <div
@@ -251,7 +254,7 @@ function ResultCell({
               <LevelBadge level={record.level} compact />
               {record.official_flag === '1' && <span className="official-flag-badge">原院異常</span>}
             </span>
-            <GradingContextLabel record={record} />
+            {(!recent || gradingContextLabel(record) !== gradingContextLabel(recent)) && <GradingContextLabel record={record} />}
             <ScenarioBadge record={record} />
             {record.institution && <span className="cell-institution">{record.institution}</span>}
             {reference !== recentReference && (
@@ -366,6 +369,8 @@ export function ComparisonTable(props: ComparisonTableProps) {
                       <div className="header-reference">
                         最近原院參考：{group.records[0] ? referenceLabel(group.records[0]) : '未提供'}
                       </div>
+                      {/* The column's grading basis is stated once here; cells repeat it only when theirs differs. */}
+                      {group.records[0] && <GradingContextLabel record={group.records[0]} />}
                       {gradingContexts.length > 0 && <details className="grading-context-notes" open={!interactive}>
                         <summary>分級依據與限制</summary>
                         {gradingContexts.map(context => <p key={context.key}><strong>{context.label}</strong>：{context.note}</p>)}
@@ -374,35 +379,37 @@ export function ComparisonTable(props: ComparisonTableProps) {
                   </div>
                   {interactive && (
                     <div className="table-item-actions">
-                      <button
-                        type="button"
-                        className={`icon-button star-button ${favorite ? 'is-favorite' : ''}`}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className={`star-button ${favorite ? 'is-favorite' : ''}`}
+                        style={favorite ? { color: 'var(--accent)' } : {}}
                         onClick={() => onFavorite(group.configurationKey)}
                         aria-label={`${favorite ? '取消' : '加入'}關注：${name}，${group.unit}`}
                         aria-pressed={favorite}
                         disabled={saving || !configurable}
                       >
                         <Icon name="star" size={18} />
-                      </button>
-                      <button
-                        type="button"
-                        className="text-button"
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        className="text-button min-h-[44px] px-[6px] py-[4px]"
                         onClick={() => onTrend(group.id)}
                         aria-label={`查看${name}趨勢`}
                       >
                         <Icon name="trend" size={15} />
                         趨勢
-                      </button>
-                      <button
-                        type="button"
-                        className="text-button"
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        className="text-button min-h-[44px] px-[6px] py-[4px]"
                         onClick={() => onConfigure(group)}
                         disabled={saving || !configurable}
                         aria-label={`設定${name}基準`}
                       >
                         <Icon name="settings" size={15} />
                         基準
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </th>

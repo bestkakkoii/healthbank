@@ -1625,7 +1625,7 @@
     "internal/lab/model.go": "af3bf0cf6aa87788ee2b4dccd6394cf466f54b50987a05052f50fd646bfeaa4a",
     "internal/lab/grading_context.go": "b31515d70267a6fd1d955c872413ed40302ba96ca3035205c6389955a61e7a3d",
     "web/src/grading-context.ts": "60c6124a8408c9ded423667cb8fb7e95b37b6ddb2cfbf810fb7cce00207db8de",
-    "web/src/ClinicalComparison.tsx": "735eec4973302608bf81e21e4f60b8d6b6514f086082904b0918bbc78e273193"
+    "web/src/ClinicalComparison.tsx": "0f709afdeb8c5775cb9aa5d7c880bbfa032f9278578399ebd740cfeae45e320b"
   },
   "terminology": {
     "verified_date": "2026-10-28",

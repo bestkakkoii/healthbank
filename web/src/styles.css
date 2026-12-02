@@ -139,9 +139,13 @@
   small {
     font-size: 0.78rem;
   }
-  input,
+  /* Field boxes are for native fields only. antd draws its own control box around
+     its inner inputs and resets padding/border but not min-height; a min-height
+     reaching them overflows that box (a focused antd Select scrolls its value out
+     of view, an antd search box grows taller than the control height). */
+  input:not([class^='ant-'], [class*=' ant-']),
   select,
-  textarea {
+  textarea:not([class^='ant-'], [class*=' ant-']) {
     width: 100%;
     min-width: 0;
     min-height: max(48px, 2.67rem);
@@ -156,7 +160,7 @@
     color: var(--ink-faint);
     opacity: 1;
   }
-  input[type='checkbox'] {
+  input[type='checkbox']:not([class^='ant-'], [class*=' ant-']) {
     width: 20px;
     height: 20px;
     min-height: 20px;
@@ -232,6 +236,14 @@
 }
 
 @layer components {
+  /* Keyboard focus on antd fields lands on an inner input clipped by antd's
+     content box, so the global :focus-visible outline would not show and antd's
+     own ring is a faint tinted shadow. Draw the app's outline on the visible box. */
+  .ant-select:has(input:focus-visible),
+  .ant-input-affix-wrapper:has(input:focus-visible) {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
   .app-shell {
     min-height: 100vh;
   }
@@ -370,10 +382,23 @@
   }
   .sidebar-meta {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
+    column-gap: 8px;
+    row-gap: 2px;
     font-size: max(14px, 0.65rem);
     color: var(--ink-faint);
     margin: 15px 3px 0;
+  }
+  /* Keep each label whole: a long build version moves to its own line instead
+     of both labels breaking mid-token; an over-long version ellipsizes and the
+     full value stays available through the title tooltip. */
+  .sidebar-meta > span {
+    white-space: nowrap;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .main-shell {
     margin-left: 246px;
@@ -759,6 +784,9 @@
     font-size: max(14px, 0.75rem);
     color: var(--ink-muted);
     margin-top: 5px;
+  }
+  .summary-region {
+    container-type: inline-size;
   }
   .summary-grid {
     display: grid;
@@ -2553,37 +2581,65 @@
     display: grid;
     place-items: center;
   }
+  /* CAPTCHA readability for low-vision users: the official image gets its own
+     row at about 2.4x (about 4.3x when the user taps to zoom), and entry plus a
+     labelled refresh share the row below. The white backing stays because the
+     official image assumes it. Presentation only: the image is never processed. */
   .captcha-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 9px;
     align-items: center;
   }
   .captcha-image {
-    width: 140px;
-    height: 50px;
-    min-width: 100px;
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+    height: 96px;
     display: grid;
     place-items: center;
+    padding: 4px;
     border: 1px solid var(--border-strong);
     border-radius: 8px;
     background: #fff;
     color: #53666e;
     overflow: hidden;
+    cursor: zoom-in;
+  }
+  .captcha-image.zoomed {
+    height: 164px;
+    cursor: zoom-out;
+  }
+  /* Loading / unavailable text must stay fully readable, not faded. */
+  .captcha-image:disabled {
+    opacity: 1;
+    cursor: default;
+  }
+  .captcha-image:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   .captcha-image > span {
     font-size: max(14px, 0.65rem);
   }
   .captcha-image img {
+    height: 100%;
+    width: auto;
     max-width: 100%;
-    max-height: 48px;
     object-fit: contain;
   }
   .captcha-row input {
-    min-width: 70px;
-    flex: 1;
+    min-width: 0;
+    min-height: max(48px, 2.67rem);
+    font-size: 1.25rem;
+    letter-spacing: 0.15em;
   }
-  .captcha-row > .icon-button {
-    border: 1px solid var(--border);
+  .captcha-row input::placeholder {
+    font-size: 1rem;
+    letter-spacing: normal;
+  }
+  .captcha-refresh {
+    white-space: nowrap;
   }
   .drop-zone {
     border: 1.5px dashed var(--border-strong);
@@ -2642,6 +2698,13 @@
     gap: 20px;
     padding: 7px 0 23px;
   }
+  /* A flex item keeps min-width:auto, so an unbreakable source result (long
+     decimals, titers, coded text) at large text sizes would push past the dialog
+     and clip trailing characters. Let the item shrink and the value wrap: every
+     character of an exact result must stay visible. */
+  .detail-result > div {
+    min-width: 0;
+  }
   .detail-result > div > span {
     display: block;
     color: var(--ink-muted);
@@ -2653,6 +2716,7 @@
     line-height: 1.35;
     letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
     margin-top: 7px;
   }
   .detail-result strong small {
@@ -3110,7 +3174,6 @@
       padding-inline: 22px;
     }
     .summary-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 15px;
     }
     .summary-card {
@@ -3784,14 +3847,7 @@
     .official-service > a {
       min-width: max(44px, 2.5rem);
     }
-    .captcha-image {
-      grid-column: 1 / -1;
-      width: 100%;
-      min-width: 0;
-    }
     .captcha-row {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
       gap: 6px;
     }
     .captcha-row input {
@@ -3831,6 +3887,20 @@
     }
     .drop-zone {
       padding-inline: 14px;
+    }
+  }
+  /* Overview columns follow the text size, not the viewport: rem in a container
+     query resolves against the root font, which carries the user's 150%/200%
+     setting, so larger text gets fewer, wider cards instead of dates split
+     mid-value and one-character title lines. Four cards: 4, 2 or 1 columns. */
+  @container (max-width: 43rem) {
+    .summary-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @container (max-width: 17rem) {
+    .summary-grid {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -4345,3 +4415,189 @@
   .chart-record-pagination > span { flex-basis: 100%; order: -1; }
   .chart-access-tools > .button { inline-size: 100%; }
 }
+
+/* 2026-11-03 UX pass for ages 30–80 on phones and desktops -------------------- */
+
+/* One disclosure affordance everywhere: a rotating chevron instead of the
+   browser's small triangle (it sat alone on its own line in several cards),
+   a 44px+ target and a visible focus ring. */
+summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  min-block-size: 44px;
+}
+summary::-webkit-details-marker { display: none; }
+summary::marker { content: ''; }
+summary::before {
+  content: '';
+  flex: none;
+  inline-size: .45em;
+  block-size: .45em;
+  margin-inline: .25em .15em;
+  border-inline-end: .13em solid currentColor;
+  border-block-end: .13em solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform .15s ease;
+  opacity: .7;
+}
+details[open] > summary::before { transform: rotate(45deg); }
+summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: .45rem; }
+@media (hover: hover) { summary:hover { color: var(--accent-ink); } }
+@media (prefers-reduced-motion: reduce) { summary::before { transition: none; } }
+@media print { summary::before { display: none; } }
+.compact-disclosure > summary { font-weight: 600; }
+
+/* .button-row was used in many places without any layout, so adjacent buttons
+   touched (for example 匯出 JSON／XML). */
+.button-row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.panel-actions { padding: 18px 25px 22px; }
+@media (max-width: 1280px) { .panel-actions { padding-inline: 20px; } }
+
+/* Notes inside cards align with the card's own content, not its border. */
+.attention-panel > .grading-context-notes { padding-inline: 23px; margin-block: .4rem 0; }
+.trend-section > :is(.difference-summary, .helper-text, .grading-context-notes, .chart-access-tools, [role="status"]) { padding-inline: 27px; }
+@media (max-width: 1280px) { .attention-panel > .grading-context-notes { padding-inline: 18px; } }
+@media (max-width: 780px) { .trend-section > :is(.difference-summary, .helper-text, .grading-context-notes, .chart-access-tools, [role="status"]) { padding-inline: 20px; } }
+@media (max-width: 520px) {
+  .attention-panel > .grading-context-notes { padding-inline: 15px; }
+  .trend-section > :is(.difference-summary, .helper-text, .grading-context-notes, .chart-access-tools, [role="status"]) { padding-inline: 18px; }
+}
+
+/* One compact data-scope notice instead of up to four stacked boxes. */
+.data-scope-notice {
+  margin-block: .75rem;
+  padding: .7rem 1.1rem;
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: .6rem;
+  background: var(--surface);
+  font-size: .92rem;
+  line-height: 1.6;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.data-scope-notice.has-cautions { border-inline-start-color: var(--level-2); }
+.data-scope-query { display: flex; flex-wrap: wrap; gap: .2rem .9rem; align-items: baseline; margin: 0 0 .35rem; }
+.data-scope-query > strong { font-size: 1.02em; }
+.data-scope-query > span { color: var(--ink-muted); }
+.data-scope-query > span.error-text { color: var(--danger); font-weight: 600; }
+.data-scope-cautions { margin: 0; padding: 0; list-style: none; display: grid; gap: .3rem; }
+.data-scope-cautions > li { position: relative; padding-inline-start: 1.7em; }
+.data-scope-cautions > li::before {
+  content: '!';
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: .25em;
+  inline-size: 1.2em;
+  block-size: 1.2em;
+  border-radius: 50%;
+  background: var(--level-2);
+  color: var(--surface);
+  font-size: .8em;
+  font-weight: 700;
+  line-height: 1.2em;
+  text-align: center;
+}
+.data-scope-details { margin-block-start: .25rem; }
+.data-scope-details > summary { flex-wrap: wrap; font-weight: 600; }
+.data-scope-range { font-weight: 400; color: var(--ink-muted); }
+.data-scope-details[open] > :not(summary) { margin-block: .4rem; }
+@media print { .data-scope-details:not([open]) { display: none; } }
+
+/* Settings: the built-in item catalog is filtered to the person's own items. */
+.baseline-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem 1rem;
+  padding: 12px 25px;
+  background: var(--surface-soft);
+  border-block-end: 1px solid var(--border);
+  color: var(--ink-muted);
+}
+@media (max-width: 1280px) { .baseline-scope { padding-inline: 20px; } }
+
+/* The appearance switch says what it does on screens with room for a word. */
+.topbar-theme-label { margin-inline-start: .4rem; font-size: .95em; }
+@media (max-width: 780px) { .topbar-theme-label { display: none; } }
+
+/* Comparison table: action rows line up at the bottom of every column header
+   (they sat at different heights), and normal results are not each labelled
+   "L1 基準內" — colour and the screen-reader text still say so — so the
+   values that need attention stand out. */
+.comparison-table thead th.measurement-column:has(> .table-item-actions) { padding-block-end: 58px; }
+.comparison-table thead th.measurement-column > .table-item-actions {
+  position: absolute;
+  inset-inline: clamp(8px, .55rem, 12px);
+  inset-block-end: 6px;
+}
+.result-cell .level-badge.level-1 {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The bottom bar fits however many views exist (健康問答 made six). */
+.mobile-nav { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+/* Two-character labels stay on one line at 200% on a 320px phone; body text
+   still scales fully, only this navigation chrome stops growing at 24px. */
+.mobile-nav button { font-size: clamp(16px, 0.8rem, 24px); padding-inline: 1px; }
+
+/* 健康問答: one question, the data it used, the related records and, on a
+   device-local model, a cited summary. Large targets and plain reading order. */
+.advisor { display: grid; gap: 1rem; padding: 22px 25px 26px; }
+.advisor > h2 { margin: 0; font-size: 1.25em; }
+.advisor-intro { margin: 0; color: var(--ink-muted); line-height: 1.7; }
+@media (max-width: 640px) { .advisor { padding: 18px 16px 22px; } }
+.advisor-ask { display: grid; gap: .55rem; }
+.advisor-label { font-weight: 700; }
+.advisor-ask textarea { font-size: 1.05em; line-height: 1.6; min-block-size: 3.4em; }
+.advisor-examples { display: flex; flex-wrap: wrap; gap: .5rem; }
+.advisor-example {
+  min-block-size: 44px; padding: .45rem .9rem; border: 1px solid var(--border); border-radius: 999px;
+  background: var(--surface); color: var(--ink); font: inherit; text-align: start; cursor: pointer;
+}
+.advisor-example:hover { border-color: var(--accent); background: var(--accent-soft); }
+.advisor-example:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.advisor-status { padding: .7rem .9rem; border-inline-start: .25rem solid var(--accent); background: var(--surface-soft); }
+.advisor-scope, .advisor-answer, .advisor-evidence, .advisor-local {
+  display: grid; gap: .5rem; padding: 1rem 1.1rem; border: 1px solid var(--border); border-radius: .7rem; background: var(--surface);
+}
+.advisor-scope { background: var(--surface-soft); }
+.advisor-scope h3, .advisor-answer h3, .advisor-evidence h3, .advisor-local h3 { margin: 0; font-size: 1.08em; }
+.advisor-scope ul { margin: 0; padding-inline-start: 1.3rem; display: grid; gap: .3rem; }
+.advisor-scope .helper-text { margin-inline-start: .3rem; }
+.advisor-answer { border-color: var(--accent); }
+.advisor-claims { margin: 0; padding-inline-start: 1.5rem; display: grid; gap: .8rem; }
+.advisor-claims p { margin: 0; line-height: 1.7; }
+.advisor-basis { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; margin-block-start: .3rem !important; color: var(--ink-muted); font-size: .92em; }
+.advisor-basis a { display: inline-flex; align-items: center; min-block-size: 32px; padding-inline: .55rem; border-radius: .4rem; background: var(--surface-soft); color: var(--accent-ink); }
+.advisor-unknowns { margin: 0; padding-inline-start: 1.3rem; display: grid; gap: .3rem; }
+.advisor-execution pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85em; }
+.advisor-evidence > ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.advisor-record {
+  display: grid; grid-template-columns: 4.6rem 7.2rem minmax(0, 1fr); align-items: start; gap: .2rem .9rem;
+  padding: .7rem .8rem; border: 1px solid var(--border); border-radius: .55rem; scroll-margin-block-start: 1rem;
+}
+.advisor-record:target { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.advisor-record-number { color: var(--ink-muted); font-size: .88em; }
+.advisor-record-date { font-variant-numeric: tabular-nums; font-weight: 600; }
+.advisor-record-main { display: grid; gap: .15rem; min-inline-size: 0; overflow-wrap: anywhere; }
+.advisor-record-value { font-weight: 600; color: var(--accent-ink); }
+.advisor-flag { margin-inline-start: .5rem; padding: .05rem .45rem; border-radius: .35rem; font-style: normal; font-size: .85em; font-weight: 600; background: var(--surface-soft); color: var(--ink-muted); }
+.advisor-flag.attention { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+@media (max-width: 640px) {
+  .advisor-record { grid-template-columns: minmax(0, 1fr) auto; }
+  .advisor-record-number { order: 2; justify-self: end; }
+  .advisor-record-date { order: 1; }
+  .advisor-record-main { order: 3; grid-column: 1 / -1; }
+  .advisor-scope, .advisor-answer, .advisor-evidence, .advisor-local { padding: .85rem .8rem; }
+}
+@media print { .advisor-ask, .advisor-examples, .advisor-local { display: none; } }

@@ -73,12 +73,15 @@ func ProviderCategories() []ProviderCategoryInfo {
 }
 
 func providerObject(body []byte) (wireRow, error) {
-	if len(bytes.TrimSpace(body)) == 0 || bytes.Equal(bytes.TrimSpace(body), []byte("null")) {
-		return nil, changedError()
-	}
+	return decodeObject(body, "response")
+}
+
+// decodeObject requires one JSON object; subject names the value in the
+// failure reason ("response" for a whole body, "value" for a nested section).
+func decodeObject(body []byte, subject string) (wireRow, error) {
 	var object wireRow
 	if decodeJSON(body, &object) != nil || object == nil {
-		return nil, changedError()
+		return nil, changedAt(shapeReason(subject, body))
 	}
 	if err := detectAPIError(object); err != nil {
 		return nil, err
@@ -86,7 +89,7 @@ func providerObject(body []byte) (wireRow, error) {
 	return canonicalRow(object)
 }
 
-func providerSectionRows(object wireRow, section providerSection) ([]wireRow, bool, error) {
+func providerSectionRows(object wireRow, section providerSection) (rows []wireRow, present bool, err error) {
 	if section.root == "" {
 		return []wireRow{object}, true, nil
 	}
@@ -97,18 +100,23 @@ func providerSectionRows(object wireRow, section providerSection) ([]wireRow, bo
 	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
 		return []wireRow{}, true, nil
 	}
+	defer func() {
+		if err != nil {
+			err = withReason(err, "section."+strings.ToLower(section.root))
+		}
+	}()
 	if section.keyed {
-		rows, err := providerDietRows(raw)
+		rows, err = providerDietRows(raw)
 		return rows, true, err
 	}
 	if section.object {
-		row, err := providerObject(raw)
-		if err != nil {
+		var row wireRow
+		if row, err = decodeObject(raw, "value"); err != nil {
 			return nil, true, err
 		}
 		return []wireRow{row}, true, nil
 	}
-	rows, err := supplementRows(raw, "")
+	rows, err = supplementRows(raw, "")
 	return rows, true, err
 }
 

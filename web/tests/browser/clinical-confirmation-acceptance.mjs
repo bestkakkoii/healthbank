@@ -1,5 +1,6 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
 import assert from 'node:assert/strict';
+import { chooseAntdOption } from './antd_select.mjs';
 import path from 'node:path';
 
 // Uses real Go normalization/session generation and a narrowly mocked official
@@ -51,7 +52,11 @@ export async function runClinicalConfirmationAcceptance({ createContext, baseURL
     if (!await disclosure.evaluate(element => element.open)) await disclosure.locator(':scope > summary').click();
     const person = clinical.locator('.scenario-fields').first();
     await person.getByRole('spinbutton').fill('40');
-    await person.getByRole('combobox').selectOption('male');
+    await chooseAntdOption(person.getByRole('combobox'), '男性');
+    // A min-height leaking into antd's inner input once made the focused Select's
+    // clipping content box scroll the chosen value out of view.
+    assert.equal(await person.getByRole('combobox').evaluate(input => input.closest('.ant-select-content')?.scrollTop ?? -1), 0,
+      'The focused sex-condition Select must keep its chosen value readable.');
     const confirmation = clinical.getByRole('checkbox', { name: /另作 CKD-EPI 2021 情境估算/ });
     const estimated = clinical.locator('.scenario-result').first().locator('.scenario-estimate b');
     assert.equal(await estimated.textContent(), 'eGFR 未計算');
@@ -60,7 +65,7 @@ export async function runClinicalConfirmationAcceptance({ createContext, baseURL
     await clinical.evaluate(element => { element.dataset.syntheticConfirmationInstance = 'same-mounted-instance'; });
 
     const response = page.waitForResponse(value => new URL(value.url()).pathname === '/api/reports');
-    await page.getByRole('button', { name: '取得全部歷史檢驗', exact: true }).click();
+    await page.getByRole('button', { name: '重新取得檢驗結果', exact: true }).click();
     assert.ok((await response).ok());
     await clinical.getByText(`原始結果：${replacement.result} mg/dL`, { exact: false }).waitFor();
     assert.equal(await clinical.evaluate(element => element.dataset.syntheticConfirmationInstance), 'same-mounted-instance', 'The comparison component must remain mounted for this regression.');

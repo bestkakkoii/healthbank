@@ -36,6 +36,18 @@ const sessionLifetime = 30 * time.Minute
 
 var upstreamCodePattern = regexp.MustCompile(`^(?:[A-Z][0-9]{3}[A-Z]?|[0-9]{4})$`)
 
+// failureReasonPattern admits only parser stage / API field identifiers such as
+// "lifestyle.score_2/field.hid"; anything else is dropped before logging.
+var failureReasonPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)*(?:/[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)*){0,3}$`)
+
+// loggableReason returns an nhi failure reason safe to log, or "".
+func loggableReason(reason string) string {
+	if len(reason) > 96 || !failureReasonPattern.MatchString(reason) {
+		return ""
+	}
+	return reason
+}
+
 type session struct {
 	mu                       sync.Mutex
 	touched                  time.Time // protected by App.mu
@@ -53,26 +65,29 @@ type session struct {
 	officialQuery            *officialQueryMetadata
 	cacheProvenance          *cacheReportProvenance
 	reportRevision           uint64
+	stagedReport             *stagedLaboratory
 	fetched                  string
 	complete                 bool
 	warnings                 []string
 	lastChallenge            time.Time
 }
 type App struct {
-	mu       sync.Mutex
-	sessions map[string]*session
-	subjects map[string]*subjectScope
-	packages map[string]*acquisitionPackage
-	store    *store.Store
-	catalog  *lab.Catalog
-	secret   []byte
-	version  string
-	mux      *http.ServeMux
-	stop     chan struct{}
-	done     chan struct{}
-	limits   config.ResourceLimits
-	budget   *resourceBudget
-	requests chan struct{}
+	mu               sync.Mutex
+	sessions         map[string]*session
+	subjects         map[string]*subjectScope
+	packages         map[string]*acquisitionPackage
+	store            *store.Store
+	catalog          *lab.Catalog
+	secret           []byte
+	version          string
+	mux              *http.ServeMux
+	stop             chan struct{}
+	done             chan struct{}
+	limits           config.ResourceLimits
+	budget           *resourceBudget
+	requests         chan struct{}
+	research         researchService
+	researchControls chan struct{}
 }
 
 func New(db *store.Store, secret []byte, version string) (*App, error) {
@@ -85,6 +100,10 @@ func New(db *store.Store, secret []byte, version string) (*App, error) {
 
 // NewWithLimits validates and installs process-wide resource admission limits.
 func NewWithLimits(db *store.Store, secret []byte, version string, limits config.ResourceLimits) (*App, error) {
+	return newWithResearch(db, secret, version, limits, nil)
+}
+
+func newWithResearch(db *store.Store, secret []byte, version string, limits config.ResourceLimits, research researchService) (*App, error) {
 	if err := limits.Validate(); err != nil {
 		return nil, err
 	}
@@ -93,6 +112,13 @@ func NewWithLimits(db *store.Store, secret []byte, version string, limits config
 		return nil, err
 	}
 	a := &App{sessions: map[string]*session{}, subjects: map[string]*subjectScope{}, store: db, catalog: c, secret: secret, version: version, mux: http.NewServeMux(), stop: make(chan struct{}), done: make(chan struct{}), limits: limits, budget: newResourceBudget(limits), requests: make(chan struct{}, limits.Requests)}
+	a.research = research
+	if research != nil {
+		a.researchControls = make(chan struct{}, 1)
+	}
+	a.mux.HandleFunc("GET /api/research/capabilities", a.researchCapabilities)
+	a.mux.HandleFunc("POST /api/research/run", a.withSession(a.runResearch))
+	a.mux.HandleFunc("DELETE /api/research/run", a.cancelResearch)
 	a.mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		a.json(w, http.StatusOK, map[string]string{"status": "ok", "version": a.version})
 	})
@@ -101,10 +127,14 @@ func NewWithLimits(db *store.Store, secret []byte, version string, limits config
 	a.mux.HandleFunc("GET /api/data/catalog", a.dataCatalog)
 	a.mux.HandleFunc("DELETE /api/settings", a.withSession(a.deleteSettings))
 	a.mux.HandleFunc("GET /api/session", a.withSession(a.getSession))
+	a.mux.HandleFunc("POST /api/session/keepalive", a.withSession(a.keepAlive))
 	a.mux.HandleFunc("GET /api/auth/captcha", a.withSession(a.captcha))
 	a.mux.HandleFunc("POST /api/auth/login", a.withSession(a.login))
 	a.mux.HandleFunc("POST /api/auth/logout", a.withSession(a.logout))
 	a.mux.HandleFunc("GET /api/reports", a.withSession(a.fetchReports))
+	a.mux.HandleFunc("POST /api/reports/stage", a.withSession(a.stageReports))
+	a.mux.HandleFunc("POST /api/reports/stage/commit", a.withSession(a.commitStagedReport))
+	a.mux.HandleFunc("DELETE /api/reports/stage", a.withSession(a.discardStagedReport))
 	a.mux.HandleFunc("GET /api/supplementary", a.withSession(a.supplementary))
 	a.mux.HandleFunc("GET /api/documents", a.withSession(a.documents))
 	a.mux.HandleFunc("POST /api/documents/prepare", a.withSession(a.prepareDocument))
@@ -134,7 +164,7 @@ func randomToken() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 func (a *App) Handler() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id, err := randomToken()
 		if err != nil {
 			http.Error(w, "service unavailable", http.StatusServiceUnavailable)
@@ -153,6 +183,10 @@ func (a *App) Handler() http.Handler {
 		}
 		a.mux.ServeHTTP(w, r)
 	})
+	if a.research != nil {
+		return LocalOnly(handler)
+	}
+	return handler
 }
 func (a *App) cleanup() {
 	defer close(a.done)
@@ -182,6 +216,9 @@ func (a *App) cleanup() {
 	}
 }
 func (a *App) Close() {
+	if a.research != nil {
+		_ = a.research.Close(context.Background())
+	}
 	close(a.stop)
 	<-a.done
 	a.mu.Lock()
@@ -215,6 +252,7 @@ func (a *App) clearSessionState(s *session) {
 	s.mode = "anonymous"
 	s.settings = lab.DefaultSettings()
 	s.raw = nil
+	s.stagedReport = nil
 	s.officialQuery = nil
 	s.cacheProvenance = nil
 	s.reportRevision++
@@ -475,8 +513,10 @@ func (a *App) upstreamError(w http.ResponseWriter, r *http.Request, err error) {
 	// This app is reachable, but the requested action depends on an official
 	// request that failed. Do not disguise that distinction as an origin 502.
 	status := http.StatusFailedDependency
+	reason := ""
 	var e *nhi.Error
 	if errors.As(err, &e) {
+		reason = loggableReason(e.Reason)
 		known := true
 		switch e.Code {
 		case "INVALID_INPUT", "CHALLENGE_REQUIRED":
@@ -511,6 +551,19 @@ func (a *App) upstreamError(w http.ResponseWriter, r *http.Request, err error) {
 			detail.ExpectedCount, detail.ReceivedCount = &expected, &received
 		}
 		detail.Diagnostics = e.Diagnostics.Sanitized()
+		// An official login that the official service ended is logged with the
+		// token's age only (no identity, login time or renewal history), so the
+		// official token lifetime can be confirmed. Ordinary rejections stay unlogged.
+		if e.Code == "SESSION_EXPIRED" && e.TokenAge > 0 {
+			attributes := []slog.Attr{slog.String("request_id", detail.RequestID), slog.Int("token_age_seconds", int(min(e.TokenAge, 24*time.Hour)/time.Second))}
+			if detail.UpstreamStatus != 0 {
+				attributes = append(attributes, slog.Int("upstream_status", detail.UpstreamStatus))
+			}
+			if detail.UpstreamCode != "" {
+				attributes = append(attributes, slog.String("upstream_code", detail.UpstreamCode))
+			}
+			slog.LogAttrs(r.Context(), slog.LevelInfo, "official login ended", attributes...)
+		}
 	}
 	if status == http.StatusFailedDependency || status >= 500 {
 		attributes := []slog.Attr{slog.String("code", detail.Code), slog.String("request_id", detail.RequestID)}
@@ -520,10 +573,13 @@ func (a *App) upstreamError(w http.ResponseWriter, r *http.Request, err error) {
 		if detail.UpstreamCode != "" {
 			attributes = append(attributes, slog.String("upstream_code", detail.UpstreamCode))
 		}
+		if reason != "" {
+			attributes = append(attributes, slog.String("reason", reason))
+		}
 		if detail.Diagnostics != nil {
 			attributes = append(attributes, slog.Any("diagnostics", detail.Diagnostics))
 		}
-		slog.LogAttrs(r.Context(), slog.LevelWarn, "official request failed", attributes...)
+		slog.LogAttrs(r.Context(), slog.LevelWarn, "request failed", attributes...)
 	}
 	a.json(w, status, map[string]any{"error": detail})
 }
@@ -551,6 +607,7 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, v any) error {
 	return nil
 }
 func (a *App) sessionView(s *session) map[string]any {
+	s.expireReportStage()
 	return map[string]any{"authenticated": s.mode == "official", "mode": s.mode, "settings": s.settings, "version": a.version, "csrf_token": s.csrf, "profile_key": s.subject, "report_revision": s.reportRevision}
 }
 func (a *App) refreshSettings(ctx context.Context, s *session) error {
@@ -664,6 +721,7 @@ func (a *App) login(w http.ResponseWriter, r *http.Request, s *session) {
 // Only a successful upstream login reaches this transition. Drop any earlier
 // import/demo report and its accounting without closing the verified connector.
 func (s *session) resetReportAfterLogin() {
+	s.stagedReport = nil
 	if s.memory != nil {
 		s.memory.releaseReports()
 	}

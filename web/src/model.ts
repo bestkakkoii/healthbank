@@ -166,6 +166,12 @@ export function finiteExtent(values: Iterable<number>): [number, number] | null 
   }
   return low <= high ? [low, high] : null;
 }
+/** The overview's "needs attention" rule for one result: graded 異常 or
+ * above, outside the source reference range, or flagged by the institution. */
+export function isAttentionRecord(record: Pick<LabRecord, 'level' | 'reference_status' | 'official_flag'>): boolean {
+  return (record.level ?? 0) >= 3 || record.reference_status === 'high' || record.reference_status === 'low' || record.official_flag === '1';
+}
+
 export function referenceLabel(
   record: Pick<LabRecord, 'reference_low' | 'reference_high' | 'reference_text'>,
 ): string {

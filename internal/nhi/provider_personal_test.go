@@ -5,6 +5,7 @@ package nhi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -195,27 +196,127 @@ func TestPersonalLifestyleInstitutionAndSelfAnswerIndicesRemainSeparate(t *testi
 	}
 }
 
-func TestPersonalLifestyleNoDataDoesNotSubmitOrInventAnswers(t *testing.T) {
-	var calls atomic.Int32
-	s := providerFixture(t, func(w http.ResponseWriter, r *http.Request) {
-		calls.Add(1)
-		switch r.URL.Path {
-		case "/api/ihke3000/IHKE3713S01/SP_IHKE3713S01":
-			respondJSON(t, w, map[string]any{"codE_CNAME": "SOURCE_GROUP"})
-		case "/api/ihke3000/IHKE3713S01/SP_IHKE3713S08":
-			respondJSON(t, w, map[string]any{"field_type": []any{}})
-		case "/api/ihke3000/IHKE3713S01/SP_IHKE3713S07_V02":
-			respondJSON(t, w, "NoData")
-		default:
-			t.Error("empty source history caused an invented answer read or submission")
-		}
-	})
-	report, err := s.FetchProvider(context.Background(), "lifestyle_assessment", Query{})
-	if err != nil {
-		t.Fatal(err)
+func TestPersonalLifestyleChangedResponseNamesStageAndField(t *testing.T) {
+	for _, tc := range []struct {
+		name, reason string
+		labels       map[string]any
+		secondHID    any
+	}{
+		{"score field changed type", "lifestyle.score_2/field.hid", map[string]any{"field_type": []any{map[string]any{"code": "P01", "text": "來源領域"}}}, map[string]any{"nested": "SYNTHETIC"}},
+		{"field list missing", "lifestyle.fields/section.field_type", map[string]any{"renamed_list": []any{}}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := providerFixture(t, func(w http.ResponseWriter, r *http.Request) {
+				var body map[string]any
+				if r.Method == http.MethodPost {
+					_ = json.NewDecoder(r.Body).Decode(&body)
+				}
+				switch r.URL.Path {
+				case "/api/ihke3000/IHKE3713S01/SP_IHKE3713S01":
+					respondJSON(t, w, map[string]any{"codE_CNAME": "SOURCE_GROUP"})
+				case "/api/ihke3000/IHKE3713S01/SP_IHKE3713S08":
+					respondJSON(t, w, tc.labels)
+				case "/api/ihke3000/IHKE3713S01/SP_IHKE3713S07_V02":
+					hid := any("")
+					if body["C_LAST_N"] == float64(2) {
+						hid = tc.secondHID
+					}
+					respondJSON(t, w, map[string]any{"date": "115/02/02", "hid": hid, "hnm": "", "score_list": []any{}})
+				default:
+					t.Errorf("unexpected read after a rejected response: %s", r.URL.Path)
+				}
+			})
+			_, err := s.FetchProvider(context.Background(), "lifestyle_assessment", Query{})
+			var upstream *Error
+			if !errors.As(err, &upstream) || upstream.Code != "UPSTREAM_CHANGED" {
+				t.Fatalf("changed response was not rejected as UPSTREAM_CHANGED: %v", err)
+			}
+			if upstream.Reason != tc.reason {
+				t.Fatalf("reason %q, want %q", upstream.Reason, tc.reason)
+			}
+			if encoded, _ := json.Marshal(upstream); strings.Contains(string(encoded), tc.reason) {
+				t.Fatal("the diagnostic reason leaked into the API error wire format")
+			}
+		})
 	}
-	if calls.Load() != 4 || len(report.Entries) != 0 || len(report.Diagnostics) != 2 || report.Complete {
-		t.Fatal("NoData sentinel was not represented as a bounded source result")
+}
+
+func TestPersonalLifestyleNoDataDoesNotSubmitOrInventAnswers(t *testing.T) {
+	// The official page compares the vue-resource body with "NoData", which is
+	// that string for a JSON string body and for a plain-text body alike.
+	for _, tc := range []struct{ name, contentType, body string }{
+		{"json string", "application/json;charset=utf-8", "\"NoData\"\n"},
+		{"plain text", "text/plain; charset=utf-8", "NoData"},
+		{"plain text with BOM and line break", "text/plain; charset=utf-8", "\xef\xbb\xbfNoData\r\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls atomic.Int32
+			s := providerFixture(t, func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				switch r.URL.Path {
+				case "/api/ihke3000/IHKE3713S01/SP_IHKE3713S01":
+					respondJSON(t, w, map[string]any{"codE_CNAME": "SOURCE_GROUP"})
+				case "/api/ihke3000/IHKE3713S01/SP_IHKE3713S08":
+					respondJSON(t, w, map[string]any{"field_type": []any{}})
+				case "/api/ihke3000/IHKE3713S01/SP_IHKE3713S07_V02":
+					w.Header().Set("Content-Type", tc.contentType)
+					if _, err := w.Write([]byte(tc.body)); err != nil {
+						t.Error(err)
+					}
+				default:
+					t.Error("empty source history caused an invented answer read or submission")
+				}
+			})
+			report, err := s.FetchProvider(context.Background(), "lifestyle_assessment", Query{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if calls.Load() != 4 || len(report.Entries) != 0 || len(report.Diagnostics) != 2 || report.Complete {
+				t.Fatal("NoData sentinel was not represented as a bounded source result")
+			}
+		})
+	}
+}
+
+func TestPersonalLifestyleScoreRejectionNamesTheFailedCheck(t *testing.T) {
+	for _, tc := range []struct{ name, contentType, body, reason string }{
+		{"html page", "text/html; charset=utf-8", "<!doctype html><title>synthetic</title>", "lifestyle.score_1/response.markup"},
+		{"other plain text", "text/plain; charset=utf-8", "nodata", "lifestyle.score_1/response.not_json"},
+		{"other json string", "application/json", `"SYNTHETIC_STATUS"`, "lifestyle.score_1/response.string"},
+		{"array", "application/json", `[]`, "lifestyle.score_1/response.array"},
+		{"empty body", "application/json", ``, "lifestyle.score_1/response.empty"},
+		{"case-folded duplicate key", "application/json", `{"date":"","Date":"","score_list":[]}`, "lifestyle.score_1/row.duplicate_key"},
+		{"error code type", "application/json", `{"error_code":1,"score_list":[]}`, "lifestyle.score_1/field.error_code"},
+		{"score list object", "application/json", `{"date":"","score_list":{"field_name":"P01"}}`, "lifestyle.score_1/section.score_list/rows.object"},
+		{"null score row", "application/json", `{"date":"","score_list":[null]}`, "lifestyle.score_1/section.score_list/rows.null_row"},
+		{"scalar score row", "application/json", `{"date":"","score_list":[1]}`, "lifestyle.score_1/section.score_list/rows.invalid_row"},
+		{"row without known fields", "application/json", `{"date":"","score_list":[{"renamed":"P01"}]}`, "lifestyle.score_1/row.no_known_fields"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := providerFixture(t, func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/api/ihke3000/IHKE3713S01/SP_IHKE3713S01":
+					respondJSON(t, w, map[string]any{"codE_CNAME": "SOURCE_GROUP"})
+				case "/api/ihke3000/IHKE3713S01/SP_IHKE3713S08":
+					respondJSON(t, w, map[string]any{"field_type": []any{}})
+				case "/api/ihke3000/IHKE3713S01/SP_IHKE3713S07_V02":
+					w.Header().Set("Content-Type", tc.contentType)
+					if _, err := w.Write([]byte(tc.body)); err != nil {
+						t.Error(err)
+					}
+				default:
+					t.Errorf("unexpected read after a rejected response: %s", r.URL.Path)
+				}
+			})
+			_, err := s.FetchProvider(context.Background(), "lifestyle_assessment", Query{})
+			var upstream *Error
+			if !errors.As(err, &upstream) || upstream.Code != "UPSTREAM_CHANGED" {
+				t.Fatalf("changed response was not rejected as UPSTREAM_CHANGED: %v", err)
+			}
+			if upstream.Reason != tc.reason {
+				t.Fatalf("reason %q, want %q", upstream.Reason, tc.reason)
+			}
+		})
 	}
 }
 

@@ -1,9 +1,11 @@
 // Copyright (c) 2026 bestkakkoii llc.
 // SPDX-License-Identifier: MIT
+import { Checkbox, Select } from 'antd';
 import { useAnalysis, ScenarioBadge } from './AnalysisContext';
+import { Button } from './components/ui/button.tsx';
 import { referenceForRecord } from './clinical-comparison';
 import { DifferenceSummary } from './DifferenceSummary';
-import { createDatePosition, dateTime, trendGeometry, type DateScale } from './trend-model';
+import { calendarTicks, createDatePosition, dateTime, niceTicks, trendGeometry, type DateScale } from './trend-model';
 import { nextChartPointIndex } from './chart-navigation';
 import { gradingContextLabel, gradingContextText, summarizeGradingContexts } from './grading-context';
 import { GradingContextLabel, GradingContextNotes } from './GradingContextNotes';
@@ -186,9 +188,14 @@ export function TrendChart({
   const compact = width < 560;
   const plotHeight = Math.round(Math.max(200, Math.min(280, width * 0.4 + 90), fontSize * 5));
   const yTickCount = plotHeight >= fontSize * 7 ? 5 : 3;
-  const yTicks = Array.from({ length: yTickCount }, (_, i) =>
-    inverse(minY + ((maxY - minY) * i) / (yTickCount - 1)),
-  );
+  let yTicks: number[];
+  if (useLog) {
+    yTicks = Array.from({ length: yTickCount }, (_, i) => inverse(minY + ((maxY - minY) * i) / (yTickCount - 1)));
+  } else {
+    yTicks = niceTicks(minY, maxY, yTickCount);
+    minY = Math.min(minY, yTicks[0] ?? minY);
+    maxY = Math.max(maxY, yTicks.at(-1) ?? maxY);
+  }
   const yTickLabels = yTicks.map((tick) => numberLabel(tick, compact));
   const titleLines = wrapChartText(
     `${group.name} · ${group.unit}${useLog ? '（對數）' : ''} · ${scenarioCaption}`,
@@ -233,15 +240,20 @@ export function TrendChart({
     margin.top + plotHeight - ((transform(value) - minY) / (maxY - minY)) * plotHeight;
   const maxDateTicks = Math.max(2, Math.min(6, Math.floor(plotWidth / (dateWidth + fontSize)) + 1));
   // Thin labels only. Every observation keeps its real elapsed-time coordinate.
-  const tickDates = scale === 'ordinal'
-    ? [...new Set(Array.from({ length: Math.min(maxDateTicks, dates.length) }, (_, index) => dates[Math.round(index * (dates.length - 1) / Math.max(1, Math.min(maxDateTicks, dates.length) - 1))] ?? ''))].filter(Boolean)
-    : dates.length <= maxDateTicks &&
+  const everyDateFits = dates.length <= maxDateTicks &&
     dates.every((date, index) => {
       const previous = dates[index - 1];
       return previous === undefined || x(date) - x(previous) >= dateWidth + fontSize;
-    })
+    });
+  const calendar = scale === 'ordinal' || everyDateFits ? null : calendarTicks(minX, maxX, maxDateTicks);
+  const tickLines = (date: string) => !calendar?.dates.length ? dateLines(date)
+    : calendar.yearly ? [date.slice(0, 4)]
+      : dateRows === 1 ? [`${date.slice(0, 4)}/${date.slice(5, 7)}`] : [date.slice(0, 4), `${Number(date.slice(5, 7))}月`];
+  const tickDates = scale === 'ordinal'
+    ? [...new Set(Array.from({ length: Math.min(maxDateTicks, dates.length) }, (_, index) => dates[Math.round(index * (dates.length - 1) / Math.max(1, Math.min(maxDateTicks, dates.length) - 1))] ?? ''))].filter(Boolean)
+    : everyDateFits
       ? dates
-      : [
+      : calendar?.dates.length ? calendar.dates : [
           ...new Set(
             Array.from({ length: maxDateTicks }, (_, index) =>
               new Date(minX + ((maxX - minX) * index) / (maxDateTicks - 1))
@@ -288,9 +300,9 @@ export function TrendChart({
   function recordPagination(position: 'top' | 'bottom') {
     if (recordPageCount < 2) return null;
     return <div className="chart-record-pagination" role="group" aria-label={`檢查紀錄分頁（${position === 'top' ? '上方' : '下方'}）`}>
-      <button type="button" className="button secondary" disabled={currentRecordPage === 0} onClick={() => changeRecordPage(currentRecordPage - 1)}>上一頁檢查紀錄</button>
+      <Button variant="secondary" disabled={currentRecordPage === 0} onClick={() => changeRecordPage(currentRecordPage - 1)}>上一頁檢查紀錄</Button>
       <span>第 {currentRecordPage + 1}／{recordPageCount} 頁 · 共 {group.records.length} 筆，每頁最多 50 筆</span>
-      <button type="button" className="button secondary" disabled={currentRecordPage + 1 >= recordPageCount} onClick={() => changeRecordPage(currentRecordPage + 1)}>下一頁檢查紀錄</button>
+      <Button variant="secondary" disabled={currentRecordPage + 1 >= recordPageCount} onClick={() => changeRecordPage(currentRecordPage + 1)}>下一頁檢查紀錄</Button>
     </div>;
   }
 
@@ -373,37 +385,16 @@ export function TrendChart({
           {referenceLegend}
         </div>
         <div className="chart-options">
-          {!timeDomain && <label className="field chart-scale">橫軸排列<select value={dateScale} onChange={event => { setDateScale(event.target.value === 'ordinal' ? 'ordinal' : 'elapsed'); setSelection([]); }}><option value="elapsed">實際日期距離</option><option value="ordinal">檢查日期等距（展開密集點）</option></select></label>}
-          <label className="checkbox-label small">
-            <input
-              type="checkbox"
-              checked={showReference}
-              onChange={(event) => setShowReference(event.target.checked)}
-            />
-            顯示參考區間
-          </label>
+          {!timeDomain && <label className="field chart-scale">橫軸排列<Select aria-label="橫軸排列" style={{ maxWidth: '100%' }} popupMatchSelectWidth={false} value={dateScale} onChange={(next: string) => { setDateScale(next === 'ordinal' ? 'ordinal' : 'elapsed'); setSelection([]); }} options={[{ value: 'elapsed', label: '實際日期距離' }, { value: 'ordinal', label: '檢查日期等距（展開密集點）' }]} /></label>}
+          <Checkbox className="chart-option" checked={showReference} onChange={(event) => setShowReference(event.target.checked)}>顯示參考區間</Checkbox>
           {canLog && (
-            <label className="checkbox-label small">
-              <input
-                type="checkbox"
-                checked={useLog}
-                onChange={(event) => setLogarithmic(event.target.checked)}
-              />
-              對數刻度
-            </label>
+            <Checkbox className="chart-option" checked={useLog} onChange={(event) => setLogarithmic(event.target.checked)}>對數刻度</Checkbox>
           )}
-          <button
-            className="button quiet small-button"
-            onClick={exportSvg}
-            disabled={!exact.length}
-          >
-            <Icon name="download" size={17} />
-            下載圖表
-          </button>
+          <Button variant="ghost" onClick={exportSvg} disabled={!exact.length}><Icon name="download" size={17} />下載圖表</Button>
         </div>
       </div>
       <div className="chart-access-tools">
-        <button className="button quiet" type="button" onClick={() => { recordsHeading.current?.focus({ preventScroll: true }); recordsHeading.current?.scrollIntoView({ block: 'start', behavior: 'auto' }); }}>跳到完整檢查紀錄（{group.records.length} 筆）</button>
+        <Button variant="ghost" onClick={() => { recordsHeading.current?.focus({ preventScroll: true }); recordsHeading.current?.scrollIntoView({ block: 'start', behavior: 'auto' }); }}>跳到完整檢查紀錄（{group.records.length} 筆）</Button>
         {hasPoints && <details><summary>圖表鍵盤操作</summary><p id={keyboardHelpId}>方向鍵逐筆切換，Home／End 到首筆／末筆；Enter 或空白鍵開啟明細，Tab 離開圖表。同日同值仍可逐筆選取。</p></details>}
       </div>
       {exact.length ? (
@@ -504,7 +495,7 @@ export function TrendChart({
                     className="axis-label"
                   >
                     <title>{dateLabel(date)}</title>
-                    {dateLines(date).map((line, index) => (
+                    {tickLines(date).map((line, index) => (
                       <tspan
                         x={Math.max(12 + dateWidth / 2, Math.min(width - 12 - dateWidth / 2, x(date)))}
                         dy={index === 0 ? 0 : fontSize * 1.2}
@@ -605,7 +596,7 @@ export function TrendChart({
           <Copyright />
         </div>
       )}
-      {selection.length > 0 && <div className="chart-selection" role="region" aria-label="重疊資料點明細"><div className="button-row"><strong>此位置有 {selection.length} 筆結果</strong><button type="button" className="button quiet" onClick={() => setSelection([])}>關閉選擇</button></div>{selection.map(record => <button className="button secondary" key={record.id} type="button" onClick={() => { analysis?.setSelectedDate(record.exam_date); onDetail(record); }}>{dateLabel(record.exam_date)} · {record.result} {record.unit} · {record.institution} · {record.source}</button>)}</div>}
+      {selection.length > 0 && <div className="chart-selection" role="region" aria-label="重疊資料點明細"><div className="button-row"><strong>此位置有 {selection.length} 筆結果</strong><Button variant="ghost" onClick={() => setSelection([])}>關閉選擇</Button></div>{selection.map(record => <Button variant="secondary" className="h-auto min-h-10 justify-start whitespace-normal py-2 text-start" key={record.id} onClick={() => { analysis?.setSelectedDate(record.exam_date); onDetail(record); }}>{dateLabel(record.exam_date)} · {record.result} {record.unit} · {record.institution} · {record.source}</Button>)}</div>}
       {unsupported > 0 && (
         <p className="chart-footnote">
           <Icon name="info" size={16} />
@@ -656,13 +647,7 @@ export function TrendChart({
                   <td>{referenceLabel(record)}</td>
                   <td>{record.institution || '未提供'}</td>
                   <td>
-                    <button
-                      className="icon-button"
-                      aria-label={`查看 ${dateLabel(record.exam_date)} ${record.result} 的詳細資料`}
-                      onClick={() => { analysis?.setSelectedDate(record.exam_date); onDetail(record); }}
-                    >
-                      <Icon name="chevron" />
-                    </button>
+                    <Button variant="ghost" size="icon" aria-label={`查看 ${dateLabel(record.exam_date)} ${record.result} 的詳細資料`} onClick={() => { analysis?.setSelectedDate(record.exam_date); onDetail(record); }}><Icon name="chevron" /></Button>
                   </td>
                 </tr>
               ))}

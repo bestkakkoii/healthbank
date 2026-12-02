@@ -1,0 +1,20 @@
+/* Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT */
+@import "tailwindcss";
+@source "../**/*.tsx";
+
+/* shadcn/ui design tokens reference the Healthbank palette variables from
+   styles.css (:root and :root[data-theme='dark']) instead of fixed colours, so
+   framework buttons follow the user's light/dark choice. Fixed light values made
+   shadcn buttons render as white boxes on dark surfaces. Each reference resolves
+   to the previous light value in light mode (e.g. --surface-soft is #f7f9f8). */
+@theme {
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--surface);
+  --color-muted: var(--surface-soft);
+  --color-muted-foreground: var(--ink-muted);
+  --color-border: var(--border);
+  --color-ring: var(--accent);
+  --radius: 0.5rem;
+}

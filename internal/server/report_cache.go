@@ -212,6 +212,7 @@ func (a *App) clearCachedReports(w http.ResponseWriter, r *http.Request, s *sess
 	}
 	// Revoke previously observed restore revisions even if a newer official
 	// report remains in place for the cache-only clear.
+	s.discardReportStage()
 	s.reportRevision++
 	if input.Scope == "all_reports" || s.cacheProvenance != nil {
 		if s.memory != nil {

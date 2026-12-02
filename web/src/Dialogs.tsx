@@ -26,7 +26,9 @@ import {
   type MeasurementGroup,
   type RuleBand,
 } from './model';
+import { Select } from 'antd';
 import { Alert, Icon, LevelBadge, Loading, Modal } from './ui';
+import { Button } from './components/ui/button.tsx';
 import { createTerminologyIndex, groupTerminology, recordTerminology, type TerminologyDisplay } from './terminology-display';
 import { recordGradingContexts } from './grading-context';
 
@@ -66,6 +68,7 @@ export function LoginDialog({
   const [captcha, setCaptcha] = useState('');
   const [challenge, setChallenge] = useState<CaptchaResponse | null>(null);
   const [captchaBusy, setCaptchaBusy] = useState(true);
+  const [captchaZoomed, setCaptchaZoomed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(initial.warning);
   const captchaRequest = useRef<AbortController | null>(null);
@@ -213,8 +216,8 @@ export function LoginDialog({
               {users.map(user => <option key={user.identity} value={user.identity}>{maskedIdentity(user.identity)}</option>)}
             </select>
           </label>
-          <button type="button" className="button secondary" disabled={busy || !users.some(user => user.identity === identity)}
-            onClick={forgetSelected}>忘記這位使用者</button>
+          <Button variant="secondary" disabled={busy || !users.some(user => user.identity === identity)}
+            onClick={forgetSelected}>忘記這位使用者</Button>
         </div>}
         <label className="field">
           身分證號／居留證號
@@ -278,31 +281,46 @@ export function LoginDialog({
         </label>
         <div className="field">
           <label htmlFor="captcha-input">圖形驗證碼</label>
+          {/* Readability aid for low-vision users: the official image is shown
+              enlarged and can be enlarged further on tap. Presentation only — the
+              image is never read, processed or auto-filled (README: CAPTCHA is
+              always entered manually by the user). */}
           <div className="captcha-row">
-            <div className="captcha-image">
+            <button
+              type="button"
+              className={captchaZoomed ? 'captcha-image zoomed' : 'captcha-image'}
+              aria-pressed={captchaZoomed}
+              aria-label={captchaZoomed ? '縮小驗證碼圖片' : '放大驗證碼圖片'}
+              onClick={() => setCaptchaZoomed(!captchaZoomed)}
+              disabled={!challenge}
+            >
               {captchaBusy ? (
                 <Loading label="載入中" />
               ) : challenge ? (
-                <img src={challenge.image_url} alt="請辨識圖片中的驗證碼，並輸入右方欄位" />
+                <img src={challenge.image_url} alt="請辨識圖片中的驗證碼，並輸入下方欄位" />
               ) : (
                 <span>圖片尚未取得</span>
               )}
-            </div>
+            </button>
             <input
               id="captcha-input"
               name="captcha"
               autoComplete="off"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
               value={captcha}
               onChange={(e) => setCaptcha(e.target.value)}
               maxLength={12}
               required
               disabled={busy || !challenge}
-              placeholder="手動輸入"
+              placeholder="請輸入圖片中的驗證碼"
             />
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="更換驗證碼"
+            <Button
+              variant="secondary"
+              size="lg"
+              className="captcha-refresh"
+              aria-label="換一張驗證碼"
               onClick={() => {
                 setError('');
                 void loadCaptcha();
@@ -310,8 +328,10 @@ export function LoginDialog({
               disabled={busy || captchaBusy}
             >
               <Icon name="refresh" />
-            </button>
+              換一張
+            </Button>
           </div>
+          <p className="field-helper">看不清楚？點圖片可放大，或按「換一張」。</p>
         </div>
         <label className="checkbox-label">
           <input
@@ -947,29 +967,24 @@ export function BaselineDialog({
               <div className="band-editor" key={index}>
                 <div className="band-title">
                   <b>區間 {index + 1}</b>
-                  <button
-                    type="button"
-                    className="icon-button danger-quiet"
+                  <Button
+                    variant="danger"
+                    size="icon"
                     onClick={() => setBands(bands.filter((_, i) => i !== index))}
                     aria-label={`移除區間 ${index + 1}`}
                   >
                     <Icon name="trash" size={18} />
-                  </button>
+                  </Button>
                 </div>
                 <label className="field">
                   分級
-                  <select
+                  <Select
+                    aria-label={`區間 ${index + 1} 分級`}
+                    style={{ width: '100%' }}
                     value={band.level}
-                    onChange={(event) =>
-                      updateBand(index, { level: Number(event.target.value) as Level })
-                    }
-                  >
-                    {([1, 2, 3, 4, 5] as Level[]).map((level) => (
-                      <option key={level} value={level}>
-                        L{level} · {LEVELS[level].label}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(level: Level) => updateBand(index, { level })}
+                    options={([1, 2, 3, 4, 5] as Level[]).map((level) => ({ value: level, label: `L${level} · ${LEVELS[level].label}` }))}
+                  />
                 </label>
                 <div className="two-column-fields">
                   <div>
@@ -1022,9 +1037,8 @@ export function BaselineDialog({
               </div>
             ))}
           </div>
-          <button
-            type="button"
-            className="button secondary"
+          <Button
+            variant="secondary"
             onClick={() =>
               setBands([
                 ...bands,
@@ -1035,19 +1049,18 @@ export function BaselineDialog({
           >
             <Icon name="plus" />
             新增分級區間
-          </button>
+          </Button>
         </fieldset>
         {error && <Alert tone="error">{error}</Alert>}
         <div className="dialog-actions">
-          <button
-            type="button"
-            className="button quiet"
+          <Button
+            variant="ghost"
             onClick={() => void save(true)}
             disabled={busy || (!override && low === '' && high === '' && bands.length === 0)}
           >
             還原預設規則
-          </button>
-          <button className="button primary" type="submit" disabled={busy || qualitativeOnly}>
+          </Button>
+          <Button type="submit" disabled={busy || qualitativeOnly}>
             {busy ? (
               <Loading label="儲存中…" />
             ) : (
@@ -1056,7 +1069,7 @@ export function BaselineDialog({
                 儲存並更新顏色
               </>
             )}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

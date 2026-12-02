@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { antdSelectedLabel, chooseAntdOption } from './antd_select.mjs';
 
 function pdfText(path) {
   // Reading order preserves wrapped values within their cell. Layout mode can
@@ -89,7 +90,7 @@ export async function runPrintAcceptance({ page, context, evidenceDir, fixture }
   await dialog.getByRole('button', { name: '關閉', exact: true }).click();
 
   await page.getByRole('button', { name: '年度比較', exact: true }).click();
-  await page.getByRole('combobox', { name: '比較年度', exact: true }).selectOption('2016');
+  await chooseAntdOption(page.getByRole('combobox', { name: '比較年度', exact: true }), '2016 年 · 民國 105 年');
   await page.getByRole('button', { name: '列印／PDF', exact: true }).click();
   await dialog.getByRole('combobox', { name: '報表範圍', exact: true }).selectOption('selection');
   await dialog.getByLabel('包含醫療來源紀錄', { exact: true }).uncheck();
@@ -117,12 +118,12 @@ export async function runPrintAcceptance({ page, context, evidenceDir, fixture }
   await dialog.getByRole('button', { name: '列印／另存 PDF', exact: true }).click();
   assert.equal(await page.locator('iframe[title="專用報表完整預覽"]').getAttribute('data-synthetic-print-calls'), '1');
   await dialog.getByRole('button', { name: '關閉', exact: true }).click();
-  assert.equal(await page.getByRole('combobox', { name: '比較年度', exact: true }).inputValue(), '2016');
+  assert.equal(await antdSelectedLabel(page.getByRole('combobox', { name: '比較年度', exact: true })), '2016 年 · 民國 105 年');
   const nativeFullPath = join(evidenceDir, 'print-native-complete-records.pdf');
   await page.pdf({ path: nativeFullPath, format: 'A4', preferCSSPageSize: true, printBackground: true });
   const nativeFull = verifyPDF(nativeFullPath, laboratory, clinical);
   assert.equal(await page.locator('#healthbank-native-print').count(), 0, 'Native print must remove its ephemeral data document after printing.');
-  assert.equal(await page.getByRole('combobox', { name: '比較年度', exact: true }).inputValue(), '2016', 'Full native print must preserve the on-screen year filter.');
+  assert.equal(await antdSelectedLabel(page.getByRole('combobox', { name: '比較年度', exact: true })), '2016 年 · 民國 105 年', 'Full native print must preserve the on-screen year filter.');
   assert.ok(await page.locator('#main-content').isVisible(), 'The workspace remains usable after native print.');
   return { full, selected, comparison, nativeFull, nativeSelected, pdfToolVersions: pdfToolVersions(), nativePrintTarget: 'generated-document-frame', syntheticPrintDialogReplacement: true };
 }

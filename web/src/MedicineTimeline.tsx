@@ -1,6 +1,8 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Select } from 'antd';
 import type { SupplementReport } from './api';
+import { Button } from './components/ui/button.tsx';
 import { medicineSeries, prescribedDayBuckets, prescribedDaySegments, type MedicineEvent } from './medicine-timeline';
 import { createDatePosition, dateTime } from './trend-model';
 
@@ -48,9 +50,9 @@ export function MedicineTimeline({ reports, onDate, onOpenTrends }: {
   function showPage(next: number) { focusPending.current = true; setPage(next); }
   function pagination(position: 'top' | 'bottom') {
     return pageCount > 1 && <div className="medicine-event-pagination" role="group" aria-label={`處方紀錄分頁（${position === 'top' ? '上方' : '下方'}）`}>
-      <button className="button secondary" type="button" disabled={currentPage === 0} onClick={() => showPage(currentPage - 1)}>較新紀錄</button>
+      <Button variant="secondary" disabled={currentPage === 0} onClick={() => showPage(currentPage - 1)}>較新紀錄</Button>
       <span>第 {currentPage + 1}／{pageCount} 頁 · 每頁最多 100 筆</span>
-      <button className="button secondary" type="button" disabled={currentPage + 1 >= pageCount} onClick={() => showPage(currentPage + 1)}>較早紀錄</button>
+      <Button variant="secondary" disabled={currentPage + 1 >= pageCount} onClick={() => showPage(currentPage + 1)}>較早紀錄</Button>
     </div>;
   }
   return <section className="medicine-timeline panel" aria-label="同藥品歷次處方比較">
@@ -58,12 +60,10 @@ export function MedicineTimeline({ reports, onDate, onOpenTrends }: {
     <p className="helper-text">比較處方給藥日數，不代表實際服用或停藥。</p>
     <details className="medicine-chart-method"><summary>來源分組與圖表判讀方式</summary><p className="helper-text">相容的健保申報藥品代碼放在同組；電子處方代碼另列，自費藥品依院所分開，未提供院所時保留個別來源。無代碼時僅依相同原文名稱及來源比較。同日多值保留範圍，不取平均；缺少日數的日期不連線。虛線只比較相鄰日期已知的給藥日數，不推定實際服藥、用藥濃度、成分等價或處方中斷。</p></details>
     <div className="scenario-controls">
-      <label className="field">選擇藥品<select value={active.key} onChange={event => { setSelected(event.target.value); setPage(0); setMarkedId(''); }}>
-        {groups.map(group => <option key={group.key} value={group.key}>{group.name} · {group.code || '無官方代碼'} · {group.events.length}筆</option>)}
-      </select></label>
-      <label className="field">日期排列<select value={scale} onChange={event => setScale(event.target.value === 'ordinal' ? 'ordinal' : 'elapsed')}>
-        <option value="elapsed">真實時間距離</option><option value="ordinal">處方日期等距（展開密集點）</option>
-      </select></label>
+      <label className="field">選擇藥品<Select aria-label="選擇藥品" style={{ width: '100%' }} value={active.key} onChange={(value: string) => { setSelected(value); setPage(0); setMarkedId(''); }}
+        options={groups.map(group => ({ value: group.key, label: `${group.name} · ${group.code || '無官方代碼'} · ${group.events.length}筆` }))} /></label>
+      <label className="field">日期排列<Select aria-label="日期排列" style={{ width: '100%' }} value={scale} onChange={(value: string) => setScale(value === 'ordinal' ? 'ordinal' : 'elapsed')}
+        options={[{ value: 'elapsed', label: '真實時間距離' }, { value: 'ordinal', label: '處方日期等距（展開密集點）' }]} /></label>
     </div>
     <p role="status">{active.name}：{active.events.length}筆來源紀錄，{known.length}筆具有有效日期及可解析的給藥日數。同一處方可能出現在不同來源，不以筆數推定開立或領藥次數。{scale === 'ordinal' ? '橫軸等距不代表時間間隔。' : ''}</p>
     {known.length > 0 && <div className="medicine-chart-scroll" tabIndex={0} role="region" aria-label="處方給藥日數圖表，可橫向捲動">
@@ -96,8 +96,8 @@ export function MedicineTimeline({ reports, onDate, onOpenTrends }: {
         <span>{event.institution || '院所未知'}</span>
         <span>{event.name} · {event.source}</span>
         <span>給藥日數：{event.days || '未提供'}；原始數量：{event.quantity || '未提供'}（單位未確認）</span>
-        <button className="button quiet" type="button" disabled={!event.date} onClick={() => { onDate(event.date); setMarkedId(event.id); }}>標示檢驗日期</button>
-        {markedId === event.id && <div className="medicine-date-feedback"><p role="status">已標示 {event.date}；請在趨勢確認當日是否有檢驗結果，同日不代表同次採檢。</p>{onOpenTrends && <button className="button secondary" type="button" onClick={() => { onDate(event.date); onOpenTrends(event.date); }}>前往檢驗趨勢</button>}</div>}
+        <Button variant="ghost" disabled={!event.date} onClick={() => { onDate(event.date); setMarkedId(event.id); }}>標示檢驗日期</Button>
+        {markedId === event.id && <div className="medicine-date-feedback"><p role="status">已標示 {event.date}；請在趨勢確認當日是否有檢驗結果，同日不代表同次採檢。</p>{onOpenTrends && <Button variant="secondary" onClick={() => { onDate(event.date); onOpenTrends(event.date); }}>前往檢驗趨勢</Button>}</div>}
       </div>)}
       {pagination('bottom')}
     </div>

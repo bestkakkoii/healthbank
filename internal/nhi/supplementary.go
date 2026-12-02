@@ -134,7 +134,7 @@ func canonicalRow(row wireRow) (wireRow, error) {
 	for key, value := range row {
 		key = strings.ToLower(key)
 		if _, ok := out[key]; ok {
-			return nil, changedError()
+			return nil, changedAt("row.duplicate_key")
 		}
 		out[key] = value
 	}
@@ -148,7 +148,7 @@ func rowText(row wireRow, names ...string) (string, error) {
 		}
 		var text wireText
 		if json.Unmarshal(value, &text) != nil || len(text) > maxSourceTextBytes {
-			return "", changedError()
+			return "", changedAt("field." + strings.ToLower(name))
 		}
 		if strings.TrimSpace(string(text)) != "" {
 			return string(text), nil
@@ -159,23 +159,23 @@ func rowText(row wireRow, names ...string) (string, error) {
 func supplementRows(body []byte, root string, observedNull ...*bool) ([]wireRow, error) {
 	content := bytes.TrimSpace(body)
 	if len(content) == 0 {
-		return nil, changedError()
+		return nil, changedAt("rows.empty")
 	}
 	if content[0] == '{' {
 		var object map[string]json.RawMessage
 		if decodeJSON(content, &object) != nil {
-			return nil, changedError()
+			return nil, changedAt(shapeReason("rows", content))
 		}
 		if err := detectAPIError(object); err != nil {
 			return nil, err
 		}
 		if root == "" {
-			return nil, changedError()
+			return nil, changedAt("rows.object")
 		}
 		var ok bool
 		content, ok = object[root]
 		if !ok {
-			return nil, changedError()
+			return nil, changedAt("rows.root_missing")
 		}
 	}
 	if bytes.Equal(bytes.TrimSpace(content), []byte("null")) {
@@ -185,13 +185,23 @@ func supplementRows(body []byte, root string, observedNull ...*bool) ([]wireRow,
 		return []wireRow{}, nil
 	}
 	var rows []wireRow
-	if decodeJSON(content, &rows) != nil || len(rows) > MaxReportRecords {
-		return nil, changedError()
+	if decodeJSON(content, &rows) != nil {
+		trimmed := bytes.TrimSpace(content)
+		switch {
+		case len(trimmed) > 0 && trimmed[0] == '[' && json.Valid(trimmed):
+			return nil, changedAt("rows.invalid_row") // an element is not an object, or strict validation failed
+		case len(trimmed) > 0 && trimmed[0] == '{' && json.Valid(trimmed):
+			return nil, changedAt("rows.object")
+		}
+		return nil, changedAt(shapeReason("rows", content))
+	}
+	if len(rows) > MaxReportRecords {
+		return nil, changedAt("rows.too_many")
 	}
 	out := make([]wireRow, 0, len(rows))
 	for _, row := range rows {
 		if row == nil {
-			return nil, changedError()
+			return nil, changedAt("rows.null_row")
 		}
 		normalized, err := canonicalRow(row)
 		if err != nil {
@@ -212,13 +222,13 @@ func appendKnownFields(row wireRow, specs []fieldSpec) ([]SupplementField, error
 		case code == "memo" && len(raw) > 0 && raw[0] == '[':
 			var notes []json.RawMessage
 			if decodeJSON(raw, &notes) != nil || notes == nil || len(notes) > MaxReportRecords {
-				return nil, changedError()
+				return nil, changedAt("field.memo")
 			}
 			for _, rawNote := range notes {
 				var note string
 				part := bytes.TrimSpace(rawNote)
 				if len(part) == 0 || part[0] != '"' || json.Unmarshal(part, &note) != nil || len(note) > maxSourceTextBytes {
-					return nil, changedError()
+					return nil, changedAt("field.memo")
 				}
 				fields = append(fields, SupplementField{Name: label, Value: note, Code: code})
 			}
@@ -228,7 +238,7 @@ func appendKnownFields(row wireRow, specs []fieldSpec) ([]SupplementField, error
 		case code == "cure_path" && len(raw) > 0 && raw[0] == '[':
 			var parts []wireText
 			if decodeJSON(raw, &parts) != nil || parts == nil || len(parts) > MaxReportRecords {
-				return nil, changedError()
+				return nil, changedAt("field.cure_path")
 			}
 			value, label = string(raw), spec.label+"（來源陣列 JSON）"
 		default:
@@ -286,7 +296,7 @@ func (s *Session) supplementReady(ctx context.Context) error {
 	if s.token == "" {
 		return sessionExpired()
 	}
-	if time.Since(s.tokenObtainedAt) >= 8*time.Minute {
+	if time.Since(s.tokenObtainedAt) >= tokenRenewalAge {
 		return s.refresh(ctx)
 	}
 	return nil

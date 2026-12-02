@@ -1,9 +1,11 @@
 // Copyright (c) 2026 bestkakkoii llc.
 // SPDX-License-Identifier: MIT
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Select } from 'antd';
 import {
   api,
   ApiError,
+  captureApiGeneration,
   defaultSettings,
   isSessionInvalidation,
   readableError,
@@ -31,9 +33,12 @@ import { TrendChart } from './TrendChart';
 import { ClinicalComparison } from './ClinicalComparison';
 import { AnalysisExport, MultiIndicator, LipidCalculation, PortableReportExport } from './AnalysisTools';
 import { PersonalRecords } from './PersonalRecords';
-import { SupplementaryData, CoverageSummary } from './SupplementaryData';
+import { SupplementaryData, DataScopeNotice } from './SupplementaryData';
 import { DatasetTools } from './DatasetTools';
 import { DeviceHealthCache } from './DeviceHealthCache';
+import { WorkspaceRefresh } from './WorkspaceRefresh';
+import { HealthAdvisor, type AdvisorReadResult } from './health_advisor_view';
+import type { AdvisorPlan } from './health_advisor';
 import { useDeviceHealthCache } from './use-device-health-cache';
 import { inspectDeviceCache, sameDeviceCacheLease, verifiedCacheProfile, type DeviceCacheLease, type DeviceCacheMetadata } from './device-health-cache';
 import { cachedSourceSnapshot } from './cache-provenance';
@@ -43,17 +48,19 @@ import { GradingContextLabel, GradingContextNotes } from './GradingContextNotes'
 import type { CollectionRestoration } from './collection-restoration';
 import { PrintReport } from './PrintReport';
 import { NativePrintReport } from './NativePrintReport';
-import { laboratoryCoverageStatus, laboratoryDateSummary } from './coverage-status';
+import { laboratoryDateSummary } from './coverage-status';
 import type { ImportedDataset, LaboratoryMetadata, DatasetProducer } from './health-dataset';
 import { emptyHealthData, type HealthDataSnapshot, type DownloadedAttachment, type DataCategory } from './health-data';
 import { AnalysisProvider, AnalysisStamp } from './AnalysisContext';
 import { PrivacyNotice } from './PrivacyNotice';
+import { browserKeepAliveEnvironment, startOfficialKeepAlive } from './official_keepalive';
 import {
   categoryLabel,
   dateLabel,
   downloadText,
   formatTime,
   groupRecords,
+  isAttentionRecord,
   isObject,
   referenceLabel,
   referenceTemplateLabel,
@@ -64,7 +71,7 @@ import {
 } from './model';
 import { Alert, Copyright, Icon, Legend, LevelBadge, Loading, Modal, type IconName } from './ui';
 
-type View = 'overview' | 'data' | 'comparison' | 'trends' | 'settings';
+type View = 'overview' | 'data' | 'comparison' | 'trends' | 'advisor' | 'settings';
 const NAV: { id: View; label: string; short: string; icon: IconName; eyebrow: string }[] = [
   {
     id: 'overview',
@@ -93,6 +100,13 @@ const NAV: { id: View; label: string; short: string; icon: IconName; eyebrow: st
     short: '趨勢',
     icon: 'trend',
     eyebrow: 'A CLEARER VIEW OVER TIME',
+  },
+  {
+    id: 'advisor',
+    label: '健康問答',
+    short: '問答',
+    icon: 'chat',
+    eyebrow: 'ASK ABOUT YOUR OWN RECORDS',
   },
   {
     id: 'settings',
@@ -174,6 +188,9 @@ export default function App() {
   const [dataCatalogLoading, setDataCatalogLoading] = useState(false);
   const [dataSnapshot, setDataSnapshot] = useState<HealthDataSnapshot>(emptyHealthData);
   const [dataAttachments, setDataAttachments] = useState<DownloadedAttachment[]>([]);
+  const [refreshActive, setRefreshActive] = useState(false);
+  const [refreshEpoch, setRefreshEpoch] = useState(0);
+  const refreshEpochRef = useRef(0);
   const dataAttachmentsRef = useRef<DownloadedAttachment[]>([]);
   const [importedDataCatalog, setImportedDataCatalog] = useState<DataCategory[]>([]);
   const [importedLaboratoryMetadata, setImportedLaboratoryMetadata] = useState<LaboratoryMetadata | null>(null);
@@ -212,9 +229,11 @@ export default function App() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [rangeOpen, setRangeOpen] = useState(false);
+  const [showAllBaselines, setShowAllBaselines] = useState(false);
   const mainHeading = useRef<HTMLHeadingElement>(null);
   const settings = session.settings;
   const persisted = session.authenticated && session.mode === 'official';
+  const versionLabel = session.version ? `v${session.version.replace(/^v/, '')}` : 'v1';
   const isDemo = session.mode === 'demo';
   const workBusy = booting || settingsBusy || dataBusy || dataBatchActive || busy !== '';
   const workspaceCatalog = useMemo(() => {
@@ -236,11 +255,19 @@ export default function App() {
     clinical_catalog_revision: catalog.provenance?.catalog_revision ?? 'unknown',
     clinical_evidence_revision: catalog.provenance?.evidence_revision ?? 'unknown',
   }), [session.version, catalog.provenance]);
-  const deviceCache = useDeviceHealthCache({ session, ready: !booting, blocked: workBusy, cacheView: cacheWorkspace,
+  const deviceCache = useDeviceHealthCache({ session, ready: !booting, blocked: workBusy || refreshActive, cacheView: cacheWorkspace,
     loginRequest: cacheLoginRequest, report: datasetExportReport, snapshot: dataSnapshot, attachments: dataAttachments,
     categories: workspaceCatalog, producer: datasetProducer, restore: restoreCachedWorkspace, clearWorkspace: clearCachedWorkspace,
-    initialFetch: signal => fetchReports('all_history', signal), refresh: refreshAllWorkspace });
-  const controlsBusy = workBusy || deviceCache.busy;
+    // Like the official site, a login opens on the overview and reads only what it
+    // shows: the laboratory results. Each other source is read when its place is
+    // opened. A restored device-cache version stays until the person asks for
+    // the latest results.
+    onLoginReady: restored => { if (!restored) void fetchReports('all_history'); },
+    refresh: refreshAllWorkspace });
+  const controlsBusy = workBusy || deviceCache.busy || refreshActive;
+  const laboratoryView = view === 'overview' || view === 'comparison' || view === 'trends';
+  const laboratoryActionLabel = cacheWorkspace || report.cache_provenance ? '取得最新檢驗結果'
+    : report.fetched_at ? '重新取得檢驗結果' : '取得全部歷史檢驗';
 
   useEffect(() => {
     const restoreView = () => {
@@ -421,13 +448,7 @@ export default function App() {
     return latest ? group.records.filter((record) => record.exam_date === latest.exam_date) : [];
   });
   const attentionRecords = latestRecords
-    .filter(
-      (record) =>
-        (record.level && record.level >= 3) ||
-        record.reference_status === 'high' ||
-        record.reference_status === 'low' ||
-        record.official_flag === '1',
-    )
+    .filter(isAttentionRecord)
     .sort((a, b) => (b.level ?? 0) - (a.level ?? 0) || b.exam_date.localeCompare(a.exam_date));
   const priorityCount = latestRecords.filter((record) => record.level && record.level >= 4).length;
   const catalogByKey = useMemo(
@@ -494,6 +515,12 @@ export default function App() {
       (category === 'all' || group.category === category) &&
       configurationSearch.get(group.id)?.includes(query.trim().toLocaleLowerCase()),
   );
+  // The built-in catalog has far more items than one person's results (the
+  // settings page was ~19,000 px). Show the items with results first; the rest
+  // stay one tap away, and a search always covers every item.
+  const baselineFiltering = configuredGroups.some((group) => group.records.length > 0) && !showAllBaselines && !query.trim();
+  const baselineGroups = baselineFiltering ? visibleConfigurationGroups.filter((group) => group.records.length > 0) : visibleConfigurationGroups;
+  const hiddenBaselineCount = visibleConfigurationGroups.length - baselineGroups.length;
   const nav = NAV.find((item) => item.id === view);
   if (!nav) throw new Error('Unknown application view.');
 
@@ -533,6 +560,8 @@ export default function App() {
   }
 
   function clearMedicalDataset() {
+    refreshEpochRef.current += 1;
+    setRefreshEpoch(refreshEpochRef.current); setRefreshActive(false);
     setPrintOpen(false);
     invalidateDatasetOperations();
     setDataSnapshot(emptyHealthData());
@@ -729,6 +758,50 @@ export default function App() {
     }
   }
 
+  // Reads only what one question needs (health_advisor.ts plans it), like
+  // opening those places of the official site: the laboratory results and the
+  // lists of planned sources not read yet. Returns what was read, so the caller
+  // does not wait for React state.
+  async function readForQuestion(plan: AdvisorPlan, signal: AbortSignal, onStep: (label: string) => void): Promise<AdvisorReadResult> {
+    const generation = sessionGeneration.current;
+    let laboratory = datasetExportReport, snapshot = dataSnapshot;
+    const needsLaboratory = plan.laboratory && !report.fetched_at && !report.records.length;
+    const missing = plan.sources.filter(id => !snapshot.reports[id] || snapshot.states[id]?.status === 'failed');
+    if (!persisted || !needsLaboratory && !missing.length) return { report: laboratory, snapshot };
+    setBusy('正在讀取這個問題需要的資料…'); setError('');
+    try {
+      if (needsLaboratory) { onStep('檢驗結果'); laboratory = await fetchLaboratoryForWorkspace(signal); }
+      if (missing.length) {
+        const labels = new Map(workspaceCatalog.map(category => [category.id, category.label]));
+        const acquired = await acquireHealthData({ snapshot, categories: missing, query: { from: '', to: '' }, mode: 'list', signal,
+          fetchReport: (category, reference, query, requestSignal) => api.supplementary(category, query.from, query.to, reference, requestSignal),
+          classifyFailure: failure => ({ message: readableError(failure), expired: isSessionInvalidation(failure),
+            retryable: failure instanceof TypeError || failure instanceof ApiError && [502, 503, 504].includes(failure.status) }),
+          onUpdate: next => { snapshot = next; if (generation === sessionGeneration.current) setDataSnapshot(next); },
+          onProgress: progress => { if (progress.phase === 'lists') onStep(labels.get(progress.category) ?? progress.category); },
+        });
+        if (acquired.expired) { await expireOfficialSession(); throw new DOMException(SESSION_CHANGED_MESSAGE, 'AbortError'); }
+        snapshot = acquired.snapshot;
+        if (signal.aborted) {
+          // A stopped read must not leave a source marked as loading on the records page.
+          snapshot = { ...snapshot, states: Object.fromEntries(Object.entries(snapshot.states).map(([id, state]) =>
+            [id, state.status === 'loading' ? { ...state, status: 'cancelled' as const } : state])) };
+          if (generation === sessionGeneration.current) setDataSnapshot(snapshot);
+          signal.throwIfAborted();
+        }
+        // Live lists end a device-cache view, as opening them on the records page does.
+        if (missing.some(id => snapshot.states[id]?.status === 'ready')) setCacheWorkspace(false);
+      }
+      return { report: laboratory, snapshot };
+    } catch (failure) {
+      if (!signal.aborted && isSessionInvalidation(failure)) await expireOfficialSession();
+      throw failure;
+    } finally {
+      // Like refreshAllWorkspace: show what was read in a fresh records view.
+      if (generation === sessionGeneration.current) { invalidateDatasetOperations(); setBusy(''); }
+    }
+  }
+
   async function restoreDataset(dataset: ImportedDataset, collection?: CollectionRestoration) {
     if (datasetVersion !== datasetVersionRef.current || controlsBusy)
       throw new Error('使用階段已變更或仍在處理資料，請重新選取資料包。');
@@ -814,7 +887,7 @@ export default function App() {
     sessionIdentity.current = `${next.mode}:${next.csrf_token ?? ''}`;
     setSession(next);
     setCsrfToken(next.csrf_token);
-    setReport(EMPTY_REPORT);
+    setReport({ ...EMPTY_REPORT, complete: false });
     setDetail(null);
     setBaseline(null);
     clearSessionCatalog();
@@ -856,6 +929,24 @@ export default function App() {
     }
   }
 
+  // While the page is in active use, keep the official login through pauses in
+  // official reads. A response from a retired page generation never ends the
+  // current login; only a confirmed invalidation of this generation does.
+  const expireFromKeepAlive = useEffectEvent(() => { void expireOfficialSession(); });
+  useEffect(() => {
+    if (!persisted) return;
+    return startOfficialKeepAlive(browserKeepAliveEnvironment(), {
+      send: signal => {
+        const generation = captureApiGeneration();
+        return api.keepAlive(AbortSignal.any([signal, generation.signal])).catch((failure: unknown) => {
+          if (generation.isCurrent()) throw failure;
+        });
+      },
+      isExpiry: isSessionInvalidation,
+      onExpired: () => { expireFromKeepAlive(); },
+    });
+  }, [persisted, session.csrf_token]);
+
   async function reconcileFailedSessionMutation(failure: unknown, generation: number) {
     if (generation !== sessionGeneration.current) return;
     if (isSessionInvalidation(failure)) { await expireOfficialSession(); return; }
@@ -868,13 +959,14 @@ export default function App() {
     }
   }
 
-  async function fetchReports(mode: ReportQueryMode, signal?: AbortSignal) {
+  /** Resolves true only when this session's results were installed. */
+  async function fetchReports(mode: ReportQueryMode, signal?: AbortSignal): Promise<boolean> {
     const generation = sessionGeneration.current;
     const from = mode === 'all_history' ? '' : dateFrom;
     const to = mode === 'all_history' ? '' : dateTo;
     if (mode === 'custom' && (!from || !to || from > to)) {
       setError('請選擇有效的開始與結束日期，開始日期不可晚於結束日期。');
-      return;
+      return false;
     }
     setBusy(mode === 'all_history'
       ? '正在向健康存摺查詢全部歷史檢驗資料…'
@@ -885,19 +977,25 @@ export default function App() {
       const result = await api.reports(from, to, signal);
       signal?.throwIfAborted();
       await receiveReports(result, generation, undefined, signal);
-      if (generation !== sessionGeneration.current) return;
+      if (generation !== sessionGeneration.current) return false;
       if (result.official_query) {
         setDateFrom(result.official_query.start_date);
         setDateTo(result.official_query.end_date);
       }
       setRangeOpen(false);
+      // A laboratory read replaces only the laboratory results. Saved sources
+      // stay labelled as saved until each is refreshed where it is shown; the
+      // workspace is live again, so an enabled device cache keeps both.
+      setCacheWorkspace(false);
       setMessage(`已取得本次查詢回傳的 ${result.records.length} 筆檢驗結果。`);
+      return true;
     } catch (error) {
-      if (signal?.aborted) return;
-      if (generation !== sessionGeneration.current) return;
+      if (signal?.aborted) return false;
+      if (generation !== sessionGeneration.current) return false;
       if (isSessionInvalidation(error)) {
         await expireOfficialSession();
       } else setError(readableError(error));
+      return false;
     } finally {
       if (generation === sessionGeneration.current) setBusy('');
     }
@@ -998,7 +1096,7 @@ export default function App() {
   }
 
   async function commitSettings(next: Settings, reassess = false) {
-    if (booting || dataBusy || busy !== '') throw new Error('資料正在更新，請稍候再修改設定。');
+    if (booting || dataBusy || busy !== '' || refreshActive) throw new Error('資料正在更新或比較版本，請先結束比較再修改設定。');
     if (settingsLock.current) throw new Error('上一個設定正在儲存，請稍候再操作。');
     const generation = sessionGeneration.current;
     settingsLock.current = true;
@@ -1075,6 +1173,7 @@ export default function App() {
   }
 
   async function reassessReports() {
+    if (refreshActive) { setError('請先結束版本比較，再重新判讀目前報告。'); return; }
     const generation = sessionGeneration.current;
     setBusy('正在重新套用設定…');
     try {
@@ -1113,29 +1212,29 @@ export default function App() {
           placeholder="搜尋項目、縮寫或醫令代碼"
         />
       </label>
-      <label className="select-field">
-        <span className="sr-only">檢驗類別</span>
-        <select value={category} onChange={(event) => setCategory(event.target.value)}>
-          <option value="all">全部類別</option>
-          {categories.map((value) => (
-            <option key={value} value={value}>
-              {categoryLabel(value)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="select-field">
+        <Select
+          className="filter-select"
+          size="large"
+          style={{ width: '100%' }}
+          aria-label="檢驗類別"
+          value={category}
+          onChange={(value: string) => setCategory(value)}
+          options={[{ value: 'all', label: '全部類別' }, ...categories.map((value) => ({ value, label: categoryLabel(value) }))]}
+        />
+      </div>
       {view !== 'settings' && (
-        <label className="select-field">
-          <span className="sr-only">比較年度</span>
-          <select value={year} onChange={(event) => setYear(event.target.value)}>
-            <option value="all">全部年度</option>
-            {years.map((value) => (
-              <option key={value} value={value}>
-                {yearLabel(value)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="select-field">
+          <Select
+            className="filter-select"
+            size="large"
+            style={{ width: '100%' }}
+            aria-label="比較年度"
+            value={year}
+            onChange={(value: string) => setYear(value)}
+            options={[{ value: 'all', label: '全部年度' }, ...years.map((value) => ({ value, label: yearLabel(value) }))]}
+          />
+        </div>
       )}
       {view !== 'settings' && (
         <>
@@ -1209,7 +1308,7 @@ export default function App() {
           </div>
           <div className="sidebar-meta">
             <span>bestkakkoii llc.</span>
-            <span>{session.version ? `v${session.version.replace(/^v/, '')}` : 'v1'}</span>
+            <span title={versionLabel}>{versionLabel}</span>
           </div>
         </div>
       </aside>
@@ -1225,7 +1324,7 @@ export default function App() {
           </div>
           <div className="topbar-actions">
             <button
-              className="icon-button"
+              className="icon-button topbar-theme"
               title={`目前：${settings.theme === 'system' ? '跟隨系統' : settings.theme === 'light' ? '淺色模式' : '深色模式'}；點選切換`}
               aria-label="切換淺色、深色與系統外觀"
               onClick={() =>
@@ -1249,6 +1348,7 @@ export default function App() {
                       : 'moon'
                 }
               />
+              <span className="topbar-theme-label" aria-hidden="true">外觀</span>
             </button>
             {session.mode !== 'anonymous' && (
               <button
@@ -1280,11 +1380,13 @@ export default function App() {
                     ? '保留每一筆原始結果，清楚比較年度與各次檢查。'
                     : view === 'trends'
                       ? '從長期變化，理解單次數值所在的位置。'
-                      : '依照自己的追蹤需求，調整閱讀與判讀基準。'}
+                      : view === 'advisor'
+                        ? '用一句話提問；只讀取需要的資料，每一點都附上依據。'
+                        : '依照自己的追蹤需求，調整閱讀與判讀基準。'}
               </p>
             </div>
             <div className="heading-actions">
-              {report.records.length > 0 && view !== 'settings' && view !== 'data' && (
+              {report.records.length > 0 && laboratoryView && (
                 <>
                   <button
                     className="button secondary"
@@ -1310,27 +1412,28 @@ export default function App() {
                 <a className="button secondary" href="#dataset-tools">保存／還原資料包</a>
                 <button type="button" className="button secondary" onClick={() => setPrintOpen(true)} disabled={controlsBusy || (!report.records.length && !Object.keys(dataSnapshot.reports).length)}>製作列印／PDF 報表</button>
               </>}
-              {persisted ? view !== 'data' ? (
+              {persisted ? view !== 'data' && view !== 'advisor' ? (
                 <>
                   <button
                     className="button primary"
-                    onClick={() => { if (cacheWorkspace || deviceCache.state.enabled) void deviceCache.refresh(); else void fetchReports('all_history'); }}
+                    onClick={() => { void fetchReports('all_history'); }}
                     disabled={controlsBusy}
                   >
                     <Icon name="refresh" size={18} />
-                    {cacheWorkspace || deviceCache.state.enabled ? '清除舊資料並重新取得' : '取得全部歷史檢驗'}
+                    {laboratoryActionLabel}
                   </button>
                   <button
                     className="button secondary"
                     aria-expanded={rangeOpen}
                     aria-controls={rangeOpen ? 'report-date-range' : undefined}
                     onClick={() => setRangeOpen(!rangeOpen)}
-                    disabled={controlsBusy || cacheWorkspace}
+                    disabled={controlsBusy}
                   >
                     指定期間
                   </button>
                 </>
-              ) : null : (
+              ) : null : (report.records.length > 0 || view === 'settings' || view === 'data' || view === 'advisor') && (
+                // The welcome panel carries its own large button; one per screen is enough.
                 <button
                   className="button primary"
                   onClick={openLogin}
@@ -1343,13 +1446,7 @@ export default function App() {
             </div>
           </div>
 
-          {(view === 'comparison' || view === 'trends' || view === 'settings') && <details className="panel compact-disclosure"><summary>判讀條件</summary><ClinicalComparison records={report.records} /></details>}
-          {view !== 'data' && <AnalysisStamp />}
-          <DeviceHealthCache cache={deviceCache} disabled={workBusy} />
-          {cacheWorkspace && <Alert>{report.cache_provenance
-            ? '目前顯示此裝置保存的歷史資料；本次登入沒有重新向官方拉取。'
-            : '醫療來源已從此裝置快取開啟；檢驗工作區保留目前另行取得的官方資料。'}各來源保留原始取得時間。需要更新時，請使用「清除舊資料並重新取得全部來源」。</Alert>}
-          {view !== 'settings' && view !== 'data' && <CoverageSummary report={report} mode={session.mode} />}
+          {view !== 'data' && view !== 'advisor' && <AnalysisStamp />}
           {rangeOpen && persisted && (
             <form
               id="report-date-range"
@@ -1445,40 +1542,22 @@ export default function App() {
               </button>
             </Alert>
           )}
-          {view !== 'data' && report.official_query && (
-            <Alert>
-              <strong>本次取得 {report.records.length} 筆原始結果</strong>
-              <br />
-              查詢方式：{report.official_query.mode === 'all_history' ? '全部歷史' : '自訂期間'}。
-              <br />
-              實際送出查詢範圍：{dateLabel(report.official_query.start_date)}～
-              {dateLabel(report.official_query.end_date)}；
-              {laboratoryCoverageStatus(report, session.mode).summary}
-              {report.official_query.mode === 'all_history' && (
-                <>
-                  <br />
-                  全部歷史從民國1年起查詢；實際可提供的歷史資料依健康存摺，這不是官方資料最早年度。
-                </>
-              )}
-            </Alert>
+          {laboratoryView && (
+            <DataScopeNotice report={report} mode={session.mode}
+              warnings={report.warnings.filter((warning) => !isDemo || !warning.startsWith('示範模式：'))} />
           )}
-          {view !== 'data' && report.warnings
-            .filter((warning) => !isDemo || !warning.startsWith('示範模式：'))
-            .map((warning, index) => (
-              <Alert tone="warning" key={`${warning}-${index}`}>
-                {warning}
-              </Alert>
-            ))}
-          {view !== 'data' && !report.complete && !report.official_query && report.records.length > 0 && (
-            <Alert tone="warning">
-              目前資料可能不完整。比較表僅呈現已取得的紀錄；缺少的日期不表示未曾檢驗。
-            </Alert>
-          )}
+          {cacheWorkspace && <Alert>{report.cache_provenance
+            ? '目前顯示這部裝置保存的資料，未經本輪重新查驗。'
+            : '醫療紀錄目前顯示這部裝置保存的版本；檢驗結果是本次另行取得的官方資料。'}按「{laboratoryActionLabel}」只更新檢驗；醫療紀錄頁可逐一來源取得最新清單，其他保存內容不受影響。</Alert>}
+          {/* A device storage consent: shown where it is decided (settings) and, after
+              an official login, where data is read; not repeated on every view. */}
+          {(view === 'settings' || persisted && (view === 'overview' || view === 'data')) && <DeviceHealthCache cache={deviceCache} disabled={workBusy} />}
+          {(view === 'comparison' || view === 'trends' || view === 'settings') && <details className="panel compact-disclosure"><summary>判讀條件（年齡、性別）</summary><ClinicalComparison records={report.records} /></details>}
           {booting ? (
             <div className="boot-screen">
               <Loading label="正在開啟健康工作站…" />
             </div>
-          ) : !report.records.length && view !== 'settings' && view !== 'data' ? (
+          ) : !report.records.length && laboratoryView ? (
             <section className="welcome-panel">
               <div className="welcome-copy">
                 <span className="section-kicker">一眼看懂，長期追蹤</span>
@@ -1492,7 +1571,7 @@ export default function App() {
                   <button
                     className="button primary large-button"
                     onClick={() => {
-                      if (persisted) { if (cacheWorkspace || deviceCache.state.enabled) void deviceCache.refresh(); else void fetchReports('all_history'); }
+                      if (persisted) void fetchReports('all_history');
                       else openLogin();
                     }}
                     disabled={controlsBusy}
@@ -1565,7 +1644,7 @@ export default function App() {
             <>
               {view === 'overview' && (
                 <>
-                  <div className="summary-grid">
+                  <div className="summary-region"><div className="summary-grid">
                     <article className="summary-card">
                       <div className="summary-label">
                         <span>最近檢查日期</span>
@@ -1585,16 +1664,17 @@ export default function App() {
                       </strong>
                       <p>{categories.length} 個檢驗類別</p>
                     </article>
-                    <article className={`summary-card ${priorityCount ? 'attention-card' : ''}`}>
+                    {/* Same set as the 優先檢視 list below, so the two never disagree. */}
+                    <article className={`summary-card ${attentionRecords.length ? 'attention-card' : ''}`}>
                       <div className="summary-label">
                         <span>需要優先檢視</span>
                         <Icon name="alert" />
                       </div>
                       <strong>
-                        {priorityCount}
+                        {attentionRecords.length}
                         <small>筆</small>
                       </strong>
-                      <p>各項最近紀錄 · L4／L5</p>
+                      <p>{priorityCount ? `其中 ${priorityCount} 筆達「需評估」以上` : '各項目最近一次的異常或原院標記'}</p>
                     </article>
                     <article className="summary-card">
                       <div className="summary-label">
@@ -1607,7 +1687,7 @@ export default function App() {
                       </strong>
                       <p>共 {report.records.length} 筆原始結果</p>
                     </article>
-                  </div>
+                  </div></div>
                   <div className="overview-columns">
                     <Panel
                       title="優先檢視"
@@ -1881,33 +1961,32 @@ export default function App() {
                   <div className="trend-selectors">
                     <label className="field">
                       檢驗項目
-                      <select
-                        value={selectedGroup?.id ?? ''}
-                        onChange={(event) => setSelectedGroupId(event.target.value)}
-                      >
-                        {categories.map((value) => (
-                          <optgroup key={value} label={categoryLabel(value)}>
-                            {groups
-                              .filter((group) => group.category === value)
-                              .map((group) => (
-                                <option key={group.id} value={group.id}>
-                                  {groupNames.get(group.id)?.name ?? group.name}{groupNames.get(group.id)?.englishName ? ` / ${groupNames.get(group.id)?.englishName}` : ''} · {group.unit}
-                                </option>
-                              ))}
-                          </optgroup>
-                        ))}
-                      </select>
+                      <Select
+                        aria-label="檢驗項目"
+                        style={{ width: '100%' }}
+                        popupMatchSelectWidth={false}
+                        value={selectedGroup?.id ?? null}
+                        onChange={(value: string) => setSelectedGroupId(value)}
+                        options={categories.map((value) => ({
+                          label: categoryLabel(value),
+                          options: groups
+                            .filter((group) => group.category === value)
+                            .map((group) => ({
+                              value: group.id,
+                              label: `${groupNames.get(group.id)?.name ?? group.name}${groupNames.get(group.id)?.englishName ? ` / ${groupNames.get(group.id)?.englishName}` : ''} · ${group.unit}`,
+                            })),
+                        }))}
+                      />
                     </label>
                     <label className="field">
                       顯示年度
-                      <select value={year} onChange={(event) => setYear(event.target.value)}>
-                        <option value="all">全部年度</option>
-                        {years.map((value) => (
-                          <option key={value} value={value}>
-                            {yearLabel(value)}
-                          </option>
-                        ))}
-                      </select>
+                      <Select
+                        aria-label="顯示年度"
+                        style={{ width: '100%' }}
+                        value={year}
+                        onChange={(value: string) => setYear(value)}
+                        options={[{ value: 'all', label: '全部年度' }, ...years.map((value) => ({ value, label: yearLabel(value) }))]}
+                      />
                     </label>
                   </div>
                   {trendGroup?.records.length ? (
@@ -1959,12 +2038,6 @@ export default function App() {
 
           {!booting && view === 'settings' && (
             <>
-              <div className="panel analysis-tools"><h2>同步設定管理</h2><p>不包含原始帳密、生日、檢驗結果或個人用藥紀錄；假名化設定仍可連結同一使用者。</p>
-                <button className="button secondary" onClick={() => downloadText(JSON.stringify(settings, null, 2), 'healthbank-設定.json', 'application/json')}>匯出目前設定</button>
-                {persisted && <button className="button secondary" disabled={controlsBusy} onClick={() => {
-                  if (window.confirm('刪除伺服器上此使用者的全部設定，並使本站所有裝置登出？此操作不能復原。瀏覽器記住的資料及營運者備份不會由此一併清除。')) void logout(true);
-                }}>刪除伺服器設定並登出所有裝置</button>}
-              </div>
               <div className="settings-columns">
                 <Panel title="閱讀與外觀" subtitle="依使用裝置與閱讀習慣調整">
                   <div className="setting-block">
@@ -2073,9 +2146,19 @@ export default function App() {
                 </div>
                 {toolbar}
                 {catalog.terminology_notice && <p className="helper-text">{catalog.terminology_notice}</p>}
-                {visibleConfigurationGroups.length ? (
+                {(hiddenBaselineCount > 0 || showAllBaselines) && !query.trim() && (
+                  <div className="baseline-scope" role="status">
+                    <span>{baselineFiltering
+                      ? `顯示有檢驗結果的 ${baselineGroups.length} 項；另有 ${hiddenBaselineCount} 個內建項目目前沒有結果。`
+                      : `顯示全部 ${baselineGroups.length} 項，含目前沒有結果的內建項目。`}</span>
+                    <button className="button secondary" type="button" onClick={() => setShowAllBaselines(!showAllBaselines)}>
+                      {baselineFiltering ? '顯示全部內建項目' : '只顯示有結果的項目'}
+                    </button>
+                  </div>
+                )}
+                {baselineGroups.length ? (
                   <div className="configuration-list">
-                    {visibleConfigurationGroups.map((group) => {
+                    {baselineGroups.map((group) => {
                       const item = catalogByKey.get(group.configurationKey);
                       const rule = rulePreview(item?.default_rule);
                       const template = item?.default_reference;
@@ -2188,18 +2271,27 @@ export default function App() {
                   </div>
                 )}
               </Panel>
+              <Panel title="同步設定管理" subtitle="不包含原始帳密、生日、檢驗結果或個人用藥紀錄；假名化設定仍可連結同一使用者。" className="settings-sync-panel">
+                <div className="button-row panel-actions">
+                  <button className="button secondary" onClick={() => downloadText(JSON.stringify(settings, null, 2), 'healthbank-設定.json', 'application/json')}>匯出目前設定</button>
+                  {persisted && <button className="button secondary" disabled={controlsBusy} onClick={() => {
+                    if (window.confirm('刪除伺服器上此使用者的全部設定，並使本站所有裝置登出？此操作不能復原。瀏覽器記住的資料及營運者備份不會由此一併清除。')) void logout(true);
+                  }}>刪除伺服器設定並登出所有裝置</button>}
+                </div>
+              </Panel>
             </>
           )}
 
 
-          {view !== 'settings' && view !== 'data' && <><AnalysisExport records={view === 'trends' && trendGroup ? trendGroup.records : filteredGroups.flatMap(group => group.records)} /><PortableReportExport records={report.records} /></>}
-          <div hidden={view !== 'data'}>
+          {laboratoryView && report.records.length > 0 && <><AnalysisExport records={view === 'trends' && trendGroup ? trendGroup.records : filteredGroups.flatMap(group => group.records)} /><PortableReportExport records={report.records} /></>}
             {dataCatalogError && <Alert tone="error">{dataCatalogError}<button className="button secondary" type="button" disabled={dataCatalogLoading} onClick={() => { void reloadDataCatalog(); }}>{dataCatalogLoading ? '重新取得中…' : '重新取得來源目錄'}</button></Alert>}
+          <div hidden={view !== 'data'}>
             {!booting && <>
               <SupplementaryData key={`${session.mode}:${session.csrf_token ?? ''}:${datasetVersion}`}
-                authenticated={persisted && !cacheWorkspace} imported={session.mode === 'import'} cached={cacheWorkspace}
+                authenticated={persisted} imported={session.mode === 'import'} cached={cacheWorkspace}
+                onLiveData={() => setCacheWorkspace(false)}
                 sessionMode={session.mode}
-                disabled={settingsBusy || deviceCache.busy || busy !== '' || dataCatalog.length === 0}
+                disabled={settingsBusy || deviceCache.busy || busy !== '' || refreshActive || dataCatalog.length === 0}
                 catalog={workspaceCatalog} fieldTerms={dataFieldTerms} initialDataset={dataSnapshot} archivedAttachments={archivedAttachments} laboratory={report}
                 onDatasetChange={next => { if (datasetVersion === datasetVersionRef.current) setDataSnapshot(next); }}
                 onAttachmentDownloaded={retainAttachment} onFetchLaboratory={fetchLaboratoryForWorkspace}
@@ -2225,11 +2317,46 @@ export default function App() {
                   navigate('trends');
                 }}
                 onSessionExpired={() => { void expireOfficialSession(); }} />
+              {/* Re-reading every source while keeping the previous version is an
+                  explicit records-page action; it never starts by itself. */}
+              {persisted && <WorkspaceRefresh key={`${sessionKey(session)}:${refreshEpoch}`}
+                snapshot={dataSnapshot} attachments={dataAttachments} laboratory={datasetExportReport}
+                categories={dataCatalog} producer={datasetProducer} sessionToken={session.csrf_token ?? ''} disabled={controlsBusy || dataCatalogLoading || dataCatalog.length === 0}
+                onActive={value => { if (refreshEpoch === refreshEpochRef.current) setRefreshActive(value); }}
+                onInstall={(next, files, fresh, nextLaboratory) => {
+                  if (refreshEpoch !== refreshEpochRef.current) return;
+                  invalidateDatasetOperations(); setDataSnapshot(next);
+                  dataAttachmentsRef.current = files; setDataAttachments(files);
+                  setReport(nextLaboratory); setImportedLaboratoryMetadata(null); setDetail(null); setBaseline(null);
+                  if (nextLaboratory.official_query) {
+                    setDateFrom(nextLaboratory.official_query.start_date); setDateTo(nextLaboratory.official_query.end_date);
+                  } else clearReportRange();
+                  if (fresh) setCacheWorkspace(false);
+                }}
+                onAdopt={async (nextLaboratory, next, files, signal) => {
+                  const generation = sessionGeneration.current;
+                  if (refreshEpoch !== refreshEpochRef.current) throw new DOMException(SESSION_CHANGED_MESSAGE, 'AbortError');
+                  await receiveReports(nextLaboratory, generation, undefined, signal);
+                  signal.throwIfAborted();
+                  if (refreshEpoch !== refreshEpochRef.current || generation !== sessionGeneration.current)
+                    throw new DOMException(SESSION_CHANGED_MESSAGE, 'AbortError');
+                  invalidateDatasetOperations(); setDataSnapshot(next); dataAttachmentsRef.current = files; setDataAttachments(files);
+                  setImportedLaboratoryMetadata(null); setCacheWorkspace(false);
+                  if (nextLaboratory.official_query) {
+                    setDateFrom(nextLaboratory.official_query.start_date); setDateTo(nextLaboratory.official_query.end_date);
+                  }
+                }}
+                onExpired={() => { if (refreshEpoch === refreshEpochRef.current) void expireOfficialSession(); }} />}
               <NativePrintReport report={datasetExportReport} snapshot={dataSnapshot} categories={workspaceCatalog} mode={session.mode} version={session.version} reportOpen={printOpen} />
               <DatasetTools key={`dataset:${datasetVersion}`} report={datasetExportReport} snapshot={dataSnapshot} attachments={dataAttachments} catalog={workspaceCatalog}
                 producer={datasetProducer} importedFrom={importedDatasetProducer} disabled={controlsBusy} collection={restorationContext} onImport={restoreDataset}
                 onCollectionChange={next => { if (datasetVersion === datasetVersionRef.current) setRestorationContext(next); }} />
             </>}
+          </div>
+          <div hidden={view !== 'advisor'}>
+            {!booting && <HealthAdvisor key={sessionKey(session)} report={datasetExportReport} snapshot={dataSnapshot} catalog={workspaceCatalog}
+              producer={datasetProducer} canRead={persisted} disabled={controlsBusy || dataCatalogLoading} sessionToken={session.csrf_token ?? ''}
+              readForQuestion={readForQuestion} onOpenRecords={() => navigate('data')} />}
           </div>
           <div hidden={view !== 'trends' && view !== 'settings'}><PersonalRecords key={`${session.mode}:${session.profile_key || report.fetched_at}`} profileKey={session.profile_key ?? ''} /></div>
           <div className="print-only print-running-footer">

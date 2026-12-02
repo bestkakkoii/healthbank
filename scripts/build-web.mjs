@@ -68,9 +68,28 @@ if (process.argv.includes('--verify')) {
       '--legal-comments=linked', '--metafile=' + path.join(out, 'build-meta.json'),
       '--outfile=' + path.join(out, 'app.js'),
     ]);
+    // Tailwind v4 (shadcn/ui layer) compiles separately from esbuild into its own
+    // dist artifact. antd styles are injected at runtime (cssinjs), so only the
+    // Tailwind base/utilities need a static stylesheet. Loaded before app.css so
+    // the hand-authored design system keeps the last word on shared elements.
+    run(process.env.TAILWIND || path.join(root, 'web/node_modules/.bin/tailwindcss'), [
+      '-i', 'src/styles/tailwind.css', '-o', path.join(out, 'tailwind.css'), '--minify',
+    ]);
     let html = readFileSync(path.join(web, 'index.html'), 'utf8');
+    // Cascade layer order, declared before any stylesheet or runtime style loads.
+    // @ant-design/cssinjs (StyleProvider layer) injects @layer antd into <head> at
+    // runtime, while Tailwind's preflight reset (@layer base, which zeroes
+    // * { margin; padding }) loads from the <body> stylesheet links afterwards.
+    // Without a pinned order, base outranks antd and strips the internal spacing of
+    // every antd widget (Modal body, Select, Alert, affix inputs). Declaring the
+    // order as the first <head> rule keeps antd above base while the app's component
+    // layer can still override antd intentionally. A raw <style> is used because the
+    // Tailwind CLI rewrites @layer statements placed in its own source.
+    const layerOrder = '<style data-healthbank-layer-order>@layer theme, base, antd, components, utilities;</style>';
+    html = html.replace('<head>', `<head>\n    ${layerOrder}`);
+    if (!html.includes('data-healthbank-layer-order')) throw new Error('Layer order style not injected');
     html = html.replace(/<script[^>]*src="\/src\/main\.tsx"[^>]*><\/script>/,
-      '<link rel="stylesheet" href="/app.css"><script type="module" src="/app.js"></script>');
+      '<link rel="stylesheet" href="/tailwind.css"><link rel="stylesheet" href="/app.css"><script type="module" src="/app.js"></script>');
     if (html.includes('/src/main.tsx')) throw new Error('Source entry not replaced');
     writeFileSync(path.join(out, 'index.html'), html);
     // Include browser and Home Screen icons in the single executable deployment.
