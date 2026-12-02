@@ -2,6 +2,8 @@
 
 Copyright © 2026 bestkakkoii llc. SPDX-License-Identifier: MIT.
 
+> TASK 7 擁有者定稿（2026-12-02）：首版採 OpenRouter PKCE，僅嚴格 ZDR-only 上游，Safety Retention／content logging／training 均不得放行；成年人 18+ 另同意、browser-direct、不設 VPS relay／auth broker、Google OAuth 延後。院名用每題代號、日期用 relative days，生日／識別碼／醫師／自由備註永不外傳，每 request 有預覽資料及 100% 合成 canary gate。下列研究與原待決選項保留作歷史，以上決定取代其相抵觸建議；phase A 只實作純計算與 mocks，沒有 provider network 或 live red-team。
+
 查閱／設計日期：2026-12-02。所有外部事實只依本次實際取得的供應商官方文件、官方程式庫、條款或 HTTP 回應；本文件各來源連結的存取日期均為 **2026-12-02**，不是文件發布日期。未取得、未登入驗證及推論均另標示。這是設計提案，僅提交本文件，未改產品、README_AI 或隱私文件，未部署，未使用／建立任何使用者憑證。
 
 ## 結論與適用邊界

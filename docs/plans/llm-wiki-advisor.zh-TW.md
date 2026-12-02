@@ -2,6 +2,8 @@
 
 Copyright © 2026 bestkakkoii llc. SPDX-License-Identifier: MIT.
 
+> 2026-12-02 TASK 7 政策定稿：下文 TASK 4／5 的「僅裝置推論、沒有雲端」與模型安裝／下載方案已被後續決策取代，保留為研究歷史。現行首版為成年另同意、browser-direct OpenRouter PKCE、嚴格 ZDR-only 上游；程式運算、native tools／finish-only、來源版本與不外傳識別欄位維持。TASK 7 僅實作計算／投影／mock，尚無 UI 或供應商呼叫。以 [README_AI](../../README_AI.md) 32、[供應商連線決策](ai-provider-connection.zh-TW.md)及[隱私政策](../privacy.zh-TW.md)為準。
+
 日期：2026-12-02。狀態：TASK 5 手機瀏覽器修訂，供擁有者審閱；不是已實作功能或醫療品質認證。本次僅提交本文件，未改產品程式、未部署。文內案例全部為合成資料。本文前半是現行建議；末尾收合的 TASK 4 原生模型研究保留為歷史證據，其中桌面控制器、短敘述與規則問答方案已被本次決策取代。
 
 ## 現行決策與可行性結論
