@@ -1,0 +1,21 @@
+/* Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT */
+/* Review-harness chrome only; not part of the application bundle. */
+.aiq-pv { max-inline-size: 60rem; margin-inline: auto; padding: 0 16px 2rem; padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
+.aiq-pv.is-single { padding-block-start: 0; }
+.aiq-pv-banner {
+  margin-inline: -16px; margin-block-end: 1rem; padding: .55rem 16px; background: var(--level-2-bg); color: var(--level-2);
+  border-block-end: 1px solid color-mix(in srgb, var(--level-2) 30%, transparent); font-size: max(14px, .82rem); line-height: 1.6;
+}
+.aiq-pv-head { display: grid; gap: .75rem; margin-block-end: 1.5rem; }
+.aiq-pv-head h1 { font-size: 1.4rem; }
+.aiq-pv-controls { display: flex; flex-wrap: wrap; gap: .5rem; }
+.aiq-pv-nav { display: flex; flex-wrap: wrap; gap: .3rem .8rem; font-size: max(13px, .75rem); }
+.aiq-pv-group { display: grid; gap: 1.25rem; margin-block-end: 2rem; }
+.aiq-pv-group-title { font-size: 1.1rem; padding-block-end: .3rem; border-block-end: 2px solid var(--border); }
+.aiq-pv-item { display: grid; gap: .5rem; min-inline-size: 0; }
+.aiq-pv-item > .panel { margin-bottom: 0; }
+.aiq-pv-label { display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; color: var(--ink-muted); font-size: max(13px, .78rem); }
+.aiq-pv-label code { color: var(--accent-ink); }
+.aiq-pv-page { display: grid; gap: 1rem; }
+.aiq-pv-page > .panel { margin-bottom: 0; }
+.aiq-pv-foot { padding-block: 1rem; color: var(--ink-muted); }
