@@ -19,4 +19,10 @@ export {
   browserSpeechEnvironment, joinTranscript, VOICE_ERRORS, VoiceController,
   type RecognitionConstructor, type SpeechEnvironment, type VoiceError, type VoiceMode, type VoiceState,
 } from './voice.ts';
-export { describeStep, formatExact, unitLabel, type Labels, type RunErrorCode, type RunPhase } from './model.ts';
+export {
+  ACCOUNT_SETTINGS, AccountSettingsCheck, OPENROUTER_SETTING_LINKS, type AccountSettingId, type AttestationActions,
+} from './attestation.tsx';
+export {
+  attestationStatus, describeStep, formatExact, unitLabel,
+  type AttestationReason, type AttestationRecord, type AttestationState, type Labels, type RunErrorCode, type RunPhase,
+} from './model.ts';

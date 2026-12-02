@@ -67,7 +67,7 @@ function stateHeadline(state: ConnectionState): { tone: Tone; label: string } {
   }
 }
 
-function ExternalLink({ href, children }: { href: string; children: string }) {
+export function ExternalLink({ href, children }: { href: string; children: string }) {
   const host = new URL(href).host;
   return <a className="aiq-external" href={href} target="_blank" rel="noopener noreferrer">
     {children}<span className="aiq-host">（{host}）</span><span className="sr-only">，在新分頁開啟</span>

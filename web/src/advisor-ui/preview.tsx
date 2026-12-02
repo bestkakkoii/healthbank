@@ -11,9 +11,9 @@ import { Copyright } from '../ui.tsx';
 import '../styles.css';
 import './preview.css';
 import {
-  AdultOptIn, AdvisorAsk, AdvisorReportView, AdvisorUnavailable, ConnectionGate, ConnectionPanel, DeleteAllDialog, DisconnectDialog,
+  AccountSettingsCheck, AdultOptIn, AdvisorAsk, AdvisorReportView, AdvisorUnavailable, ConnectionGate, ConnectionPanel, DeleteAllDialog, DisconnectDialog,
   PayloadPreviewCard, ProviderConsentDialog, WikiConsentDialog,
-  type AdvisorRunView, type ConnectionActions, type ConnectionDetails, type ConnectionState, type ProviderOption,
+  type AdvisorRunView, type AttestationState, type ConnectionActions, type ConnectionDetails, type ConnectionState, type ProviderOption,
 } from './index.ts';
 import { PREVIEW_ROUND_1, REPORT_SERIES, RUN_STATES, SYNTHETIC_ANCHOR, SYNTHETIC_LABELS } from './fixtures.ts';
 import { VoiceButton, VoiceStatus } from './voice-input.tsx';
@@ -100,6 +100,30 @@ function Simulation() {
     {run && <AdvisorReportView run={run} anchorDate={SYNTHETIC_ANCHOR} conceptLabels={SYNTHETIC_LABELS}
       actions={{ onCancel: cancel, onRetry: () => { start(question); }, onOpenSource: noop }} />}
   </div>;
+}
+
+function attestation(state: AttestationState) {
+  return <section className="panel aiq-card" aria-label="帳戶設定確認"><div className="aiq-card-body">
+    <AccountSettingsCheck state={state} actions={{ onConfirm: log('attest confirm'), onWithdraw: log('attest withdraw'), onLater: log('attest later') }} />
+  </div></section>;
+}
+
+/** Interactive: confirm, withdraw (questions pause), confirm again. */
+function AttestationFlow() {
+  const [state, setState] = useState<AttestationState>({ kind: 'needed', reason: 'first' });
+  const [question, setQuestion] = useState('');
+  const confirmed = state.kind === 'confirmed';
+  return <section className="panel aiq-card" aria-labelledby="aiq-pv-attest-title">
+    <header className="aiq-card-head"><div><span className="aiq-eyebrow">健康問答</span><h2 id="aiq-pv-attest-title">問自己的紀錄</h2></div></header>
+    <div className="aiq-card-body">
+      <AccountSettingsCheck key={state.kind === 'needed' ? state.reason : 'confirmed'} state={state} actions={{
+        onConfirm: () => { setState({ kind: 'confirmed', confirmedAt: '今天 10:45' }); },
+        onWithdraw: () => { setState({ kind: 'needed', reason: 'withdrawn' }); },
+      }} />
+      <AdvisorAsk value={question} onChange={setQuestion} onSubmit={log('submit')} busy={false} disabled={!confirmed}
+        previewBeforeSend={false} onPreviewBeforeSend={noop} showExamples={false} speech={{ Recognition: null }} />
+    </div>
+  </section>;
 }
 
 /**
@@ -196,6 +220,11 @@ const ITEMS: readonly Item[] = [
   { id: 'conn-error-policy', group: '連線', title: '錯誤：無合格 ZDR 模型', render: () => connection({ kind: 'error', code: 'policy_blocked' }) },
   { id: 'conn-error-billing', group: '連線', title: '錯誤：需要額度', render: () => connection({ kind: 'error', code: 'billing_required' }) },
   { id: 'conn-error-state', group: '連線', title: '錯誤：授權回應不符', render: () => connection({ kind: 'error', code: 'state_mismatch' }) },
+  { id: 'attest-first', group: '帳戶設定確認', title: '第一次提問前', render: () => attestation({ kind: 'needed', reason: 'first' }) },
+  { id: 'attest-new-key', group: '帳戶設定確認', title: '換了不同金鑰', render: () => attestation({ kind: 'needed', reason: 'new_key' }) },
+  { id: 'attest-withdrawn', group: '帳戶設定確認', title: '已撤回（問答暫停）', render: () => attestation({ kind: 'needed', reason: 'withdrawn' }) },
+  { id: 'attest-confirmed', group: '帳戶設定確認', title: '已由你確認', render: () => attestation({ kind: 'confirmed', confirmedAt: '今天 10:45' }) },
+  { id: 'attest-flow', group: '帳戶設定確認', title: '互動：確認、撤回、再確認', render: () => <AttestationFlow /> },
   { id: 'gate-locked', group: '提問前提示', title: '已鎖定', render: () => gate({ kind: 'locked' }) },
   { id: 'gate-unlocking', group: '提問前提示', title: '解鎖中', render: () => gate({ kind: 'unlocking' }) },
   { id: 'gate-reconnect', group: '提問前提示', title: '需要重新連線', render: () => gate({ kind: 'reconnect' }) },

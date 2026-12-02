@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  addDays, describeStep, formatDayWindow, formatExact, formatMeasurement, measurementPoint, outputSummary, reportOutcome,
+  addDays, attestationStatus, describeStep, formatDayWindow, formatExact, formatMeasurement, measurementPoint, outputSummary, reportOutcome,
   sufficiencyFacts, unitLabel,
 } from '../src/advisor-ui/model.ts';
 
@@ -92,4 +92,13 @@ test('steps and receipts use fixed templates with catalog labels and validated a
   assert.equal(outputSummary(result({ kind: 'comparison', op: 'reference', value: null, unit: null,
     referenceRows: [{ recordId: 'a', status: 'high' }, { recordId: 'b', status: 'within' }, { recordId: 'c', status: 'unknown' }] })), '1／3 筆超出範圍');
   assert.equal(outputSummary(result({ status: 'unit_mismatch' })), '單位不相容');
+});
+
+test('account-settings confirmation gates questions until confirmed for the connected key', () => {
+  assert.deepEqual(attestationStatus(null, 'key-1'), { kind: 'needed', reason: 'first' });
+  const record = { keyId: 'key-1', confirmedAt: '今天 10:45', withdrawn: false };
+  assert.deepEqual(attestationStatus(record, 'key-1'), { kind: 'confirmed', confirmedAt: '今天 10:45' });
+  assert.deepEqual(attestationStatus(record, 'key-2'), { kind: 'needed', reason: 'new_key' });
+  // A withdrawal wins even for the same key.
+  assert.deepEqual(attestationStatus({ ...record, withdrawn: true }, 'key-1'), { kind: 'needed', reason: 'withdrawn' });
 });

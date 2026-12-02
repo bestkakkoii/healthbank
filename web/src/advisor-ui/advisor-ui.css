@@ -166,6 +166,35 @@
 .aiq-ask { display: grid; gap: .6rem; }
 .aiq-ask-label { font-weight: 730; font-size: 1.05rem; }
 .aiq-ask textarea { font-size: 1.05em; line-height: 1.6; }
+/* Account-settings confirmation: a short checklist, not a legal wall. */
+.aiq-attest { display: grid; gap: .85rem; }
+.aiq-attest-head { display: grid; gap: .25rem; }
+.aiq-attest-head h3 { font-size: 1.02rem; font-weight: 720; line-height: 1.5; }
+.aiq-attest-head p { color: var(--ink-muted); line-height: 1.7; }
+.aiq-attest-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; }
+.aiq-attest-list > li {
+  display: grid; gap: .15rem; padding: .6rem .85rem .7rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--surface);
+  transition: border-color .15s, background-color .15s;
+}
+.aiq-attest-list > li.is-checked { border-color: color-mix(in srgb, var(--level-1) 35%, transparent); background: var(--level-1-bg); }
+.aiq-attest-list .ant-checkbox-wrapper { align-items: flex-start; min-block-size: 44px; padding-block: .3rem; line-height: 1.55; inline-size: 100%; }
+.aiq-attest-list .ant-checkbox { align-self: flex-start; margin-block-start: .2rem; }
+.aiq-attest-list .ant-checkbox-label { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .2rem .6rem; flex: 1; min-inline-size: 0; }
+.aiq-attest-name { display: grid; font-weight: 680; color: var(--ink); }
+.aiq-attest-original { font-weight: 500; font-size: max(13px, .78rem); color: var(--ink-faint); }
+.aiq-attest-state { font-size: max(13px, .8rem); color: var(--ink-faint); white-space: nowrap; }
+.is-checked .aiq-attest-state { color: var(--level-1); font-weight: 650; }
+.aiq-attest-line, .aiq-attest-link { padding-inline-start: 1.75rem; line-height: 1.7; }
+.aiq-attest-line { color: var(--ink-muted); font-size: max(14px, .88rem); }
+.aiq-attest-link { font-size: max(14px, .88rem); }
+.aiq-attest-foot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .45rem; color: var(--ink-muted); font-size: max(14px, .86rem); line-height: 1.7; }
+.aiq-attest-foot > svg { margin-block-start: .25em; color: var(--accent-ink); }
+.aiq-attest.is-confirmed { gap: .6rem; }
+.aiq-attest-done { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem; font-weight: 660; line-height: 1.6; }
+.aiq-attest-done > svg { margin-block-start: .2em; color: var(--level-1); }
+.aiq-attest-by { display: block; font-weight: 500; font-size: max(13px, .8rem); color: var(--ink-faint); }
+.aiq-attest-summary { margin: 0; padding-inline-start: 1.1rem; display: grid; gap: .35rem; }
+.aiq-attest-withdraw { display: grid; gap: .55rem; padding: .75rem .85rem; border-radius: .75rem; background: var(--level-2-bg); }
 .aiq-ask-field { display: flex; gap: .5rem; align-items: stretch; }
 .aiq-ask-field > .ant-input-textarea, .aiq-ask-field > textarea { flex: 1 1 auto; min-inline-size: 0; }
 .aiq-mic {

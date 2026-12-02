@@ -284,3 +284,21 @@ export function outputSummary(result: LocalResult): string {
       return '無數值';
   }
 }
+
+/** first: before the first live question; withdrawn: the person withdrew it;
+ * new_key: reconnected with a different key, which may be another account. */
+export type AttestationReason = 'first' | 'withdrawn' | 'new_key';
+export type AttestationState =
+  | { kind: 'needed'; reason: AttestationReason }
+  | { kind: 'confirmed'; confirmedAt: string };
+/** What the caller stores locally after the person confirms the account settings. */
+export interface AttestationRecord { keyId: string; confirmedAt: string; withdrawn: boolean }
+
+/** AI questions are allowed only in the confirmed state. Re-asks only after a
+ * withdrawal or when the connected key differs from the one confirmed. */
+export function attestationStatus(record: AttestationRecord | null, currentKeyId: string): AttestationState {
+  if (!record) return { kind: 'needed', reason: 'first' };
+  if (record.withdrawn) return { kind: 'needed', reason: 'withdrawn' };
+  if (record.keyId !== currentKeyId) return { kind: 'needed', reason: 'new_key' };
+  return { kind: 'confirmed', confirmedAt: record.confirmedAt };
+}
