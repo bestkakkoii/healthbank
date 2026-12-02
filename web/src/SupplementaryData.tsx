@@ -143,6 +143,11 @@ export function SupplementaryData({ authenticated, onSessionExpired, initialData
   const selectedCategories = catalog.filter(category => !excluded.has(category.id)).map(category => category.id);
   const allSourcesSelected = selectedCategories.length === catalog.length && (!onFetchLaboratory || includeLaboratory);
   const queried = Object.keys(snapshot.reports).length;
+  // Showing device-cached data (a restored cache view, or any source still from
+  // cache) holds retired official handles: whole-workspace live acquisition must
+  // stay hidden there, independent of the parent cacheWorkspace flag's timing.
+  const showingCachedData = cached || Boolean(laboratory?.cache_provenance) ||
+    Object.values(snapshot.reports).some(report => Boolean(report.cache_provenance));
   const failures = Object.values(snapshot.states).filter(state => state.status === 'failed').length;
   const sourceWarnings = Object.values(snapshot.reports).filter(report => report.diagnostics?.some(diagnostic => diagnostic.severity === 'warning')).length;
   const pending = catalog.reduce((count, category) => count + categoryCoverage(snapshot, category.id).pendingCount, 0);
@@ -476,14 +481,14 @@ export function SupplementaryData({ authenticated, onSessionExpired, initialData
       <p className="helper-text">日常查閱只要點選來源與紀錄，就會即時向健保署讀取該處的內容。需要一次取得多個來源、完整備份或保存原始檔時，再使用以下功能。</p>
     {/* A device-cache view holds retired official handles: whole-source acquisition
         stays unavailable there; opening one source reads a fresh list instead. */}
-    {authenticated && !cached && <FullAcquisition catalog={catalog} selectedCategories={selectedCategories} includeLaboratory={includeLaboratory}
+    {authenticated && !showingCachedData && <FullAcquisition catalog={catalog} selectedCategories={selectedCategories} includeLaboratory={includeLaboratory}
       producer={datasetProducer} disabled={disabled || batchActive || busy && !fullActive} getSnapshot={() => snapshotRef.current}
       fetchLaboratory={onFetchLaboratory} classifyFailure={classifyFailure} onPublish={publish} onBegin={onBeginBatch} onBusyChange={markBusy} onSessionExpired={expire}
       onActiveChange={active => {
         setFullActive(active); onBatchActiveChange?.(active);
         if (active) { setProgress(null); setMessage(''); setError(''); }
       }} />}
-    {authenticated && !cached && <div className="health-data-actions">
+    {authenticated && !showingCachedData && <div className="health-data-actions">
       <Button variant="secondary" disabled={acquisitionDisabled} onClick={() => { void run('refresh', selectedCategories, { from: '', to: '' }, includeLaboratory); }}>{allSourcesSelected ? '取得全部清單與明細' : '取得所選來源的全部年度清單與明細'}</Button>
       {(queried > 0 || labFailed) && <Button variant="secondary" disabled={acquisitionDisabled} onClick={() => { void run('resume', selectedCategories, snapshot.query, includeLaboratory && labFailed); }}>接續未完成項目</Button>}
       {busy && !batchActive && !fullActive && <Button variant="secondary" onClick={cancel}>停止取得</Button>}
@@ -526,7 +531,7 @@ export function SupplementaryData({ authenticated, onSessionExpired, initialData
     </details>
     </details>
 
-    {authenticated && !cached && <AcquisitionBatches catalog={catalog} selectedCategories={selectedCategories} includeLaboratory={includeLaboratory}
+    {authenticated && !showingCachedData && <AcquisitionBatches catalog={catalog} selectedCategories={selectedCategories} includeLaboratory={includeLaboratory}
       onIncludeLaboratoryChange={setIncludeLaboratory} entryAllowanceFor={categories => batchEntryAllowance(snapshotRef.current, categories)} producer={datasetProducer}
       disabled={disabled || fullActive || busy && !batchActive} fetchLaboratory={onFetchLaboratory} classifyFailure={classifyFailure}
       onPublish={(next, categories) => publish(replaceBatchCategories(snapshotRef.current, next, categories))}
