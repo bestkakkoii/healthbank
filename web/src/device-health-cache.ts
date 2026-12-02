@@ -1,10 +1,12 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
-// A consented device cache, not a credential store. Every medical payload is an
-// already validated portable v2 document without live official capabilities.
+// Consented device health cache. Advisor auxiliary records contain only typed
+// recipes, user attestations and PRF ciphertext, never plaintext credentials.
 import type { Session } from './api';
 import { ArchiveSHA256 } from './archive-integrity.ts';
 import { importDataset, MAX_DATASET_BYTES, type ImportedDataset } from './health-dataset.ts';
 import { isObject } from './model.ts';
+import { emptyAdvisorStored, readAdvisorStored } from './advisor-persistence.ts';
+import type { AdvisorStored } from './advisor-persistence.ts';
 
 export const DEVICE_CACHE_DATABASE = 'healthbank.device-health-cache.v1';
 export const MAX_DEVICE_CACHE_PROFILES = 8;
@@ -21,7 +23,8 @@ export type DeviceCacheEvent = { kind: 'profile'; profile_key: string } | { kind
 interface ProfileRecord { profile_key: string; epoch: string; revision: string; metadata: DeviceCacheMetadata | null }
 interface PayloadRecord { profile_key: string; epoch: string; revision: string; global_epoch: string; content: Uint8Array }
 export class DeviceCacheError extends Error {
-  constructor(readonly code: 'unavailable' | 'invalid' | 'stale' | 'capacity' | 'quota', message: string) { super(message); this.name = 'DeviceCacheError'; }
+  readonly code: 'unavailable' | 'invalid' | 'stale' | 'capacity' | 'quota';
+  constructor(code: DeviceCacheError['code'], message: string) { super(message); this.name = 'DeviceCacheError'; this.code = code; }
 }
 let connection: Promise<IDBDatabase> | null = null;
 
@@ -159,6 +162,7 @@ export async function clearDeviceCache(key: string, keepConsent = false): Promis
   profileKey(key); const db = await openDatabase();
   const state = await transact<DeviceCacheState>(db, 'readwrite', (tx, done, fail) => controls(tx, key, (epoch, current) => {
     tx.objectStore('payloads').delete(key);
+    tx.objectStore('control').put({ revision: token(), content: null }, `advisor:${key}`);
     if (keepConsent && current) {
       const next: ProfileRecord = { ...current, epoch: token(), revision: token(), metadata: null };
       tx.objectStore('profiles').put(next); done({ enabled: true, lease: leaseFor(epoch, next), metadata: null });
@@ -170,10 +174,49 @@ export async function clearAllDeviceCaches(): Promise<void> {
   const db = await openDatabase();
   await transact<undefined>(db, 'readwrite', (tx, done) => {
     // A new global epoch also rejects old leases after deletion and re-enabling.
-    tx.objectStore('control').put({ epoch: token() }, 'global');
+    tx.objectStore('control').clear(); tx.objectStore('control').put({ epoch: token() }, 'global');
     tx.objectStore('profiles').clear(); tx.objectStore('payloads').clear(); done(undefined);
   });
   notify({ kind: 'all' });
+}
+
+export interface AdvisorDeviceLease { profile_key: string; global_epoch: string; revision: string | null }
+export interface AdvisorDeviceState { lease: AdvisorDeviceLease; data: AdvisorStored; healthCacheEnabled: boolean }
+export async function readDeviceAdvisor(key: string): Promise<AdvisorDeviceState> {
+  profileKey(key); const db = await openDatabase();
+  return transact(db, 'readonly', (tx, done, fail) => controls(tx, key, (epoch, current) => {
+    const request = tx.objectStore('control').get(`advisor:${key}`);
+    request.onsuccess = () => {
+      try {
+        const value: unknown = request.result;
+        if (value !== undefined && (!isObject(value) || Object.keys(value).sort().join(',') !== 'content,revision' || !validToken(value['revision']) || value['content'] !== null && typeof value['content'] !== 'string')) return invalid();
+        done({ lease: { profile_key: key, global_epoch: epoch, revision: isObject(value) ? String(value['revision']) : null }, data: isObject(value) && typeof value['content'] === 'string' ? readAdvisorStored(value['content']) : emptyAdvisorStored(), healthCacheEnabled: current !== null });
+      } catch (error) { fail(error); }
+    };
+  }, fail));
+}
+export async function writeDeviceAdvisor(lease: AdvisorDeviceLease, content: AdvisorStored): Promise<AdvisorDeviceState> {
+  profileKey(lease.profile_key); const text = JSON.stringify(content), validated = readAdvisorStored(text), db = await openDatabase();
+  const state = await transact<AdvisorDeviceState>(db, 'readwrite', (tx, done, fail) => controls(tx, lease.profile_key, (epoch, current) => {
+    const keys = tx.objectStore('control').getAllKeys(undefined, MAX_DEVICE_CACHE_PROFILES + 2);
+    keys.onsuccess = () => {
+    try {
+      if ((validated.vault !== null || validated.wikiConsent || validated.pages.length > 0 || validated.accountAttestation !== null) && (keys.result.length > MAX_DEVICE_CACHE_PROFILES + 1 || keys.result.length === MAX_DEVICE_CACHE_PROFILES + 1 && !keys.result.includes(`advisor:${lease.profile_key}`))) throw new DeviceCacheError('capacity', '問答裝置儲存已達上限，請先清除不需要的快取；不會自動刪除其他人的資料。');
+    const request = tx.objectStore('control').get(`advisor:${lease.profile_key}`);
+    request.onsuccess = () => {
+      try {
+        const previous: unknown = request.result;
+        if (previous !== undefined && (!isObject(previous) || Object.keys(previous).sort().join(',') !== 'content,revision' || !validToken(previous['revision']) || previous['content'] !== null && typeof previous['content'] !== 'string')) return invalid();
+        const revision = isObject(previous) && validToken(previous['revision']) ? previous['revision'] : null;
+        if (epoch !== lease.global_epoch || revision !== lease.revision || validated.wikiConsent && !current) throw new DeviceCacheError('stale', '快取同意或版本已變更，沒有保存舊的問答資料。');
+        const next = token(); tx.objectStore('control').put({ revision: next, content: text }, `advisor:${lease.profile_key}`);
+        done({ lease: { ...lease, revision: next }, data: validated, healthCacheEnabled: current !== null });
+      } catch (error) { fail(error); }
+    };
+    } catch (error) { fail(error); }
+    };
+  }, fail));
+  notify({ kind: 'profile', profile_key: lease.profile_key }); return state;
 }
 
 export async function saveDeviceCache(lease: DeviceCacheLease, content: string, signal?: AbortSignal): Promise<DeviceCacheState> {

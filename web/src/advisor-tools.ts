@@ -26,7 +26,7 @@ const unit: ToolSchema = { type: 'string', minLength: 1, maxLength: 40, pattern:
 const decimal: ToolSchema = { type: 'string', maxLength: 96, pattern: '^[+-]?[0-9]+([.][0-9]+)?([eE][+-]?[0-9]{1,2})?$' };
 const op = choice('count', 'mean', 'median', 'min', 'max', 'first', 'last', 'delta', 'percent_change', 'rate', 'slope');
 const filter = object({ category: choice('lab', 'prescription', 'dispensing', 'use', 'visit', 'procedure', 'condition'), concept: nullable(concept),
-  date_role: choice('collection', 'reported', 'visit', 'prescribed', 'dispensed', 'recorded_use', 'procedure'),
+  date_role: choice('collection', 'examination', 'reported', 'visit', 'admission', 'discharge', 'prescribed', 'dispensed', 'recorded_use', 'procedure'),
   from_day: nullable(number), to_day: nullable(number), institution: nullable({ type: 'string', pattern: '^院所[A-Z]{1,2}$', maxLength: 4 }),
   drug_class: nullable({ type: 'string', pattern: '^[A-Z][0-9]{2}([A-Z]{1,2}[0-9]{0,2})?$', maxLength: 7 }),
   predicate: nullable(object({ op: choice('lt', 'lte', 'eq', 'gte', 'gt'), value: decimal, unit })) });
@@ -56,7 +56,7 @@ const scenarios: Readonly<Record<Scenario, readonly ToolName[]>> = {
   labs: ['filter', 'group', 'aggregate', 'compare', 'summary', 'finish'],
   medications: ['filter', 'group', 'aggregate', 'align', 'compare', 'before_after', 'finish'],
   events: ['filter', 'group', 'aggregate', 'align', 'finish'],
-  comparisons: ['filter', 'group', 'aggregate', 'compare', 'align', 'summary', 'before_after', 'finish'],
+  comparisons: ['wiki_read', 'filter', 'group', 'aggregate', 'compare', 'align', 'summary', 'before_after', 'finish'],
   wiki: ['wiki_read', 'filter', 'summary', 'finish'],
 };
 export const SCENARIO_PLAYBOOKS: Readonly<Record<Scenario, readonly string[]>> = {

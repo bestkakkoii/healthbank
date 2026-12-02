@@ -6,10 +6,11 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const files = ['advisor-domain.ts', 'advisor-exact.ts', 'advisor-operators.ts', 'advisor-tools.ts', 'advisor-outbound.ts', 'advisor-executor.ts']
+const files = ['advisor-domain.ts', 'advisor-exact.ts', 'advisor-operators.ts', 'advisor-tools.ts', 'advisor-outbound.ts', 'advisor-executor.ts',
+  'advisor-attestation.ts', 'advisor-routing.ts', 'advisor-provider.ts', 'advisor-vault.ts', 'advisor-snapshot.ts', 'advisor-persistence.ts', 'advisor-service.ts']
   .map(name => `web/src/${name}`)
   .concat(['web/tests/advisor-operators.test.mjs', 'web/tests/advisor-outbound.test.mjs', 'web/tests/advisor-executor.test.mjs',
-    'web/tests/fixtures/advisor.mjs', 'scripts/format-advisor-sources.mjs']);
+    'web/tests/advisor-provider.test.mjs', 'web/tests/advisor-service.test.mjs', 'web/tests/fixtures/advisor.mjs', 'web/tests/fixtures/advisor-provider.mjs', 'scripts/format-advisor-sources.mjs']);
 let changed = 0;
 for (const relative of files) {
   const file = path.join(root, relative), before = readFileSync(file);

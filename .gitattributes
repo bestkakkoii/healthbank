@@ -5,4 +5,5 @@
 web/src/advisor-*.ts -text !eol whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 web/tests/advisor-*.test.mjs -text !eol whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 web/tests/fixtures/advisor.mjs -text !eol whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+web/tests/fixtures/advisor-provider.mjs -text !eol whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 scripts/format-advisor-sources.mjs -text !eol whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

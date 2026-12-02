@@ -71,9 +71,10 @@ test('clock deadline is checked after local work and cannot be bypassed by a fas
   const { report } = await run(question()); assert.equal(report.refusal.status, 'budget_exceeded'); assert.equal(report.results.length, 0);
 });
 test('ignoring cancellation keeps admission until the stalled mock settles; late responses cannot revive results', async () => {
-  let settle; const hold = new Promise(resolve => { settle = resolve; });
-  const run = createAdvisorExecutor(mock([() => hold]), { budgetMs: 10 });
-  const result = await run(question()); assert.equal(result.report.refusal.status, 'budget_exceeded');
+  let settle, entered; const hold = new Promise(resolve => { settle = resolve; }), started = new Promise(resolve => { entered = resolve; });
+  const controller = new AbortController(), run = createAdvisorExecutor(mock([() => { entered(); return hold; }]));
+  const pending = run(question({ signal: controller.signal })); await started; controller.abort();
+  const result = await pending; assert.equal(result.report.refusal.status, 'cancelled');
   await assert.rejects(() => run(question()), /unavailable/);
   settle(turn(summary)); await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(result.report.results.length, 0);

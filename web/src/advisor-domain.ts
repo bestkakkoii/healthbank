@@ -2,8 +2,8 @@
 import type { Exact } from './advisor-exact.ts';
 
 export type Category = 'lab' | 'prescription' | 'dispensing' | 'use' | 'visit' | 'procedure' | 'condition';
-export type DateRole = 'collection' | 'reported' | 'visit' | 'prescribed' | 'dispensed' | 'recorded_use' | 'procedure';
-export type Status = 'ok' | 'not_acquired' | 'insufficient' | 'unit_mismatch' | 'concept_mismatch' | 'ambiguous' | 'unsupported' | 'stale' | 'cancelled' | 'budget_exceeded' | 'invalid_call' | 'unsafe_payload' | 'unavailable';
+export type DateRole = 'collection' | 'examination' | 'reported' | 'visit' | 'admission' | 'discharge' | 'prescribed' | 'dispensed' | 'recorded_use' | 'procedure';
+export type Status = 'ok' | 'not_acquired' | 'insufficient' | 'unit_mismatch' | 'concept_mismatch' | 'ambiguous' | 'unsupported' | 'stale' | 'cancelled' | 'budget_exceeded' | 'invalid_call' | 'unsafe_payload' | 'unavailable' | 'auth_required' | 'quota' | 'rate_limited' | 'network' | 'zdr_unavailable' | 'provider_refusal' | 'privacy_attestation_required';
 export interface CatalogItem { id: string; label: string; category: Category }
 export interface Bound { value: string; inclusive: boolean }
 export interface Measurement { low: Bound | null; high: Bound | null }
@@ -76,6 +76,7 @@ export interface LocalResult {
   pairs: { recordId: string; eventId: string; days: number }[];
   referenceRows: { recordId: string; status: 'low' | 'within' | 'high' | 'uncertain' | 'unknown' }[];
   op: string;
+  program?: Exclude<ValidCall, { name: 'finish' }>[];
 }
 export interface LocalSource {
   recordId: string; concept: string; label: string; date: string | null; dateRole: DateRole; institution: string;
@@ -95,4 +96,7 @@ export const STATUS_LABELS: Readonly<Record<Status, string>> = {
   concept_mismatch: '項目不相容', ambiguous: '資料有歧義', unsupported: '目前無法計算這類問題',
   stale: '資料版本已變更', cancelled: '已取消', budget_exceeded: '超過執行上限',
   invalid_call: '工具呼叫不符合規格', unsafe_payload: '出站資料未通過檢查', unavailable: '模型未完成',
+  auth_required: '請重新連線 OpenRouter', quota: '額度不足', rate_limited: '供應商限流，請稍後再試',
+  network: '供應商連線失敗', zdr_unavailable: '沒有符合零資料保存規則的端點', provider_refusal: '供應商拒絕此次請求',
+  privacy_attestation_required: '請確認 OpenRouter 帳戶資料設定',
 };

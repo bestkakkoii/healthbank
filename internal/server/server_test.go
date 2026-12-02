@@ -57,6 +57,19 @@ func testApp(t *testing.T) (*App, *store.Store, string) {
 	return app, db, dir
 }
 
+func TestAdvisorCSPAllowsOnlyFixedProviderOrigin(t *testing.T) {
+	app, _, _ := testApp(t)
+	response := httptest.NewRecorder()
+	app.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/", nil))
+	policy := response.Header().Get("Content-Security-Policy")
+	if !strings.Contains(policy, "connect-src 'self' https://openrouter.ai;") || strings.Contains(policy, "connect-src *") || !strings.Contains(policy, "script-src 'self';") {
+		t.Fatalf("unexpected provider CSP: %s", policy)
+	}
+	if response.Header().Get("Referrer-Policy") != "no-referrer" {
+		t.Fatal("provider authorization must not leak callback URLs through referrers")
+	}
+}
+
 func (b *browserFixture) request(method, path string, body io.Reader, contentType string, token string) *httptest.ResponseRecorder {
 	request := httptest.NewRequest(method, "https://healthbank.test"+path, body)
 	if b.cookie != nil {

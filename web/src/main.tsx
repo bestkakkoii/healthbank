@@ -7,6 +7,7 @@ import { UiProvider } from './components/UiProvider.tsx';
 import { COPYRIGHT_YEAR } from './model';
 import './styles.css';
 import './report-tools.css';
+import { handleAdvisorCallback } from './advisor-provider.ts';
 
 class ApplicationBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
@@ -31,19 +32,21 @@ class ApplicationBoundary extends Component<{ children: ReactNode }, { failed: b
 }
 
 const root = document.getElementById('root');
-if (!root) throw new Error('Application root element is missing.');
-createRoot(root, {
-  // React's default handlers may print the original Error and component stack.
-  // Keep failures traceable without logging input, medical state or credentials.
-  onCaughtError: () => console.error('APPLICATION_RENDER_FAILED'),
-  onUncaughtError: () => console.error('APPLICATION_UNCAUGHT_RENDER_FAILED'),
-  onRecoverableError: () => console.warn('APPLICATION_RENDER_RECOVERED'),
-}).render(
-  <StrictMode>
-    <ApplicationBoundary>
-      <UiProvider>
-        <App />
-      </UiProvider>
-    </ApplicationBoundary>
-  </StrictMode>,
-);
+if (!handleAdvisorCallback()) {
+  if (!root) throw new Error('Application root element is missing.');
+  createRoot(root, {
+    // React's default handlers may print the original Error and component stack.
+    // Keep failures traceable without logging input, medical state or credentials.
+    onCaughtError: () => console.error('APPLICATION_RENDER_FAILED'),
+    onUncaughtError: () => console.error('APPLICATION_UNCAUGHT_RENDER_FAILED'),
+    onRecoverableError: () => console.warn('APPLICATION_RENDER_RECOVERED'),
+  }).render(
+    <StrictMode>
+      <ApplicationBoundary>
+        <UiProvider>
+          <App />
+        </UiProvider>
+      </ApplicationBoundary>
+    </StrictMode>,
+  );
+}

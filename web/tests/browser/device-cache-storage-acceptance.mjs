@@ -57,6 +57,13 @@ export async function runDeviceCacheStorageAcceptance({ createContext, baseURL, 
     assert.deepEqual((await loaded(second, KEY_A)).values, values, 'Exact duplicate records must survive a real IDB byte round trip.');
     assert.equal((await loaded(second, KEY_B)).enabled, false, 'A different pseudonymous user cannot inherit the first user\'s payload.');
     assert.equal(await outcome(second, 'saveDeviceCache', consent.lease, content), 'stale', 'Earlier save revisions cannot overwrite a newer snapshot.');
+    const advisorEmpty = { schema: 'healthbank.advisor-device.v1', wikiConsent: false, vault: null, pages: [], accountAttestation: null };
+    const advisorBefore = await call(first, 'readDeviceAdvisor', KEY_A);
+    const advisorSaved = await call(first, 'writeDeviceAdvisor', advisorBefore.lease, { ...advisorEmpty, wikiConsent: true });
+    assert.equal((await call(second, 'readDeviceAdvisor', KEY_A)).data.wikiConsent, true);
+    assert.equal(await outcome(second, 'writeDeviceAdvisor', advisorBefore.lease, advisorEmpty), 'stale');
+    const unconsented = await call(second, 'readDeviceAdvisor', KEY_B);
+    assert.equal(await outcome(second, 'writeDeviceAdvisor', unconsented.lease, { ...advisorEmpty, wikiConsent: true }), 'stale');
 
     await second.evaluate(async modulePath => {
       globalThis.syntheticCacheEvents = [];
@@ -67,6 +74,8 @@ export async function runDeviceCacheStorageAcceptance({ createContext, baseURL, 
     assert.notEqual(cleared.lease.profile_epoch, saved.lease.profile_epoch);
     assert.equal(await outcome(second, 'saveDeviceCache', saved.lease, content), 'stale', 'Clearing for refresh rejects another tab\'s old write.');
     assert.deepEqual((await loaded(second, KEY_A)).values, []);
+    assert.deepEqual((await call(second, 'readDeviceAdvisor', KEY_A)).data, advisorEmpty, 'A profile clear also removes derived consent and ciphertext.');
+    assert.equal(await outcome(second, 'writeDeviceAdvisor', advisorSaved.lease, { ...advisorEmpty, wikiConsent: true }), 'stale');
     await second.waitForFunction(() => globalThis.syntheticCacheEvents.length > 0);
     const events = await second.evaluate(() => globalThis.syntheticCacheEvents);
     assert.ok(events.every(event => Object.keys(event).every(key => ['kind', 'profile_key'].includes(key))), 'No observations or credentials enter cross-tab messages.');
@@ -76,6 +85,8 @@ export async function runDeviceCacheStorageAcceptance({ createContext, baseURL, 
     await call(second, 'saveDeviceCache', consentB.lease, content);
     await call(second, 'clearAllDeviceCaches');
     assert.equal((await loaded(first, KEY_A)).enabled, false); assert.equal((await loaded(first, KEY_B)).enabled, false);
+    assert.deepEqual((await call(first, 'readDeviceAdvisor', KEY_A)).data, advisorEmpty);
+    assert.equal(await outcome(first, 'writeDeviceAdvisor', advisorSaved.lease, advisorEmpty), 'stale', 'Clear-all invalidates advisor leases, including empty-store ABA.');
     const reenabled = await call(first, 'enableDeviceCache', KEY_A);
     assert.notEqual(reenabled.lease.global_epoch, savedAgain.lease.global_epoch);
     assert.equal(await outcome(first, 'saveDeviceCache', savedAgain.lease, content), 'stale', 'Re-enabling after clear-all must not resurrect an old lease.');

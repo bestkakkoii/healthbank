@@ -1,8 +1,61 @@
-# 健康問答 phase A：純計算、出站與報表契約
+# 健康問答：計算、連線與 headless 報表契約
 
 Copyright © 2026 bestkakkoii llc. SPDX-License-Identifier: MIT.
 
-2026-12-02。此階段沒有 UI、模型供應商呼叫、登入、token vault、Wiki 持久儲存或部署；保留舊功能，新增的 API 只可經 scripted mock 驗證。政策依 README_AI 11／24／29／32 及 [隱私文件](privacy.zh-TW.md)。視覺設計由 Claude UI 設計者負責，本文只定資訊契約。
+2026-12-03 phase B 已加入連線、傳輸與儲存的 headless API；尚無新畫面整合、實際帳戶推論或部署。政策依 README_AI 11／24／29／32 及 [隱私文件](privacy.zh-TW.md)。視覺設計由 Claude UI 設計者負責，本文只定資訊契約。下方 phase A 細節保留歷史，與本節衝突以本節為準。
+
+## phase B：交給 UI 的服務介面
+
+入口 `web/src/advisor-service.ts` 的 `createAdvisorService({profile,origin,readSource?})` 綁定單一已驗證 profile。呼叫端只能用 `verifiedCacheProfile(session)` 所得值建立，登出、session／profile變動或卸載必須 `dispose()`，不能重用舊服務。測試可注入 fetcher／passkeys／storage，產品不提供任意API URL或relay。
+
+| API／順序 | UI 行為與回傳 |
+| --- | --- |
+| `init()`、`getState()`、`subscribe(fn)` | 讀取本機密文／Wiki同意／使用者帳戶聲明；訂閱回副本、取消訂閱有回呼 |
+| `consent(adultConfirmed, revision)` | 自行確認18+與本供應商告知；revision須等於匯出的 `ADVISOR_CONSENT_REVISION`。拒絕保留正常頁面；同意本次分頁有效，不作身分證明 |
+| `connect()` | 必須由使用者操作直接呼叫，先開背景授權視窗再導向官方PKCE。state與verifier只留原分頁；取消／10分鐘／視窗關閉失效。callback先移除URL code，再以精確origin和window來源回傳，正常App不啟動 |
+| `beginAuthorization()`、`acceptCallback(code,state,origin)` | 非視窗UI的低階接線點；必須保留同一服務實例與原分頁，不能先導離後丟失verifier。無credential輸出 |
+| `protectKey()`、`unlock()`、`lock()` | 支援PRF預設保護新key；需要裝置操作時可再次點擊。鎖定清掉記憶體key；解鎖先使用者驗證，再向官方GET/key檢查期限／額度。每次新分頁需驗證 |
+| `attestAccountSettings(checks)` | 三項全部true才接受；儲存 `kind:user-confirmed`、keyHash、時間。這不是verified account policy |
+| `withdrawAccountAttestation()` | 中止題目、撤回聲明；下題在網路推論前回 `privacy_attestation_required` |
+| `setSnapshot(lab,snapshot,catalog,version,anchorDate)` | 回本機 `AdvisorSnapshot`：dataset、missingSources、omitted、aliases／labels、sourceLocators、cacheProvenance；呼叫會取消舊題並失效不同版本Wiki |
+| `requestSource(source,signal)` | 只接受目前missing且使用者明確選定的一個來源，呼叫既有reader callback；完成後呼叫端重新setSnapshot，不bulk讀、不由模型自動讀 |
+| `ask(question,{scenario?,signal?,preview?,progress?})` | 回 `{kind:'report',execution:{report,previews}}` 或 `{kind:'blocked',code,label}`。先檢查key、成人同意、帳戶聲明和snapshot，再查官方合格endpoint並執行工具。progress給逐輪已驗證的 `AdvisorReport` 副本；preview給每輪實際出站資料與abort signal |
+| `setWikiConsent(bool)`、`saveWiki()` | Wiki獨立同意且健康快取須啟用；只保存最近完整且有引用答案的程式配方，最多3頁，每頁最多12工具，首版每頁保存一個已選computed result。撤回清除配方 |
+| `setModel(id)`、`cancel()` | 模型需namespace/id；每題重新查能力與嚴格endpoint。取消即失效本題epoch，不能讓晚結果寫入 |
+| `disconnect()`、`deleteAll()`、`dispose()` | disconnect移除本profile密文並停用key；deleteAll清所有裝置健康快取及衍生內容／聲明／密文；dispose釋放監聽與記憶體。皆不等於遠端撤銷或OS passkey刪除 |
+
+`AdvisorServiceState` 包含connection、vault、hasKey／needsReconnect／canUnlock、adultOptIn／providerConsent／consentRevision／disclosure、model、busy、missingSources、wikiConsent／wikiPages、安全error、revokeURL／revokeText；另有 `accountAttestation`、`needsAccountConfirmation`、`accountChecklist`、`accountConfirmationLabel`。vault枚舉為locked／unlocking／unlocked／unsupported／error。失去key時先顯示解鎖或重新連線，不讓第一題變成不明401。沒有新樣式或元件；資訊與互動可交由Claude設計者呈現。
+
+帳戶檢查清單來自 `advisor-attestation.ts`，每項有固定標籤、官方settingsURL、documentationURL與documentedDefault說明。Input & Output Logging及Inputs/Outputs Use官方預設關閉；Broadcast須明確啟用，但官方未明述新帳戶預設布林值。UI在第一題前顯示三項與「帳戶設定由使用者確認，Healthbank無法查核」，提醒在官方頁切換至key所屬workspace；不能預勾或標成查核成功。同key重連／解鎖沿用時間，新key重新問；可撤回。這是2026-12-03擁有者核准的剩餘風險。官方若新增readable policy／request override，改用它；不向使用者索取management key。[預設](https://openrouter.ai/docs/guides/privacy/data-collection)、[Logging](https://openrouter.ai/docs/guides/features/input-output-logging)、[Broadcast](https://openrouter.ai/docs/guides/features/broadcast)，2026-12-03查閱。
+
+## phase B：實作邊界與預設
+
+| 模組 | 責任 |
+| --- | --- |
+| `advisor-provider.ts` | S256／state／單次code、官方key交換與限額檢查、固定origin fetch、SSE byte bounds、錯誤映射；不存credential |
+| `advisor-vault.ts` | WebAuthn UV-required PRF→HKDF→AES-GCM；每次使用後丟棄衍生key，密文綁origin/profile/credential |
+| `advisor-routing.ts` | 官方ZDR清單、strict safety_retention:false、可用tools/schema完整tag、60秒有效能力證明 |
+| `advisor-snapshot.ts` | 現有lab/source DTO正規化，保留occurrence重複與日期角色、保守coverage；未知品項／單位省略並計數 |
+| `advisor-persistence.ts`、`device-health-cache.ts` | 同一IDB保護範圍內的嚴格schema／CAS lease、最多8個內容槽、每profile 2MiB、單一清除與跨tab失效 |
+| `advisor-attestation.ts` | 明確不可驗證的帳戶使用者確認與官方清單；不與endpoint證明混用 |
+
+PKCE預填US$0.01、1-hour、無週期重置；使用者可修改官方表單，所以交換後GET/key再次核對，超出就拒絕並保留官方撤銷連結。沒有已發行key的自動管理API權限，不聲稱disconnect可遠端刪除。PRF不支援退回記憶體；passkey可能同步、驗證可用PIN，不能保證硬體專屬。密文及metadata確實持久保存；明文只在記憶體。這是擁有者明確選擇，偏離[官方PKCE](https://openrouter.ai/docs/guides/overview/auth/oauth)不在瀏覽器持久保存key的字面建議；解鎖後XSS仍有風險。規格來源見[連線設計](plans/ai-provider-connection.zh-TW.md)的W3C／WebKit／Apple／Chromium連結。
+
+預設 `anthropic/claude-haiku-5.5`，`reasoning:{enabled:false,effort:'low'}`（endpoint支援reasoning時）、stream、parallel tool calls、1024 generated-token上限。官方稱其小型快速候選；未付費測得全平台最快。官方標準短context價為每百萬input US$0.10／output US$0.50，實際價格／長context依官方帳務。僅嚴格合格endpoint有priority時送service_tier:priority並接受額外費用，否則standard最低latency；不為加速放寬ZDR。查閱當日合格Haiku tag為google-vertex/global，未提供合格priority候選，仍須逐題重新查核。`zdr:true,data_collection:deny,allow_fallbacks:false,require_parameters:true,sort:latency,only:[exact tags]`全部保留；沒有合格路由回zdr_unavailable。來源：[模型](https://openrouter.ai/anthropic/claude-haiku-5.5)、[reasoning](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens)、[tier](https://openrouter.ai/docs/guides/features/service-tiers)、[ZDR](https://openrouter.ai/docs/guides/features/zdr)，2026-12-03查閱。
+
+輸出仍是原 `AdvisorReport`，僅新增status／日期角色與可選的Wiki `program` metadata，沒有移除舊欄位。sourceLocators／labels／aliases僅供本機來源按鈕與真名日期還原。adapter目前只接受產品builtin lab catalog；藥品原名留本機、模型見藥物D代號；不從quantity猜dose、從處方猜服用或從同日猜同一次採樣。未支援的細項誠實省略，missing不是absent。內容hash連同dataset/cache/epoch使新官方讀取、restore及變更失效；UI須明確傳更新cache generation。
+
+Wiki持久層保存**可重跑配方**而非複製來源或模型段落；讀取時在獨立引擎重算並檢查版本、anchor與資料相等，再複製有引用結果。首版3頁上限、單一結果、不能再次保存含wiki_read的答案；跨題引用新result ids。不自動累積個資文字。單人／全部刪除、refresh及跨tabrevision阻止晚回寫，每次模型request前再次查IDBlease，即使BroadcastChannel不可用亦不放行過期題目。
+
+問題輸入先做本機識別模式與已知私有字串遮蔽，才投影為有限安全詞彙／concept／數值／相對日tokens；無法安全投影則回unsafe_payload，請改述，不能偷偷原文送出。preview含redactedQuestion及真正body。provider只收這個builder的不可偽造payload與綁定本key的使用者聲明，不可另組request。SSE完整native call才可執行，任何模型文字、reasoning或refusal內容均拒絕，不顯示原文錯誤。
+
+每題單一5秒上限含routing、preview等待與模型回合；人為preview尚未另行扣除，因此互動確認太久會安全逾時，UI須清楚告知並重試。最多4回合（含finish）、每輪4獨立call、合計12；同輪相依call拒絕。progress在完整回合驗證執行後觸發，未實作部分JSON先執行。0.5秒操作回饋／2秒首算／5秒完成仍是目標，尚無真實雲端／手機延遲證據，不把mock時間當達標。
+
+測試全部合成：含PKCE重播／篡改限額、SSE碎片／文字／狀態碼、PRF加密／tamper／跨profile／UV／取消、real-shaped snapshot injection、typed/voice question identifiers、帳戶聲明撤回／換key、Wiki重跑與版本失效。無credential OPTIONS對auth/keys及chat/completions均204並允許CORS，僅是preflight證據。實帳PKCE、官方GET/key真實schema、iOS／Android PRF與workspace設定操作、額度／計費、live工具正確率／速度仍待使用者授權測試；不做live red-team。宿主Go測試目前缺正式embedded dist，完整Go／race／vet及正式frontend由release CI驗證，不用假dist繞過。
+
+2026-12-03 暫停紀錄：擁有者要求立即收尾，不再啟動新檢查或CI。已完成strict TypeScript check、零警告lint與完整web測試311／311（phase B新增34項）；30筆問題文字canary、30筆real-shaped mock傳輸canary均0洩漏，另保留phase A的30筆payload、75項變形及4項允許欄位偽裝檢查。gofmt已執行；本機Go suite因缺embedded dist未能開始，release CI／實際IndexedDB瀏覽器gate尚未啟動，提交標WIP保留此驗證待辦。沒有建立帳戶、live completion、browser視窗、伺服器或部署；本次暫時編譯器已清除，既有模型／共用cache保留。
+
+## phase A 歷史紀錄
 
 ## 模組與信任邊界
 

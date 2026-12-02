@@ -63,7 +63,7 @@ export class AdvisorOperators {
       if (!row.id || row.id.length > 200 || row.institution.length > 200 || !catalog.some(item => item.id === row.concept && item.category === row.category)) throw new AdvisorFault('invalid_call');
       civilDay(row.date); validateMeasurement(row.value);
       if (row.unit !== null && (typeof row.unit !== 'string' || row.unit.length > 40)) throw new AdvisorFault('invalid_call');
-      const roles: Record<Category, readonly string[]> = { lab: ['collection', 'reported'], prescription: ['prescribed'], dispensing: ['dispensed'], use: ['recorded_use'], visit: ['visit'], procedure: ['procedure'], condition: ['reported', 'visit'] };
+      const roles: Record<Category, readonly string[]> = { lab: ['collection', 'examination', 'reported'], prescription: ['prescribed'], dispensing: ['dispensed'], use: ['recorded_use'], visit: ['visit', 'admission', 'discharge'], procedure: ['procedure'], condition: ['reported', 'visit'] };
       if (!Object.hasOwn(roles, row.category) || !roles[row.category].includes(row.dateRole)) throw new AdvisorFault('invalid_call');
       if (row.reference) validateMeasurement(row.reference);
       if (row.drugClass !== undefined && !/^[A-Z][0-9]{2}([A-Z]{1,2}[0-9]{0,2})?$/.test(row.drugClass)) throw new AdvisorFault('invalid_call');
@@ -332,6 +332,13 @@ export class AdvisorOperators {
     const result = this.get(resultId);
     if (result.status !== 'ok' || result.kind === 'set' || result.kind === 'groups') throw new AdvisorFault('invalid_call');
     this.#pages.set(pageId, result);
+  }
+  pageIds(): string[] { return [...this.#pages.keys()]; }
+  copyPageFrom(pageId: string, source: AdvisorOperators, resultId: string, program: Exclude<ValidCall, { name: 'finish' }>[]): void {
+    if (!/^W[1-3]$/u.test(pageId) || !sameVersion(this.version(), source.version()) || JSON.stringify(this.#data) !== JSON.stringify(source.#data)) throw new AdvisorFault('stale');
+    const result = source.get(resultId);
+    if (result.status !== 'ok' || result.kind === 'set' || result.kind === 'groups') throw new AdvisorFault('invalid_call');
+    this.#pages.set(pageId, { ...result, program: structuredClone(program) });
   }
   execute(call: Exclude<ValidCall, { name: 'finish' }>): LocalResult {
     const before = new Set(this.#results.keys());

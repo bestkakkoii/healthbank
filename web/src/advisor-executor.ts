@@ -6,9 +6,10 @@ import { STATUS_LABELS } from './advisor-domain.ts';
 import type { AdvisorDataset, AdvisorReport, FinishArgs, LocalResult, Status, ValidCall } from './advisor-domain.ts';
 import type { ApprovedPayload, Exchange, NativeCall, PayloadPreview, StrictPrivacyPolicy } from './advisor-outbound.ts';
 import type { Scenario } from './advisor-tools.ts';
+import type { WikiProgram } from './advisor-persistence.ts';
 
 export interface MockAdvisorModel {
-  kind: 'scripted-mock' | 'unavailable';
+  kind: 'scripted-mock' | 'unavailable' | 'openrouter';
   next(payload: ApprovedPayload, signal: AbortSignal): Promise<unknown>;
 }
 export interface AdvisorQuestion {
@@ -17,6 +18,9 @@ export interface AdvisorQuestion {
   signal: AbortSignal;
   /** The owning workspace checks profile/session/dataset/cache epochs. */
   isCurrent: () => boolean;
+  preview?: (preview: PayloadPreview, signal: AbortSignal) => Promise<void>;
+  onStep?: (report: AdvisorReport) => void;
+  wiki?: readonly WikiProgram[];
 }
 export interface AdvisorExecution { report: AdvisorReport; previews: PayloadPreview[] }
 function object(value: unknown): value is Record<string, unknown> { return value !== null && typeof value === 'object' && !Array.isArray(value); }
@@ -46,9 +50,9 @@ function references(call: ValidCall): string[] {
     case 'filter': case 'summary': case 'before_after': case 'wiki_read': return [];
   }
 }
-/** No provider implementation/network exists in phase A. A stalled mock keeps the execution slot. */
+/** A stalled transport keeps the execution slot until it settles. */
 export function createAdvisorExecutor(model: MockAdvisorModel, options: { rounds?: 3 | 4; budgetMs?: number; now?: () => number } = {}) {
-  if (model.kind !== 'scripted-mock') throw new AdvisorFault('unsupported');
+  if (model.kind !== 'scripted-mock' && model.kind !== 'openrouter') throw new AdvisorFault('unsupported');
   const budget = options.budgetMs ?? 5000, maxRounds = options.rounds ?? 4, now = options.now ?? (() => performance.now());
   if (!Number.isFinite(budget) || budget < 1 || budget > 5000 || ![3, 4].includes(maxRounds)) throw new AdvisorFault('invalid_call');
   let busy = false;
@@ -75,12 +79,20 @@ export function createAdvisorExecutor(model: MockAdvisorModel, options: { rounds
     try {
       check();
       operators = new AdvisorOperators(input.dataset, input.anchorDate, check);
+      for (const page of (input.wiki ?? []).slice(0, 3)) {
+        if (page.anchorDate !== input.anchorDate || page.version.dataset !== input.dataset.version.dataset || page.version.cache !== input.dataset.version.cache || page.version.epoch !== input.dataset.version.epoch) continue;
+        const source = new AdvisorOperators(input.dataset, input.anchorDate, check);
+        for (const call of page.calls) { readToolArguments(call.name, JSON.stringify(call.args), 'comparisons'); source.execute(call); }
+        const resultId = page.resultIds[0]; if (resultId) operators.copyPageFrom(page.id, source, resultId, page.calls);
+      }
       const outbound = new AdvisorOutbound(operators, input.dataset, input.question, input.scenario, input.policy, input.privateStrings);
       for (let round = 0; round < maxRounds; round++) {
         check();
         const payload = outbound.build(exchanges);
+        check();
         if (!isApprovedPayload(payload)) throw new AdvisorFault('unsafe_payload');
         previews.push(payload.preview);
+        if (input.preview) { await bounded(input.preview(payload.preview, signal), signal); check(); }
         report.rounds = round + 1;
         pendingModel = Promise.resolve().then(() => model.next(payload, signal));
         const response = await bounded(pendingModel, signal); pendingModel = null;
@@ -132,6 +144,7 @@ export function createAdvisorExecutor(model: MockAdvisorModel, options: { rounds
           }
         });
         exchanges.push({ calls: calls.map(item => item.native), results });
+        input.onStep?.(structuredClone(report)); check();
       }
       if (!report.complete && !report.refusal) throw new AdvisorFault('budget_exceeded');
       check();

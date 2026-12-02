@@ -2,6 +2,18 @@
 
 Copyright © 2026 bestkakkoii llc. SPDX-License-Identifier: MIT.
 
+> TASK 8 更新（2026-12-03）：擁有者先接受 issued key 僅留分頁記憶體，後再明確改定預設使用平台 passkey PRF 保護的 vault。PRF→HKDF→不可匯出、僅本次使用的 AES-GCM key；IndexedDB **確實保存 ciphertext 與必要 metadata**，不保存明文、PRF output 或衍生 key。這是擁有者選擇，偏離 OpenRouter PKCE 頁面「不在瀏覽器持久保存」的字面安全建議，不能稱官方背書或零 XSS 風險；解鎖後同源腳本仍可讀用明文。PRF 不支援時只用記憶體與再次官方授權。使用者驗證可為生物辨識或裝置 PIN，不保證某一硬體、永不同步或特定 OS 金鑰儲存實作。依據：[OpenRouter PKCE](https://openrouter.ai/docs/guides/overview/auth/oauth)、[W3C WebAuthn L3 PRF](https://www.w3.org/TR/webauthn-3/#prf-extension)、[Safari 18](https://webkit.org/blog/15865/webkit-features-in-safari-18-0/)、[Apple PRF](https://developer.apple.com/documentation/authenticationservices/asauthorizationpublickeycredentialprfassertioninput-swift.struct.md)、[Chromium PRF](https://groups.google.com/a/chromium.org/g/blink-dev/c/iTNOgLwD2bI)，均於2026-12-03查閱。
+
+PKCE 使用 S256、每次新 verifier／state、10分鐘單次交換；原分頁保留 verifier，授權子分頁返回後先清除 callback query，再以精確 origin／opener／state 對照交換。URL 預填最短 `expiration=1-hour` 與兩位小數最小正值 `limit=0.01` USD；這些只是官方表單預填，程式還須以 `GET /api/v1/key` 核對實際 expiry、無循環重設及支出額度，不符合則拒絕並提供官方撤銷入口。過期 ciphertext 只可用其 credential metadata 重新保護新 key，不可恢復過期連線；重新授權可重用原 passkey。刪除本機密文不會刪除平台 passkey 或遠端 key；官方 `https://openrouter.ai/keys/{sha256(key)}` 可供已登入的擁有者檢查與撤銷。[PKCE參數及key管理](https://openrouter.ai/docs/guides/overview/auth/oauth)、[current key](https://openrouter.ai/docs/api/api-reference/api-keys/get-current-api-key)，2026-12-03查閱。
+
+本次無憑證 OPTIONS 檢查：`/api/v1/chat/completions` 與 `/api/v1/auth/keys` 均回204，`Access-Control-Allow-Origin: *` 且允許POST／Content-Type／Authorization；只證明當下preflight標頭，不證明有credential的手機流程、付款、模型品質或延遲。上游僅用官方 `/api/v1/endpoints/zdr` 清單且 `safety_retention:false` 的明確完整endpoint tag，排除可匹配其他variants的base slug；保留 `zdr:true`、data collection deny、無fallback。[ZDR](https://openrouter.ai/docs/guides/features/zdr)，2026-12-03查閱。
+
+**TASK 8 擁有者核准政策：帳戶設定採使用者聲明，不冒稱程式查核。**Input & Output Logging、Inputs/Outputs Use 與 Broadcast 獨立於上游ZDR，普通 [current-key schema](https://openrouter.ai/docs/api/api-reference/api-keys/get-current-api-key) 沒有可讀的對應政策欄位。官方明載前兩者預設關閉；資料使用開啟提供1%折扣。Broadcast 文件要求開啟 Enable Broadcast 並新增目的地，沒有明述新帳戶的預設布林值；本案不推定已關閉。[資料收集預設](https://openrouter.ai/docs/guides/privacy/data-collection)、[內容記錄](https://openrouter.ai/docs/guides/features/input-output-logging)、[Broadcast](https://openrouter.ai/docs/guides/features/broadcast)，2026-12-03查閱。
+
+連線後第一題前，UI 必須逐項顯示「我已確認關閉」：Input & Output Logging、Inputs/Outputs Use、Broadcast，並標示「帳戶設定由使用者確認，Healthbank 無法查核」。連到官方 [Observability](https://openrouter.ai/settings/observability) 與 [workspace 隱私設定](https://openrouter.ai/workspaces/default/settings)，提醒切換至這把key所屬帳戶／workspace，不能把default頁當成實際workspace已核對。記錄 `kind:user-confirmed`、key的SHA-256、時間與三項確認；相同key重新解鎖不重問，換key必須再確認，撤回立即停止呼叫。這是擁有者接受的剩餘風險，並非以聲明取代強制endpoint篩選，也不保證帳戶設定之後不變。TODO：官方若提供可讀政策或逐請求禁止記錄／使用／Broadcast的override，改採它；追蹤上述三份官方文件。
+
+phase B 實作現況與 headless API 見 [advisor-compute](../advisor-compute.zh-TW.md)。預設 `anthropic/claude-haiku-5.5`，限定嚴格合格tool/schema endpoint、最低合法effort及可用priority，沒有合格endpoint即停用；是官方快速小模型候選，不是付費實測最快的保證。未使用實際帳戶、未完成live推論或部署；下列TASK6研究仍作歷史背景，與本段衝突時以本段為準。
+
 > TASK 7 擁有者定稿（2026-12-02）：首版採 OpenRouter PKCE，僅嚴格 ZDR-only 上游，Safety Retention／content logging／training 均不得放行；成年人 18+ 另同意、browser-direct、不設 VPS relay／auth broker、Google OAuth 延後。院名用每題代號、日期用 relative days，生日／識別碼／醫師／自由備註永不外傳，每 request 有預覽資料及 100% 合成 canary gate。下列研究與原待決選項保留作歷史，以上決定取代其相抵觸建議；phase A 只實作純計算與 mocks，沒有 provider network 或 live red-team。
 
 查閱／設計日期：2026-12-02。所有外部事實只依本次實際取得的供應商官方文件、官方程式庫、條款或 HTTP 回應；本文件各來源連結的存取日期均為 **2026-12-02**，不是文件發布日期。未取得、未登入驗證及推論均另標示。這是設計提案，僅提交本文件，未改產品、README_AI 或隱私文件，未部署，未使用／建立任何使用者憑證。
