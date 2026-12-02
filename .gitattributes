@@ -1,8 +1,8 @@
 * text=auto eol=lf
 *.tgz binary
 *.png binary
-# Phase-A source files follow the shared UTF-8 BOM/CRLF editing contract.
-web/src/advisor-*.ts text eol=crlf
-web/tests/advisor-*.test.mjs text eol=crlf
-web/tests/fixtures/advisor.mjs text eol=crlf
-scripts/format-advisor-sources.mjs text eol=crlf
+# Preserve BOM/CRLF bytes at HEAD as required by both editing and release checks.
+web/src/advisor-*.ts -text !eol whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+web/tests/advisor-*.test.mjs -text !eol whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+web/tests/fixtures/advisor.mjs -text !eol whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+scripts/format-advisor-sources.mjs -text !eol whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

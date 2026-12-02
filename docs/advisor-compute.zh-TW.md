@@ -53,4 +53,4 @@ builder 固定 request provider filters：ZDR、deny data collection、no fallba
 
 2026-12-02 本機驗證：`node ../scripts/build-web.mjs --check`、`npm run lint`、`npm test` 全部通過；完整277項測試中，本階段新增63項，canary gate 的30次實際payload為0洩漏、75次變形與4次允許欄位偽裝全部阻擋。邊界複查另修正空集合中間步驟不能把partial coverage升成complete、單位篩選拒絕必須保留來源、集合／scalar型別隔離與多事件alignment的原件次數。命令均經devhost單worker執行。Windows宿主沒有可用WSL，原本Linux TSC不能執行，故從既有釘選TypeScript來源 `49e69830214c55a8cc361aa3c4e7412d0afd02fe` 以已裝Go 1.27.4建立暫時Windows TSC，僅作嚴格型別檢查，並在完成後清除；這不是釘選Go nightly的正式發行編譯證據。分支的release workflow另以釘選工具鏈執行完整發行gate，實際結論以該提交的Actions run為準；沒有部署或供應商live測試。
 
-本宿主的 apply_patch 會把新文字檔正規化為LF；以同工具建立並提交的 `scripts/format-advisor-sources.mjs` 僅對明列的11個新source/test/script作BOM／CRLF機械格式化，沒有重寫其他工作；`.gitattributes`也只為這些新增路徑指定CRLF工作樹，Git index仍採標準LF，其他既有路徑不變。腳本預設check，需明確`--write`才格式化。後續編輯同批檔案後可重跑；UTF-8解碼採fatal，避免把亂碼帶入提交。
+本宿主的 apply_patch 會把新文字檔正規化為LF；以同工具建立並提交的 `scripts/format-advisor-sources.mjs` 僅對明列的11個新source/test/script作BOM／CRLF機械格式化，沒有重寫其他工作。`.gitattributes` 對這批路徑以 `-text !eol` 保存原始BOM／CRLF位元組，其他既有路徑不變；不能採checkout換行轉換，因release preflight必須逐位元組等於Git提交，CI曾正確阻擋轉換後不同的source。腳本預設check，需明確`--write`才格式化。後續編輯同批檔案後可重跑；UTF-8解碼採fatal，避免把亂碼帶入提交。
