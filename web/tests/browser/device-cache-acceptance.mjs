@@ -127,17 +127,7 @@ export async function runDeviceCacheAcceptance({ createContext, baseURL, evidenc
     assert.equal(calls.filter(call => call.kind === 'restore').length, 1);
     await page.getByRole('button', { name: '醫療紀錄', exact: true }).click();
     await page.locator('.health-data-event').filter({ hasText: 'SYNTHETIC_OLD_SOURCE' }).waitFor();
-    console.log('DIAG_DEVICE_CACHE ' + JSON.stringify(await page.evaluate(() => ({
-      view: new URL(globalThis.location.href).searchParams.get('view'),
-      fullAcq: globalThis.document.querySelectorAll('.health-data-full-acquisition').length,
-      fullAcqHiddenAncestor: [...globalThis.document.querySelectorAll('.health-data-full-acquisition')].map(e => Boolean(e.closest('[hidden]'))),
-      notices: [...globalThis.document.querySelectorAll('.health-data-notice')].map(e => (e.textContent || '').slice(0, 16)),
-      cacheAlert: [...globalThis.document.querySelectorAll('.alert, [class*="alert"]')].map(e => (e.textContent || '').slice(0, 18)).filter(Boolean).slice(0, 3),
-      advanced: globalThis.document.querySelectorAll('.health-data-advanced').length,
-      supplementary: globalThis.document.querySelectorAll('.supplementary').length,
-      firstEvents: [...globalThis.document.querySelectorAll('.health-data-event strong')].map(e => e.textContent).slice(0, 3),
-      coverageCacheNotes: [...globalThis.document.querySelectorAll('.health-data-source .helper-text')].map(e => (e.textContent || '').slice(0, 10)).filter(t => t.includes('裝置快取')).length,
-    }))));
+    assert.equal(await page.locator('.supplementary').count(), 1, 'Restoring a dataset must replace the previous source workspace.');
     assert.equal(await page.locator('.health-data-full-acquisition').count(), 0, 'Retired cache handles must not be offered as live acquisition capabilities.');
     const tools = page.locator('#dataset-tools'); await open(tools);
     const [download] = await Promise.all([page.waitForEvent('download'), tools.getByRole('button', { name: '匯出全部已取得資料', exact: true }).click()]);

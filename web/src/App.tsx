@@ -2287,7 +2287,7 @@ export default function App() {
             {dataCatalogError && <Alert tone="error">{dataCatalogError}<button className="button secondary" type="button" disabled={dataCatalogLoading} onClick={() => { void reloadDataCatalog(); }}>{dataCatalogLoading ? '重新取得中…' : '重新取得來源目錄'}</button></Alert>}
           <div hidden={view !== 'data'}>
             {!booting && <>
-              <SupplementaryData key={`${session.mode}:${session.csrf_token ?? ''}:${datasetVersion}`}
+              <SupplementaryData key={`sources:${session.mode}:${session.csrf_token ?? ''}:${datasetVersion}`}
                 authenticated={persisted} imported={session.mode === 'import'}
                 cached={cacheWorkspace || Boolean(datasetExportReport.cache_provenance)}
                 onLiveData={() => setCacheWorkspace(false)}
