@@ -94,6 +94,23 @@ test('unknown coverage is not an absent source; acquired empty set count is zero
   const data = dataset(); delete data.coverage.lab;
   const unknown = engine(data).filter(filter()); assert.equal(unknown.status, 'not_acquired');
 });
+
+test('empty intermediate groups, comparisons and alignments cannot upgrade partial coverage', () => {
+  const ops = engine(), empty = ops.filter(filter({ category: 'visit', concept: 'visit', date_role: 'visit' }));
+  assert.equal(ops.group({ input_id: empty.id, by: 'month' }).sufficiency.coverage, 'partial');
+  const complete = ops.filter(filter()), zero = aggregate(ops, empty, 'count'), count = aggregate(ops, complete, 'count');
+  assert.equal(ops.compare({ left_id: zero.id, right_id: count.id, mode: 'difference' }).sufficiency.coverage, 'partial');
+  const alignment = ops.align({ input_id: empty.id, events_id: complete.id, mode: 'nearest', window_days: 10, take: 1, ties: 'reject' });
+  assert.equal(alignment.status, 'insufficient'); assert.equal(alignment.sufficiency.coverage, 'partial');
+});
+
+test('unit-filter refusal preserves the offending original occurrence and version', () => {
+  const ops = engine(), refused = ops.execute({ name: 'filter', args: filter({ predicate: { op: 'gt', value: '100', unit: 'mmol/L' } }) });
+  assert.equal(refused.status, 'unit_mismatch'); assert.equal(refused.value, null);
+  assert.deepEqual(refused.provenance.recordIds, [dataset().records[0].id]);
+  assert.deepEqual(refused.provenance.version, ops.version());
+  assert.equal(ops.sources(refused.provenance.recordIds).length, 1);
+});
 test('bounded filtering preserves unknown-date uncertainty and rejects guessed predicates', () => {
   const data = dataset(); data.records[0].date = null;
   const ops = engine(data), result = ops.filter(filter({ from_day: -5 }));

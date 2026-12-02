@@ -16,7 +16,10 @@ export function advisorUnit(value: string | null): string | null {
 function sameVersion(a: DatasetVersion, b: DatasetVersion): boolean { return a.dataset === b.dataset && a.cache === b.cache && a.epoch === b.epoch; }
 export class AdvisorFault extends Error {
   readonly status: Status;
-  constructor(status: Status) { super(status); this.name = 'AdvisorFault'; this.status = status; }
+  readonly sourceRecordIds: readonly string[];
+  constructor(status: Status, sourceRecordIds: readonly string[] = []) {
+    super(status); this.name = 'AdvisorFault'; this.status = status; this.sourceRecordIds = [...sourceRecordIds];
+  }
 }
 function point(value: Measurement | null): Fraction | null {
   if (!value?.low || !value.high || !value.low.inclusive || !value.high.inclusive) return null;
@@ -147,7 +150,7 @@ export class AdvisorOperators {
       if ((args.from_day !== null || args.to_day !== null) && day === null) { uncertain.push(row.id); return false; }
       if (day !== null && ((args.from_day !== null && day < args.from_day) || (args.to_day !== null && day > args.to_day))) return false;
       if (!args.predicate) return true;
-      if (row.unit === null || canonicalUnit(row.unit) !== canonicalUnit(args.predicate.unit)) throw new AdvisorFault('unit_mismatch');
+      if (row.unit === null || canonicalUnit(row.unit) !== canonicalUnit(args.predicate.unit)) throw new AdvisorFault('unit_mismatch', [row.id]);
       const value = point(row.value);
       if (!value) { uncertain.push(row.id); return false; }
       const comparison = order(value, decimal(args.predicate.value));
@@ -159,7 +162,8 @@ export class AdvisorOperators {
     return structuredClone(result);
   }
   group(args: GroupArgs): LocalResult {
-    const { rows } = this.#input(args.input_id), result = this.#save(rows, 'groups', `group:${args.by}`), groups = new Map<string, string[]>();
+    const { rows, result: input } = this.#input(args.input_id), result = this.#save(rows, 'groups', `group:${args.by}`), groups = new Map<string, string[]>();
+    result.sufficiency.coverage = input.sufficiency.coverage;
     for (const row of rows) {
       this.#check();
       const label = args.by === 'institution' ? row.institution : args.by === 'drug' ? row.drugClass ?? '未知' : args.by === 'concept' ? row.concept : row.date?.slice(0, args.by === 'month' ? 7 : 4) ?? '日期未知';
@@ -270,6 +274,7 @@ export class AdvisorOperators {
     if (!args.right_id) throw new AdvisorFault('invalid_call');
     const right = this.#input(args.right_id).result, allRows = this.rows([...new Set([...left.provenance.recordIds, ...right.provenance.recordIds])]);
     const result = this.#save(allRows, 'comparison', args.mode);
+    result.sufficiency.coverage = left.sufficiency.coverage === 'complete' && right.sufficiency.coverage === 'complete' ? 'complete' : 'partial';
     if (left.unit !== right.unit) { result.status = 'unit_mismatch'; result.reason = result.status; return structuredClone(result); }
     if (!left.value || !right.value) { result.status = 'insufficient'; result.reason = result.status; return structuredClone(result); }
     const a = readExact(left.value), b = readExact(right.value); let value = subtract(b, a); result.unit = left.unit;
@@ -282,7 +287,7 @@ export class AdvisorOperators {
   align(args: AlignArgs): LocalResult {
     const { rows, result: input } = this.#input(args.input_id), { rows: events, result: eventInput } = this.#input(args.events_id);
     const result = this.#save([], 'alignment', args.mode, 'ok', [...input.provenance.recordIds, ...eventInput.provenance.recordIds]);
-    result.sufficiency = this.#sufficiency([...rows, ...events]);
+    result.sufficiency = this.#sufficiency([...rows, ...events], input.sufficiency.coverage === 'complete' && eventInput.sufficiency.coverage === 'complete' ? 'complete' : 'partial');
     if (!rows.length || !events.length || [...rows, ...events].some(row => row.date === null)) { result.status = 'insufficient'; result.reason = result.status; return structuredClone(result); }
     if (args.mode === 'interval') {
       if (rows.length !== 1 || events.length !== 1) { result.status = 'ambiguous'; result.reason = result.status; return structuredClone(result); }
@@ -329,7 +334,7 @@ export class AdvisorOperators {
         const id = args[key]; return typeof id === 'string' ? this.#results.get(id)?.provenance.recordIds ?? [] : [];
       });
       const created = [...this.#results].filter(([id]) => !before.has(id)).flatMap(([, result]) => result.provenance.recordIds);
-      const result = this.#save([], 'statistic', call.name, error.status, [...dependencies, ...created]);
+      const result = this.#save([], 'statistic', call.name, error.status, [...dependencies, ...created, ...error.sourceRecordIds]);
       result.sufficiency.coverage = error.status === 'not_acquired' ? 'not_acquired' : 'partial';
       return structuredClone(result);
     }
