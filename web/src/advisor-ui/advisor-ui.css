@@ -202,6 +202,7 @@
   border: 1px solid var(--border-strong); border-radius: .7rem; background: var(--surface); color: var(--accent-ink);
 }
 .aiq-mic:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); }
+.aiq-mic:disabled { background: var(--surface-soft); color: var(--ink-faint); border-color: var(--border); cursor: not-allowed; opacity: .6; }
 .aiq-mic:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .aiq-mic.is-listening { background: var(--accent); border-color: var(--accent); color: var(--surface); }
 .aiq-mic.is-listening::after {
@@ -345,6 +346,9 @@
 .aiq-table tbody tr:last-child > * { border-block-end: 0; }
 .aiq-table tbody th { font-weight: 600; font-variant-numeric: tabular-nums; }
 .aiq-table .num { text-align: end; font-variant-numeric: tabular-nums; }
+@container aiq-report (max-width: 26rem) {
+  .aiq-table th, .aiq-table td { padding-inline: .5rem; }
+}
 .aiq-ref { display: inline-flex; padding: .05rem .5rem; border-radius: .4rem; font-weight: 650; font-size: max(13px, .8rem); background: var(--level-0-bg); color: var(--level-0); }
 .aiq-ref.is-high, .aiq-ref.is-low { background: var(--level-4-bg); color: var(--level-4); }
 .aiq-ref.is-within { background: var(--level-1-bg); color: var(--level-1); }

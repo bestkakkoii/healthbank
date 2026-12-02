@@ -30,6 +30,8 @@ export const COVERAGE_LABELS: Readonly<Record<Sufficiency['coverage'], string>> 
   complete: '已取得範圍內完整', partial: '只取得部分來源', not_acquired: '尚未取得來源',
 };
 export const REFERENCE_LABELS = { low: '低於原院範圍', within: '在原院範圍內', high: '高於原院範圍', uncertain: '無法判定', unknown: '無原院範圍' } as const;
+/** Table cells under a 判讀 header next to the 原院範圍 column; fits a 320px phone. */
+export const REFERENCE_SHORT = { low: '偏低', within: '範圍內', high: '偏高', uncertain: '無法判定', unknown: '無範圍' } as const;
 
 /** Tone drives colour and icon only; meaning is always also in text. */
 export type Tone = 'ok' | 'info' | 'caution' | 'stop' | 'muted';
@@ -201,7 +203,7 @@ export function progressAnnouncement(phase: RunPhase, stepsDone: number, current
   switch (phase) {
     case 'idle': return '';
     case 'warming': return '已收到問題，正在準備。';
-    case 'running': return currentLabel ? `已完成 ${stepsDone} 個步驟，正在${currentLabel}。` : `已完成 ${stepsDone} 個步驟。`;
+    case 'running': return currentLabel ? `已完成 ${stepsDone} 個步驟，進行中：${currentLabel}。` : `已完成 ${stepsDone} 個步驟。`;
     case 'review': return '等待你確認即將送出的內容。';
     case 'done': return '報表已完成。';
     case 'cancelled': return '已停止。';

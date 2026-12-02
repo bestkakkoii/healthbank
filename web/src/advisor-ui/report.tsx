@@ -12,7 +12,7 @@ import { Copyright } from '../ui.tsx';
 import { Glyph } from './glyphs.tsx';
 import {
   CATEGORY_LABELS, COMPARE_MODE, conceptLabel, COVERAGE_LABELS, DATE_ROLE_LABELS, describeStep, formatDate, formatDayWindow, formatElapsed, formatExact,
-  formatMeasurement, LAYOUT_LABELS, measurementPoint, OP_LABELS, outputSummary, progressAnnouncement, REFERENCE_LABELS, REFUSAL_GUIDANCE, reportOutcome,
+  formatMeasurement, LAYOUT_LABELS, measurementPoint, OP_LABELS, outputSummary, progressAnnouncement, REFERENCE_LABELS, REFERENCE_SHORT, REFUSAL_GUIDANCE, reportOutcome,
   RESULT_KIND_LABELS, RUN_ERROR_TEXT, statusTone, sufficiencyFacts, unitLabel, type Labels, type RunErrorCode, type RunPhase, type Tone,
 } from './model.ts';
 import { PayloadPreviewCard } from './payload.tsx';
@@ -138,7 +138,7 @@ export function AdvisorReportView({ run, anchorDate, conceptLabels, autoContinue
         })}
         {active && <li className="aiq-step is-pending" aria-hidden="true">
           <span className="aiq-step-mark"><span className="aiq-pulse" /></span>
-          <div className="aiq-step-main"><p className="aiq-step-title">{phase === 'warming' ? '已收到問題，正在準備' : phase === 'review' ? '等待你確認送出內容' : run.pendingLabel ? `正在${run.pendingLabel}` : '等待下一步'}</p></div>
+          <div className="aiq-step-main"><p className="aiq-step-title">{phase === 'warming' ? '已收到問題，正在準備' : phase === 'review' ? '等待你確認送出內容' : run.pendingLabel ? `進行中：${run.pendingLabel}` : '等待下一步'}</p></div>
         </li>}
         {!active && !steps.length && <li className="aiq-step is-empty"><div className="aiq-step-main"><p className="aiq-step-detail">沒有執行任何計算步驟。</p></div></li>}
       </ol>
@@ -272,7 +272,7 @@ function ResultDetail({ result, sources }: { result: LocalResult; sources: reado
         const source = byId.get(row.recordId);
         return <tr key={row.recordId}><th scope="row">{formatDate(source?.date ?? null)}</th>
           <td className="num">{source ? `${formatMeasurement(source.measurement)} ${source.unit ?? ''}` : '—'}</td>
-          <td><span className={`aiq-ref is-${row.status}`}>{REFERENCE_LABELS[row.status]}</span></td>
+          <td><span className={`aiq-ref is-${row.status}`} title={REFERENCE_LABELS[row.status]}>{REFERENCE_SHORT[row.status]}</span></td>
           <td>{source?.reference ? `${formatMeasurement(source.reference)} ${source.reference.unit}` : '無'}</td></tr>;
       })}</tbody>
     </table></div>;
