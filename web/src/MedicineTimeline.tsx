@@ -1,10 +1,10 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
+import { dateLabel } from './model';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { SupplementReport } from './api';
 import { medicineSeries, prescribedDayBuckets, prescribedDaySegments, type MedicineEvent } from './medicine-timeline';
 import { createDatePosition, dateTime } from './trend-model';
 
-// Prescription records are not medication administration or pharmacokinetic levels.
 export function MedicineTimeline({ reports, onDate, onOpenTrends }: {
   reports: SupplementReport[];
   onDate: (date: string) => void;
@@ -81,9 +81,9 @@ export function MedicineTimeline({ reports, onDate, onOpenTrends }: {
         })}
         {known.map(event => <g key={event.id}>
           <circle cx={x(event.date)} cy={y(event.validDays)} r="5" className="medicine-event-dot" />
-          <title>{event.date} · 給藥日數{event.validDays}日 · {event.institution}</title>
+          <title>{dateLabel(event.date)} · 給藥日數{event.validDays}日 · {event.institution}</title>
         </g>)}
-        {labels.map(date => <text key={date} x={Math.max(62, Math.min(width - 62, x(date)))} y={top + plotH + 25} textAnchor="middle" className="axis-label">{date.replaceAll('-', '/')}</text>)}
+        {labels.map(date => <text key={date} x={Math.max(62, Math.min(width - 62, x(date)))} y={top + plotH + 25} textAnchor="middle" className="axis-label">{dateLabel(date)}</text>)}
         <text x={left} y={height - 12} className="chart-copyright">© 2026 bestkakkoii llc. · 不代表實際用藥</text>
       </svg>
     </div>}
@@ -92,12 +92,12 @@ export function MedicineTimeline({ reports, onDate, onOpenTrends }: {
       {pagination('top')}
       <p className="sr-only" role="status">處方紀錄第 {currentPage + 1}／{pageCount} 頁</p>
       {shownEvents.map(event => <div key={event.id} className="medicine-event-row">
-        <span>{event.date || event.sourceDate || '日期未知'}</span>
+        <span>{event.date ? dateLabel(event.date) : event.sourceDate || '日期未知'}</span>
         <span>{event.institution || '院所未知'}</span>
         <span>{event.name} · {event.source}</span>
         <span>給藥日數：{event.days || '未提供'}；原始數量：{event.quantity || '未提供'}（單位未確認）</span>
         <button className="button quiet" type="button" disabled={!event.date} onClick={() => { onDate(event.date); setMarkedId(event.id); }}>標示檢驗日期</button>
-        {markedId === event.id && <div className="medicine-date-feedback"><p role="status">已標示 {event.date}；請在趨勢確認當日是否有檢驗結果，同日不代表同次採檢。</p>{onOpenTrends && <button className="button secondary" type="button" onClick={() => { onDate(event.date); onOpenTrends(event.date); }}>前往檢驗趨勢</button>}</div>}
+        {markedId === event.id && <div className="medicine-date-feedback"><p role="status">已標示 {dateLabel(event.date)}；請在趨勢確認當日是否有檢驗結果，同日不代表同次採檢。</p>{onOpenTrends && <button className="button secondary" type="button" onClick={() => { onDate(event.date); onOpenTrends(event.date); }}>前往檢驗趨勢</button>}</div>}
       </div>)}
       {pagination('bottom')}
     </div>

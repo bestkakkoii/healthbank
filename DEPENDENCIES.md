@@ -2,6 +2,105 @@
 
 Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT.
 
+## Upstream refresh, 2026-12-31 (Asia/Taipei)
+
+This snapshot supersedes the dated records below. See dependencies.lock.json for archive digests, web/dependency-audit.json for npm ranges and upstream-heads.json for git ls-remote --symref results. Source package versions may stay the same across commits.
+
+| Dependency | Previous | Selected | Verification |
+|---|---|---|---|
+| Go | devel go1.28 41cb39b794bfe81144930746ccf72440a0382adb | devel go1.28 371ba8d4f3f1af045923d00f53984f48568b7818 | https://github.com/golang/go HEAD |
+| React / React DOM / Scheduler | 19.3.0, 19.3.0, 0.28.0 e9df86ca6991b779ee50bc744ad8bbdeefa9bae6 | 19.3.0, 19.3.0, 0.28.0 599f5cd016e136d27f191af4312be13d20284397 | https://github.com/facebook/react HEAD |
+| TypeScript | 7.1.0-dev 49e69830214c55a8cc361aa3c4e7412d0afd02fe | 7.2.0-dev 89f33179f4362995cc4a9d523e49493f52127b31 | https://github.com/microsoft/TypeScript HEAD |
+| esbuild | 0.28.2 f6058f8364fe7ab91ca57a83e02577ed74c9cae4 | 0.28.2 f6058f8364fe7ab91ca57a83e02577ed74c9cae4 | https://github.com/evanw/esbuild HEAD |
+| SQLite Go driver |  e6990422658b8c9b79328fc5bbda69cc892d70ee |  e9e33df6bb5c75b2bc55e85064837408f4d60a81 | https://gitlab.com/cznic/sqlite HEAD |
+| MySQL Go driver |  c9e0863414a0e47bd708fcbc93d4adc611d15a5e |  ecd0b6f093c6713588a52e27eae1216098146ed5 | https://github.com/go-sql-driver/mysql HEAD |
+| Go net/html |  3de643db506517b3e652a13cc0b56034cea6b8e6 |  7da33bd95475ae6783a81c3e37e5f08ec81efd6f | https://github.com/golang/net HEAD |
+| React type declarations |  0d5b76188fd585fe187acb6cffbe08071f2bdd16 |  45c7e93ab10e8d8b4df0fa7fc3753867472ce402 | https://github.com/DefinitelyTyped/DefinitelyTyped HEAD |
+| ESLint / @eslint/js | 10.13.0, 10.0.1 161558ae1391a8649a8d69a8b2c2e555b40121b9 | 10.17.0, 10.0.1 38965f6cc272dcc8de9c59d15549e25a5c74a5bb | https://github.com/eslint/eslint HEAD |
+| govulncheck | v1.9.0 e672cbe8fbc8c76e28fcb6db0efd9ce354e0dac5 | v1.11.0 039e9e7ff8de846d324f0c5d818718b35cb10194 | https://github.com/golang/vuln HEAD |
+| GitHub Actions checkout |  f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a |  f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a | https://github.com/actions/checkout HEAD |
+| GitHub Actions setup-node |  949feb2413d6458794dcd2491c4babbbce0c15c1 |  ebcb37d84df9ac7f6d8499870d7b519060d3c7f1 | https://github.com/actions/setup-node HEAD |
+| GitHub Actions upload-artifact |  cf430e030ddbb5b0abf93d22962f4752f3646cd9 |  cf430e030ddbb5b0abf93d22962f4752f3646cd9 | https://github.com/actions/upload-artifact HEAD |
+| Staticcheck | v0.8.2 54455593555daf6bfcf3c480faaada7de3145357 | v0.8.2 54455593555daf6bfcf3c480faaada7de3145357 | https://github.com/dominikh/go-tools releases/latest |
+| node | 26.12.1 | 26.15.1 | https://nodejs.org/dist/index.json (current stable) |
+| npm | 12.2.1 | 12.2.3 | https://registry.npmjs.org/npm/latest |
+| go_bootstrap | 1.27.3 | 1.27.5 | https://go.dev/dl/?mode=json |
+| @eslint/js | 10.0.1 161558ae1391a8649a8d69a8b2c2e555b40121b9 | 10.0.1 38965f6cc272dcc8de9c59d15549e25a5c74a5bb | https://github.com/eslint/eslint |
+| @types/react | 19.3.9999 0d5b76188fd585fe187acb6cffbe08071f2bdd16 | 19.3.9999 45c7e93ab10e8d8b4df0fa7fc3753867472ce402 | https://github.com/DefinitelyTyped/DefinitelyTyped |
+| @types/react-dom | 19.3.9999 0d5b76188fd585fe187acb6cffbe08071f2bdd16 | 19.3.9999 45c7e93ab10e8d8b4df0fa7fc3753867472ce402 | https://github.com/DefinitelyTyped/DefinitelyTyped |
+| eslint | 10.13.0 161558ae1391a8649a8d69a8b2c2e555b40121b9 | 10.17.0 38965f6cc272dcc8de9c59d15549e25a5c74a5bb | https://github.com/eslint/eslint |
+| eslint-plugin-react-hooks | 7.1.1-canary-fd51cb10-20261026 fd51cb10dd154aee73e4e7948005c02968651c3d | 7.1.1-canary-0572957b-20261221 0572957be4b113c763d7345f58ccfa79de80bc0e | https://github.com/facebook/react |
+| globals | 17.13.0  | 17.15.1  | https://registry.npmjs.org/globals |
+| playwright | 1.64.1 cfe490d941f992655948eee8fd4fd94e1c4234bf | 1.66.1 4222ebe7f99e30789ee65f29b14ac9f29f7ff9bd | https://github.com/microsoft/playwright |
+| react | 19.3.0 e9df86ca6991b779ee50bc744ad8bbdeefa9bae6 | 19.3.0 599f5cd016e136d27f191af4312be13d20284397 | https://github.com/facebook/react |
+| react-dom | 19.3.0 e9df86ca6991b779ee50bc744ad8bbdeefa9bae6 | 19.3.0 599f5cd016e136d27f191af4312be13d20284397 | https://github.com/facebook/react |
+| scheduler | 0.28.0 e9df86ca6991b779ee50bc744ad8bbdeefa9bae6 | 0.28.0 599f5cd016e136d27f191af4312be13d20284397 | https://github.com/facebook/react |
+| typescript | 6.0.3  | 6.0.3  | https://registry.npmjs.org/typescript |
+| typescript-eslint | 8.72.2-alpha.1  | 8.79.1-alpha.5  | https://registry.npmjs.org/typescript-eslint |
+| chromium | 156.0.8078.4 / 1248 | 161.0.8219.4 / 1260 | https://raw.githubusercontent.com/microsoft/playwright/v1.66.1/packages/playwright-core/browsers.json |
+| firefox | 157.0 / 1555 | 162.0.1 / 1589 | https://raw.githubusercontent.com/microsoft/playwright/v1.66.1/packages/playwright-core/browsers.json |
+| webkit | 27.2 / 2370 | 27.2 / 2413 | https://raw.githubusercontent.com/microsoft/playwright/v1.66.1/packages/playwright-core/browsers.json |
+| Noto Sans CJK TC | f8d157532fbfaeda587e826d4cd5b21a49186f7c | unchanged | https://github.com/notofonts/noto-cjk HEAD |
+| axe-core | 4.14.0 | 4.14.1 | https://registry.npmjs.org/axe-core/latest |
+| MySQL CI | docker.io/library/mysql:26.10.0@sha256:f51c9c01c16b0eb5d81bb70ab7e7fcb3b96abc6a54114be3a94e8e569cae7815 | docker.io/library/mysql:26.10.0.1@sha256:fc2e8fbc84d4faa389a761fa6033df1b4a40b21b4dc50b69eb5c2a8b0ac8adc3 | https://hub.docker.com/v2/repositories/library/mysql/tags/26.10.0.1 |
+| libaio | b8eadc9f89e8f7ab0338eacda9f98a6caea76883 | unchanged | https://codeberg.org/jmoyer/libaio.git HEAD |
+| filippo.io/edwards25519 | v1.2.0 | v1.2.0 b182a6575cfd9f4fbb1d1d4e487a6b00a3ec06f7 | https://github.com/FiloSottile/edwards25519 HEAD |
+| github.com/chzyer/readline | v1.5.1 | v1.5.1 (graph only) | https://github.com/chzyer/readline HEAD |
+| github.com/dustin/go-humanize | v1.1.1-0.20261013172158-f5b54ae13923 | v1.1.1-0.20261211012931-40bf541cde25 40bf541cde2525d6f62c860877790fbe918b67e1 | https://github.com/dustin/go-humanize HEAD |
+| github.com/go-sql-driver/mysql | v1.10.2-0.20261027070611-c9e0863414a0 | v1.11.1-0.20261225133049-ecd0b6f093c6 ecd0b6f093c6713588a52e27eae1216098146ed5 | https://github.com/go-sql-driver/mysql HEAD |
+| github.com/google/go-cmp | v0.6.0 | v0.6.0 (graph only) | https://github.com/google/go-cmp HEAD |
+| github.com/google/pprof | v0.0.0-20261026192309-dbd0ed30aa88 | v0.0.0-20261230204839-d7239a2d8d7f d7239a2d8d7f5206697b98a05859105895cae61c | https://github.com/google/pprof HEAD |
+| github.com/google/uuid | v1.6.1-0.20241114170450-2d3c2a9cc518 | v1.6.1-0.20241114170450-2d3c2a9cc518 2d3c2a9cc518326daf99a383f07c4d3c44317e4d | https://github.com/google/uuid HEAD |
+| github.com/hashicorp/golang-lru/v2 | v2.0.8-0.20261026131532-2bb29091a6c3 | v2.0.8-0.20261026131532-2bb29091a6c3 2bb29091a6c341aba625d23fea354c4fbaef5d6f | https://github.com/hashicorp/golang-lru HEAD |
+| github.com/ianlancetaylor/demangle | v0.0.0-20250417193237-f615e6bd150b | v0.0.0-20250417193237-f615e6bd150b (graph only) | https://github.com/ianlancetaylor/demangle HEAD |
+| github.com/kballard/go-shellquote | v0.0.0-20180428030007-95032a82bc51 | removed by go mod tidy | https://github.com/kballard/go-shellquote HEAD |
+| github.com/klauspost/compress | v1.19.2 | v1.20.2 (graph only) | https://github.com/klauspost/compress HEAD |
+| github.com/mattn/go-isatty | v0.0.24 | v0.0.25-0.20261227153144-963af6d050cf 963af6d050cf7719258ff86d70fb6baf2dddb9ea | https://github.com/mattn/go-isatty HEAD |
+| github.com/ncruces/go-strftime | v1.1.0 | v1.3.0 55173742985fedee62f29e20bb6af902628410f4 | https://github.com/ncruces/go-strftime HEAD |
+| github.com/pbnjay/memory | v0.0.0-20210728143218-7b4eea64cf58 | v0.0.0-20210728143218-7b4eea64cf58 7b4eea64cf580186c0eceb10dc94ba3a098af46c | https://github.com/pbnjay/memory HEAD |
+| github.com/pmezard/go-difflib | v1.0.0 | v1.0.0 (graph only) | https://github.com/pmezard/go-difflib HEAD |
+| github.com/remyoudompheng/bigfft | v0.0.0-20230129092748-24d4a6f8daec | v0.0.0-20230129092748-24d4a6f8daec 24d4a6f8daece64d3c9a7660d4ee0974c4e31021 | https://github.com/remyoudompheng/bigfft HEAD |
+| github.com/yuin/goldmark | v1.4.13 | v1.4.13 (graph only) | https://github.com/yuin/goldmark HEAD |
+| golang.org/x/crypto | v0.58.0 | v0.61.0 (graph only) | https://github.com/golang/crypto HEAD |
+| golang.org/x/exp | v0.0.0-20251023183803-a4bb9ffd2546 | v0.0.0-20250305212735-054e65f0b394 (graph only) | https://github.com/golang/exp HEAD |
+| golang.org/x/mod | v0.42.0 | v0.44.0 (graph only) | https://github.com/golang/mod HEAD |
+| golang.org/x/net | v0.62.0 | v0.65.1-0.20261231003945-7da33bd95475 7da33bd95475ae6783a81c3e37e5f08ec81efd6f | https://github.com/golang/net HEAD |
+| golang.org/x/sync | v0.24.1-0.20261015161703-1f920df1e8fc | v0.25.0 1f920df1e8fcf601d1aaf0f2ea500e1d2ccce105 | https://github.com/golang/sync HEAD |
+| golang.org/x/sys | v0.49.1-0.20261026092948-908ab5927565 | v0.51.1-0.20261222180422-cbc2f6131de5 cbc2f6131de562a16438d9f5b56a35495326bf55 | https://github.com/golang/sys HEAD |
+| golang.org/x/telemetry | v0.0.0-20261009151841-97e8ea77aa2a | v0.0.0-20261209163622-71384a4e5764 (graph only) | https://github.com/golang/telemetry HEAD |
+| golang.org/x/term | v0.47.0 | v0.49.0 504b3f6df96ac2ca81b53baeeeb2421bab40dd36 | https://github.com/golang/term HEAD |
+| golang.org/x/text | v0.43.0 | v0.45.0 346443b15d82f965be8286a70809d5659a06a55c | https://github.com/golang/text HEAD |
+| golang.org/x/tools | v0.52.1-0.20261026193629-5dd9c3348317 | v0.54.1-0.20261230214010-d3fd47c1e4b7 d3fd47c1e4b75c1f31b7ad4d6a25205015615446 | https://github.com/golang/tools HEAD |
+| lukechampine.com/uint128 | v1.3.0 | removed by go mod tidy | https://github.com/lukechampine/uint128 HEAD |
+| modernc.org/cc/v3 | v3.41.0 | removed by go mod tidy | https://gitlab.com/cznic/cc HEAD |
+| modernc.org/cc/v4 | v4.30.4 | v4.36.1-0.20261228155350-373fec52788a 373fec52788a376a2509144433ad262eaea5cb66 | https://gitlab.com/cznic/cc HEAD |
+| modernc.org/ccgo/v3 | v3.17.0 | removed by go mod tidy | https://gitlab.com/cznic/ccgo HEAD |
+| modernc.org/ccgo/v4 | v4.38.1-0.20261025173834-2d7bc714f752 | v4.39.6 0deb996a870513fb739cba85de12791d65aeb743 | https://gitlab.com/cznic/ccgo HEAD |
+| modernc.org/ccorpus2 | v1.6.0 | v1.6.0 (graph only) | https://gitlab.com/cznic/ccorpus2 HEAD |
+| modernc.org/ebnf | v1.1.0 | v1.1.0 (graph only) | https://gitlab.com/cznic/ebnf HEAD |
+| modernc.org/ebnfutil | v1.1.0 | v1.1.0 (graph only) | https://gitlab.com/cznic/ebnfutil HEAD |
+| modernc.org/fileutil | v1.4.0 | v1.4.0 2543588afcb295e9914df64339955f24ccc2d811 | https://gitlab.com/cznic/fileutil HEAD |
+| modernc.org/gc/v2 | v2.6.6-0.20261024164318-63208d8cfd26 | v2.6.6 a75afea1846effeeffb3a7070357597ab0497d2c | https://gitlab.com/cznic/gc HEAD |
+| modernc.org/gc/v3 | v3.2.1-0.20261024164318-63208d8cfd26 | v3.2.2-0.20261211221645-a75afea1846e a75afea1846effeeffb3a7070357597ab0497d2c | https://gitlab.com/cznic/gc HEAD |
+| modernc.org/goabi0 | v0.2.0 | v0.2.2 602d618fdc4de8f8ef330b00a9de2bb9702724ff | https://gitlab.com/cznic/goabi0 HEAD |
+| modernc.org/lex | v1.1.1 | v1.1.1 (graph only) | https://gitlab.com/cznic/lex HEAD |
+| modernc.org/lexer | v1.0.4 | v1.0.4 (graph only) | https://gitlab.com/cznic/lexer HEAD |
+| modernc.org/libc | v1.79.2-0.20261026191927-bc04fe32d833 | v1.83.7-0.20261228171512-92092e1be85f 92092e1be85f8c419769f85dd37dfcc7e57b4677 | https://gitlab.com/cznic/libc HEAD |
+| modernc.org/mathutil | v1.7.1 | v1.7.1 28129eec384c30a304561c3c8779e4bb29cbff12 | https://gitlab.com/cznic/mathutil HEAD |
+| modernc.org/memory | v1.12.1 | v1.13.2 fa3a75432369b990d844c5462c64c7fcce91d584 | https://gitlab.com/cznic/memory HEAD |
+| modernc.org/opt | v0.2.0 | v0.2.0 fa5adf5b25efb8fa0dc459c2c6085cc1bedbb58c | https://gitlab.com/cznic/opt HEAD |
+| modernc.org/scannertest | v1.0.2 | v1.0.2 (graph only) | https://gitlab.com/cznic/scannertest HEAD |
+| modernc.org/sortutil | v1.2.1 | v1.2.1 0883b54c394ecc8eb64a7ba18f8c87354eb9bdad | https://gitlab.com/cznic/sortutil HEAD |
+| modernc.org/sqlite | v1.61.1-0.20261026192429-e6990422658b | v1.64.1-0.20261230205026-e9e33df6bb5c e9e33df6bb5c75b2bc55e85064837408f4d60a81 | https://gitlab.com/cznic/sqlite HEAD |
+| modernc.org/strutil | v1.2.1 | v1.2.1 d8d4ed6b7ebb923d9f9d8e963f28ca6f3a59afbc | https://gitlab.com/cznic/strutil HEAD |
+| modernc.org/token | v1.1.1-0.20260503180953-bd4b5c4d3224 | v1.1.1-0.20260503180953-bd4b5c4d3224 bd4b5c4d3224e8cd7c6a696657ff5762658c5ea2 | https://gitlab.com/cznic/token HEAD |
+
+React used Yarn Classic 1.22.22 with the frozen upstream lock and the Rollup command below. Temurin 21 ran Closure Compiler because the Java 25 Unsafe deprecation warning caused its stderr check to fail. ESLint used npm pack --ignore-scripts. TypeScript 7.2.0-dev handles production checks. The typescript-eslint 8.79.1-alpha.5 peer range is >=4.8.4 <6.1.0, retaining TypeScript 6.0.3 for lint. React Hooks follows the official canary. Playwright follows stable 1.66.1 with matching browser binaries. The daily 1.67.0-alpha-2026-12-30 is outside that policy. Linux browser, PDF and font rendering evidence must be renewed.
+
+Go module versions were resolved using go list -m -json module@commit and go mod tidy. The graph-only entries reflect upstream go.mod requirements. See go_module_inventory for the upstream comparison. The Windows tools use Go 1.27.5. The Linux development toolchain and CI service were not executed locally.
+
+## Historical snapshots
+
 ## Browser acceptance tool addition: 2026-10-28
 
 The checked-in synthetic browser gate adds exactly two **test-only** npm packages:
@@ -186,7 +285,7 @@ The Go bootstrap compiler 1.27.3 is verified against its official go.dev archive
 
 ## Additional Go analysis and release provenance: 2026-10-28
 
-Staticcheck is pinned to the [official 2026.2.2 release](https://github.com/dominikh/go-tools/releases/tag/2026.2.2), commit [`54455593555daf6bfcf3c480faaada7de3145357`](https://github.com/dominikh/go-tools/commit/54455593555daf6bfcf3c480faaada7de3145357). Its module checksum is `h1:+jPbCzuYxYrcoOvCecYUFDj+XJQRmzIhJmlbpps21Zk=`. The release's documented support covers Go 1.27, including its updated export format; compatibility with this project's development Go was established by compiling and running this exact analyzer with Go `41cb39b794bfe81144930746ccf72440a0382adb`, without modifying either version or dependency graph. CI and release gates run `staticcheck -checks=all ./cmd/... ./internal/...`. These patterns include all first-party Go packages while leaving third-party source files inside npm packages outside the application audit. No Staticcheck rules are disabled.
+Staticcheck is pinned to the [official 2026.2.2 release](https://github.com/dominikh/go-tools/releases/tag/2026.2.2), commit [`54455593555daf6bfcf3c480faaada7de3145357`](https://github.com/dominikh/go-tools/commit/54455593555daf6bfcf3c480faaada7de3145357). Its module checksum is `h1:+jPbCzuYxYrcoOvCecYUFDj+XJQRmzIhJmlbpps21Zk=`. The release and upstream master both select x/tools v0.51.0, which cannot read indexed export format 6 from the pinned Go compiler. The separate tool module in `scripts/staticcheck` selects x/tools `v0.54.1-0.20261230214010-d3fd47c1e4b7` with that reader. Bootstrap builds it with the same Go as the application and keys the cache by both module files and compiler revision. CI and release gates run `staticcheck -checks=all ./cmd/... ./internal/...`. These patterns include all first-party Go packages while leaving third-party source files inside npm packages outside the application audit. No Staticcheck rules are disabled.
 
 Official packaging through `scripts/release.sh` requires the actual clean Git checkout. It verifies selected source bytes and executable modes against HEAD, rejects uncommitted or ignored extra source inputs, normalizes COMMIT to the full HEAD commit, and uses that commit's timestamp. A supplied COMMIT or SOURCE_DATE_EPOCH must agree. The script checks the locked Go revision, disables automatic toolchain/workspace substitution, rejects custom GOFLAGS/GOEXPERIMENT, verifies module checksums, and requires all declared attribution files. Source archives without `.git` remain suitable for normal documented frontend/application builds; producing another official release requires a committed checkout, rather than inventing a source commit label.
 

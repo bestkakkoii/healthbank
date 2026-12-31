@@ -395,7 +395,7 @@ export interface DatasetPackageFile { category: string; id: string; archive_id: 
 export interface DatasetPackageProjection { content: string; files: DatasetPackageFile[] }
 
 async function projectDataset(report: ReportResponse, data: HealthDataSnapshot, files: DownloadedAttachment[], categories: DataCategory[], bom = false,
-  producedBy: DatasetProducer = UNKNOWN_DATASET_PRODUCER, importedFrom?: DatasetProducer): Promise<DatasetPackageProjection> {
+  producedBy = UNKNOWN_DATASET_PRODUCER, importedFrom?: DatasetProducer): Promise<DatasetPackageProjection> {
   if (files.length > MAX_ARCHIVE_ATTACHMENTS) return invalid();
   const labRecords = laboratoryRows(portableRows(report.records));
   // This is the exact body sent to the laboratory importer on restore. Check
@@ -459,14 +459,14 @@ async function projectDataset(report: ReportResponse, data: HealthDataSnapshot, 
 }
 
 export async function exportDataset(report: ReportResponse, data: HealthDataSnapshot, files: DownloadedAttachment[], categories: DataCategory[], bom = false,
-  producedBy: DatasetProducer = UNKNOWN_DATASET_PRODUCER, importedFrom?: DatasetProducer): Promise<string> {
+  producedBy = UNKNOWN_DATASET_PRODUCER, importedFrom?: DatasetProducer): Promise<string> {
   return (await projectDataset(report, data, files, categories, bom, producedBy, importedFrom)).content;
 }
 
 // Live handles stay in the transient package request only. The downloadable
 // dataset uses the exact same local archive relationships as ordinary export.
 export async function exportDatasetPackage(report: ReportResponse, data: HealthDataSnapshot, categories: DataCategory[],
-  producedBy: DatasetProducer = UNKNOWN_DATASET_PRODUCER): Promise<DatasetPackageProjection> {
+  producedBy = UNKNOWN_DATASET_PRODUCER): Promise<DatasetPackageProjection> {
   const projected = await projectDataset(report, data, [], categories, false, producedBy);
   if (projected.files.some(file => !/^[a-f0-9]{48}$/.test(file.id)))
     throw new Error('部分附件不屬於目前官方工作階段；請重新取得來源，或使用原本的資料包匯出。');

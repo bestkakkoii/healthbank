@@ -7,7 +7,7 @@ import { exportDataset, importDataset, MAX_DATASET_BYTES, type ImportedDataset, 
 import { DatasetComparison } from './DatasetComparison';
 import { CollectionTools } from './CollectionTools';
 import type { CollectionRestoration } from './collection-restoration';
-import { downloadText } from './model';
+import { downloadBytes, downloadText } from './download';
 
 export function DatasetTools({ report, snapshot, attachments, catalog, producer, importedFrom, disabled, collection, onImport, onCollectionChange }: {
   report: ReportResponse;
@@ -40,7 +40,7 @@ export function DatasetTools({ report, snapshot, attachments, catalog, producer,
     try {
       const content = await exportDataset(report, snapshot, attachments, catalog, bom, producer, importedFrom ?? undefined);
       if (generation !== lifecycle.current) return;
-      downloadText(content, `healthbank-dataset-${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' })}.json`, 'application/json;charset=utf-8');
+      if (!downloadText(content, `healthbank-dataset-${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' })}.json`, 'application/json;charset=utf-8')) return;
       setMessage('已產生本次資料包；所有已取得來源與明細均已包含，未取得內容仍明確標示。');
     } catch (failure) { if (generation === lifecycle.current) setError(failure instanceof Error ? failure.message : '資料包無法產生，請稍後再試。'); }
     finally { if (generation === lifecycle.current) setBusy(false); }
@@ -59,13 +59,10 @@ export function DatasetTools({ report, snapshot, attachments, catalog, producer,
     finally { if (generation === lifecycle.current) { setBusy(false); if (input.current) input.current.value = ''; } }
   }
   function downloadAttachment(file: DownloadedAttachment) {
-    const url = URL.createObjectURL(new Blob([new Uint8Array(file.bytes)], { type: file.content_type }));
-    const link = document.createElement('a');
-    link.href = url; link.download = file.name; link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    downloadBytes(file.bytes, file.name, file.content_type);
   }
   return <details id="dataset-tools" className="panel analysis-tools dataset-tools" aria-label="完整資料包" aria-busy={busy}>
-    <summary>保存／還原資料包 <span className="dataset-tools-count">{report.records.length} 筆檢驗 · {loaded.length} 個來源 · {attachments.length} 個附件</span></summary>
+    <summary>備份與還原資料 <span className="dataset-tools-count">{report.records.length} 筆檢驗 · {loaded.length} 個來源 · {attachments.length} 個附件</span></summary>
     <p>匯出全部已取得資料，不受畫面搜尋或年度篩選影響。還原會結束目前官方登入，以獨立的匯入模式開啟。</p>
     <p className="helper-text">目前 {report.records.length} 筆檢驗、{loaded.length} 個已查詢來源、{pending} 筆明細待取得；{attachments.length} 個附件已加入資料包，另有 {absent} 個附件尚未加入。已讀取回應不代表官方終身資料完整。</p>
     <div className="health-data-actions">

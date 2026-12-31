@@ -135,15 +135,19 @@ func TestAnonymousAllowanceIsRestoredAfterWorkspaceLogouts(t *testing.T) {
 		decodeResponse[reportResponse](t, b.jsonRequest(t, http.MethodPost, "/api/reports/demo", map[string]any{}), http.StatusOK)
 		b.refresh(t)
 	}
+	a.mu.Lock()
+	older, newer := a.sessions[first.cookie.Value], a.sessions[second.cookie.Value]
+	a.mu.Unlock()
 	for _, b := range []*browserFixture{first, second} {
 		decodeResponse[sessionResponse](t, b.jsonRequest(t, http.MethodPost, "/api/auth/logout", map[string]any{}), http.StatusOK)
 	}
 	a.mu.Lock()
 	count := len(a.sessions)
+	delta := newer.touched.Sub(older.touched)
 	_, newest := a.sessions[second.cookie.Value]
 	a.mu.Unlock()
 	if count != 1 || !newest {
-		t.Fatal("empty logout sessions accumulated beyond the anonymous allowance")
+		t.Fatalf("logout retention: count=%d newest=%t timestamp_delta=%v", count, newest, delta)
 	}
 }
 
@@ -341,5 +345,24 @@ func TestWorkingReservationLimitsResponseBuffersIndependentlyOfHeavyCount(t *tes
 	release()
 	if budget.working != 0 || budget.heavy != 0 {
 		t.Fatal("working slots leaked on release")
+	}
+}
+
+func TestAnonymousEvictionOnSameClockTick(t *testing.T) {
+	a, _, _ := testApp(t)
+	first, second := &browserFixture{app: a}, &browserFixture{app: a}
+	first.refresh(t)
+	second.refresh(t)
+	first.refresh(t) // The first-created session is now the most recently used.
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	newer, older := a.sessions[first.cookie.Value], a.sessions[second.cookie.Value]
+	// A coarse system clock can return the same instant for both requests.
+	newer.touched = older.touched
+	if newer.touchOrder <= older.touchOrder {
+		t.Fatal("last request did not advance eviction order")
+	}
+	if !a.trimAnonymous(1) || len(a.sessions) != 1 || a.sessions[first.cookie.Value] != newer {
+		t.Fatal("equal timestamps evicted the most recently used session")
 	}
 }

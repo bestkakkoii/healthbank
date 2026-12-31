@@ -236,7 +236,7 @@ func (a *App) cancelPackagesBeforeMutation(r *http.Request) {
 	if !samePackageOrigin(r) || len(r.Header.Values("X-CSRF-Token")) != 1 {
 		return
 	}
-	cookie, err := r.Cookie(cookieName)
+	cookie, err := r.Cookie(sessionCookieName(r))
 	if err != nil {
 		return
 	}
@@ -395,7 +395,7 @@ func (a *App) createAcquisitionPackage(w http.ResponseWriter, r *http.Request, s
 	}
 	digest := sha256.Sum256(body)
 	requestHash := hex.EncodeToString(digest[:])
-	cookie, err := r.Cookie(cookieName)
+	cookie, err := r.Cookie(sessionCookieName(r))
 	if err != nil {
 		clear(input.Dataset)
 		a.fail(w, r, 409, "session_changed", "連線已更換，請重新確認使用者。")
@@ -481,7 +481,7 @@ func (p *acquisitionPackage) activeView() (packageStatus, bool) {
 // Status/cancel never wait behind the long transfer's session gate. Both prove
 // the current cookie generation and CSRF token against immutable receipt data.
 func (a *App) lookupPackage(w http.ResponseWriter, r *http.Request, proof bool) *acquisitionPackage {
-	cookie, err := r.Cookie(cookieName)
+	cookie, err := r.Cookie(sessionCookieName(r))
 	if err != nil || !samePackageOrigin(r) {
 		a.fail(w, r, 401, "login_required", "請從目前已登入的工作階段查看資料包。")
 		return nil
@@ -510,7 +510,7 @@ func (a *App) lookupPackage(w http.ResponseWriter, r *http.Request, proof bool) 
 		time.Since(owner.touched) <= owner.idleLifetime() && time.Now().Before(p.expires) &&
 		(p.scope == nil || p.scope.ctx.Err() == nil)
 	if valid {
-		owner.touched = time.Now()
+		a.touchLocked(owner)
 	}
 	a.mu.Unlock()
 	if !valid {

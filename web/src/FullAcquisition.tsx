@@ -67,6 +67,7 @@ export function FullAcquisition({ catalog, selectedCategories, includeLaboratory
   onBusyChange: (value: boolean) => void;
   onSessionExpired: () => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null);
   const planRef = useRef<Plan | null>(null);
   const [requestPreparation, setRequestPreparation] = useState(true);
@@ -141,8 +142,8 @@ export function FullAcquisition({ catalog, selectedCategories, includeLaboratory
       }
       if (classifyFailure(failure).expired) throw failure;
       if (failure instanceof ApiError && failure.code === 'package_plan_conflict') throw failure;
-      // A lost creation response is reconciled by the stable plan/part key.
-      // Neither lookup nor an explicit idempotent retry starts file transfers.
+
+
       try {
         const observed = await api.acquisitionPackageStatus({ plan: currentPlan.id, part: index }, current.signal);
         if (!valid(current, generation)) return;
@@ -190,9 +191,9 @@ export function FullAcquisition({ catalog, selectedCategories, includeLaboratory
     }
     try {
       if (resume && previousBundle) {
-        // Re-reading sources changes exported_at and may change capabilities.
-        // Retire any ambiguously created package before choosing a fresh plan;
-        // a status lookup for an old body cannot validate a new dataset hash.
+
+
+
         try {
           const previous = await api.acquisitionPackageStatus({ plan: currentPlan.id, part: 1 }, current.signal);
           if (!valid(current, generation)) return;
@@ -414,8 +415,8 @@ export function FullAcquisition({ catalog, selectedCategories, includeLaboratory
       const nextBundle = { ...currentBundle, groups: packageFileGroups(files) };
       planRef.current = nextPlan; setPlan(nextPlan); bundleRef.current = nextBundle; setBundle(nextBundle);
       rememberPackage(null); setReceipt(null); setPart(1); setSavedAcknowledged(false);
-      // The original projection, archive IDs and dataset byte hash stay fixed.
-      // This path performs package requests only; it never prepares a source.
+
+
       if (!externalRequired || externalSaved) await preparePart(nextBundle, nextPlan, 1, externalRequired, current, generation);
     } catch (failure) {
       if (valid(current, generation)) { if (classifyFailure(failure).expired) onSessionExpired(); else setError(readableError(failure)); }
@@ -486,10 +487,16 @@ export function FullAcquisition({ catalog, selectedCategories, includeLaboratory
   const retryableCount = bundle ? retryableOriginals(bundle.projection.files, savedOriginals).length : 0;
   const downloadDisabled = busy || disabled || !packageInfo || packageInfo.state !== 'ready' || externalRequired && !externalSaved ||
     receipt?.state !== undefined && receipt.state !== 'ready';
-  return <section className="health-data-full-acquisition" aria-label="完整取得與原始檔保存" aria-busy={busy}>
+  const activePlan = busy || plan !== null;
+  return <details className="advanced-acquisition" open={activePlan || expanded} onToggle={event => setExpanded(event.currentTarget.open)}>
+    <summary aria-disabled={activePlan} onClick={event => { if (activePlan) event.preventDefault(); }}>
+      進階：完整取得與原始檔保存
+    </summary>
+    <section className="health-data-full-acquisition" aria-label="完整取得與原始檔保存" aria-busy={busy}>
     <h3>完整取得與原始檔保存</h3>
     {!plan ? <>
       <p>取得所選來源的全部可查清單、巢狀明細及檢驗，將可下載的原始檔集中成 ZIP。來源的實際期間、未取得及失敗項目會保留在索引中。</p>
+      <p className="helper-text">逐筆連線，每次至少間隔 0.3 秒。所選清單估計需 {Math.ceil(Math.max(0, selectedCategories.length + Number(includeLaboratory) - 1) * 0.3)} 秒以上，明細數量須先取得清單才知道。每 1,000 筆明細另需約 5 分鐘以上，另計網路與產製時間。可隨時停止後接續。</p>
       <label className="checkbox-label"><input type="checkbox" checked={requestPreparation} disabled={disabled} onChange={event => setRequestPreparation(event.target.checked)} />一併要求官方產製尚未就緒的 JPEG、DICOM 與原始匯出檔</label>
       <p className="helper-text">按下開始即要求本次所選的產製操作，每項送出一次；結果不明時保留待確認狀態。可展開來源選項調整範圍。</p>
       <button type="button" className="button primary" disabled={disabled} onClick={start}>完整取得並保存原始檔</button>
@@ -513,7 +520,7 @@ export function FullAcquisition({ catalog, selectedCategories, includeLaboratory
         <details><summary>檔案內容與取得限制</summary><p className="helper-text">每部分最多 1,000 個附件、8 GiB 原始內容及 30 分鐘；超過或失敗均寫入 manifest.json。ZIP 內含資料 JSON、逐檔 SHA-256 與實際結果。原始附件逐檔串流下載。</p></details>
         {externalRequired && <>
           <p>完整資料 JSON 將獨立保存（{Math.ceil(bundle.dataset.size / 1024 / 1024)} MiB），每個 ZIP 明確記錄其 SHA-256，不會宣稱已內含。</p>
-          <button type="button" className="button secondary" disabled={busy} onClick={() => { downloadText(bundle.projection.content, bundle.dataset.name, 'application/json;charset=utf-8'); setExternalDownloaded(true); }}>下載完整資料 JSON</button>
+          <button type="button" className="button secondary" disabled={busy} onClick={() => { if (downloadText(bundle.projection.content, bundle.dataset.name, 'application/json;charset=utf-8')) setExternalDownloaded(true); }}>下載完整資料 JSON</button>
           <label className="checkbox-label"><input type="checkbox" disabled={!externalDownloaded || busy} checked={externalSaved} onChange={event => setExternalSaved(event.target.checked)} />我已確認完整資料 JSON 已保存，會與原始檔包一起保留</label>
         </>}
         {!packageInfo && !allSaved && <button type="button" className="button secondary" disabled={disabled || busy || externalRequired && !externalSaved} onClick={() => { void prepareCurrentPart(); }}>準備第 {part} 部分原始檔包</button>}
@@ -521,7 +528,7 @@ export function FullAcquisition({ catalog, selectedCategories, includeLaboratory
           <a className={`button primary${downloadDisabled ? ' disabled' : ''}`} href={`/api/acquisition/packages/download?${new URLSearchParams({ id: packageInfo.id })}`}
             download={partName(plan.id, part)} aria-disabled={downloadDisabled}
             onClick={event => { if (controller.current || downloadDisabled) event.preventDefault(); else void watchDownload(); }}>下載第 {part}／{bundle.groups.length} 部分 ZIP</a>
-          <p className="helper-text">原始下載由瀏覽器管理。伺服器傳輸完成不等於裝置已保存；請查看瀏覽器的下載結果後確認。可在「保存／還原資料包」直接選取 ZIP 還原，也可先解壓縮取出 healthbank.dataset.v2.json，或另存的完整資料 JSON。</p>
+          <p className="helper-text">原始下載由瀏覽器管理。伺服器傳輸完成不等於裝置已保存；請查看瀏覽器的下載結果後確認。可在「備份與還原資料」直接選取 ZIP 還原，也可先解壓縮取出 healthbank.dataset.v2.json，或另存的完整資料 JSON。</p>
           {receipt && <p role="status">檔案結果：{receipt.completed} 成功、{receipt.failed} 失敗／共 {receipt.total}；{Math.ceil(receipt.bytes / 1024 / 1024)} MiB 已傳輸。</p>}
           {!busy && !receipt?.package_sha256 && <button type="button" className="button secondary" onClick={() => { void watchDownload(); }}>重新核對下載狀態</button>}
           <label className="checkbox-label"><input type="checkbox" checked={savedAcknowledged} disabled={busy || !receipt?.package_sha256} onChange={event => setSavedAcknowledged(event.target.checked)} />我已確認第 {part} 部分 ZIP 已保存</label>
@@ -537,5 +544,6 @@ export function FullAcquisition({ catalog, selectedCategories, includeLaboratory
     </>}
     {message && <p role="status">{message}</p>}
     {error && <p className="error-text" role="alert">{error}</p>}
-  </section>;
+    </section>
+  </details>;
 }

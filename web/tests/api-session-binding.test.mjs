@@ -42,7 +42,13 @@ test('stateful reads and downloaded attachment bytes stay bound to the page gene
 
 test('all laboratory response paths require an explicit valid generation proof', async t => {
   let responseToken;
-  t.mock.method(globalThis, 'fetch', async () => Response.json({ ...emptyReport, session_token: responseToken }));
+  setCsrfToken(tokenB);
+  t.after(() => setCsrfToken());
+  t.mock.method(globalThis, 'fetch', async path => {
+    if (path === '/api/session') return Response.json({csrf_token:tokenB, report_revision:3});
+    if (path.startsWith('/api/reports?')) return Response.json({stage:tokenA, session_token:tokenB});
+    return Response.json({ ...emptyReport, session_token: responseToken });
+  });
   const operations = [
     () => api.reports('', ''),
     () => api.currentReports(),
@@ -146,4 +152,102 @@ test('preparation refresh metadata only permits exact parent correlation or the 
   }
   assert.equal(isSessionInvalidation(new ApiError('合成下載包已清除', 'package_unavailable', 404)), false);
   assert.equal(isSessionInvalidation(new ApiError('合成下載包衝突', 'package_plan_conflict', 409)), false);
+});
+
+test('automatic lab commit retries only the same stage after a lost acknowledgement', async t => {
+  const calls = [];
+  setCsrfToken(tokenA);
+  t.after(() => setCsrfToken());
+  t.mock.method(globalThis, 'fetch', async (path, options) => {
+    calls.push([path, options.headers.get('X-Report-Stage')]);
+    if (calls.length === 1) return Response.json({stage: tokenB, session_token: tokenA});
+    if (calls.length === 2) throw new TypeError('lost response');
+    return Response.json({...emptyReport, session_token: tokenA});
+  });
+  await api.automaticReports(7, new AbortController().signal);
+  assert.deepEqual(calls, [
+    ['/api/reports?stage=1&revision=7', null],
+    ['/api/reports/commit?revision=7', tokenB],
+    ['/api/reports/commit?revision=7', tokenB],
+  ]);
+});
+
+test('a cancelled or foreign stage never sends the commit', async t => {
+  const controller = new AbortController();
+  let requests = 0;
+  setCsrfToken(tokenA);
+  t.after(() => setCsrfToken());
+  t.mock.method(globalThis, 'fetch', async () => {
+    if (++requests === 1) controller.abort();
+    return Response.json({stage: tokenB, session_token: tokenB});
+  });
+  await assert.rejects(api.automaticReports(9, controller.signal));
+  await assert.rejects(api.automaticReports(9, new AbortController().signal));
+  assert.equal(requests, 2);
+});
+
+test('eight overlapping appearance edits preserve both fields while the first save waits', async () => {
+  const {appearanceWriter} = await import('../src/auto-sync.ts');
+  const write = appearanceWriter();
+  const base = {revision:4,theme:'system',font_scale:1};
+  const gate = Promise.withResolvers();
+  const calls = [];
+  const save = async value => {
+    calls.push(value);
+    await gate.promise;
+    return {...value,revision:value.revision+1};
+  };
+  const edits = [{font_scale:1.1},{theme:'dark'},{font_scale:1.2},{font_scale:1.5},
+    {theme:'system'},{font_scale:1},{font_scale:2},{theme:'light'}];
+  const jobs = edits.map(patch => write(1,base,patch,()=>true,save));
+  await Promise.resolve();
+  assert.equal(calls.length,1);
+  gate.resolve();
+  await Promise.all(jobs);
+  assert.deepEqual(calls.map(v=>v.revision),[4,5,6,7,8,9,10,11]);
+  assert.deepEqual(calls.at(-1),{revision:11,theme:'light',font_scale:2});
+});
+
+test('first tabs and reload queue behind cookie creation before demo and import', async t => {
+  const gate = Promise.withResolvers();
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async path => {
+    calls.push(path);
+    if (calls.length === 1) await gate.promise;
+    return Response.json({...emptyReport, session_token:tokenA});
+  });
+  const first = api.session();
+  const reload = new AbortController();
+  const cancelled = api.session(reload.signal);
+  const second = api.session();
+  const demo = api.demo();
+  const restore = api.importReports(new File(['{}'], 'synthetic.json'));
+  await new Promise(resolve => setImmediate(resolve));
+  reload.abort();
+  await assert.rejects(cancelled, {name:'AbortError'});
+  assert.deepEqual(calls,['/api/session']);
+  gate.resolve();
+  await Promise.all([first,second,demo,restore]);
+  assert.deepEqual(calls,['/api/session','/api/session','/api/reports/demo','/api/reports/import']);
+});
+
+test('settings restore filters other files, previews original bytes and saves only after confirmation', async t => {
+  setCsrfToken(tokenA);
+  t.after(()=>setCsrfToken());
+  const file = new File([JSON.stringify({revision:88,theme:'dark',font_scale:1.5,favorites:[],overrides:{}})], 'synthetic.json');
+  const calls = [];
+  t.mock.method(globalThis,'fetch',async (path,init)=>{
+    assert.equal(path,'/api/settings');
+    calls.push(init.method);
+    if(init.method==='POST') assert.equal(init.body,file);
+    else assert.equal(JSON.parse(init.body).revision,3);
+    return Response.json({revision:3,theme:'dark',font_scale:1.5,favorites:[],overrides:{}});
+  });
+  for(const body of ['{}','{"records":[]}', 'oops',' '.repeat(262145)])
+    assert.equal(await api.previewSettings(new File([body],'wrong.json')),null);
+  assert.deepEqual(calls,[]);
+  const preview = await api.previewSettings(file);
+  assert.deepEqual(calls,['POST']);
+  await api.saveSettings(preview);
+  assert.deepEqual(calls,['POST','PUT']);
 });

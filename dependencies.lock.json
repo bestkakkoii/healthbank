@@ -6,29 +6,29 @@
       "name": "Go",
       "repository": "https://github.com/golang/go",
       "branch": "master",
-      "commit": "41cb39b794bfe81144930746ccf72440a0382adb",
+      "commit": "371ba8d4f3f1af045923d00f53984f48568b7818",
       "version": "devel go1.28",
-      "archive_sha256": "73ac97a98dc60355c3f4eb205bc032ddc3191f6ea8a0aaff31cf02f79d55191e"
+      "archive_sha256": "bffe3f82f0cef7eec57a5212d82b6c6876ef623c26b6532e11219505d207f2ce"
     },
     {
       "name": "React / React DOM / Scheduler",
       "repository": "https://github.com/facebook/react",
       "branch": "main",
-      "commit": "e9df86ca6991b779ee50bc744ad8bbdeefa9bae6",
+      "commit": "599f5cd016e136d27f191af4312be13d20284397",
       "package_versions": [
         "19.3.0",
         "19.3.0",
         "0.28.0"
       ],
-      "archive_sha256": "cd4e93ecb5e509aaa0d950cb19bff95a7c4fb615a70dad0ec90eb20d956629f5"
+      "archive_sha256": "b573814847346495d4be2ca019faeaf50e0137ba407c2b1565cc53ce492c469f"
     },
     {
       "name": "TypeScript",
       "repository": "https://github.com/microsoft/TypeScript",
       "branch": "main",
-      "commit": "49e69830214c55a8cc361aa3c4e7412d0afd02fe",
-      "version": "7.1.0-dev",
-      "archive_sha256": "470cc78cd0144272f1b9437055437ba4e0147c0bc53db4a9759b55933a94d61d"
+      "commit": "89f33179f4362995cc4a9d523e49493f52127b31",
+      "version": "7.2.0-dev",
+      "archive_sha256": "bff4722637cedcba2770449d9ed45c759e8264dc2023aa5a60f2ca2b1ee07f39"
     },
     {
       "name": "esbuild",
@@ -41,45 +41,45 @@
       "name": "SQLite Go driver",
       "repository": "https://gitlab.com/cznic/sqlite",
       "branch": "master",
-      "commit": "e6990422658b8c9b79328fc5bbda69cc892d70ee"
+      "commit": "e9e33df6bb5c75b2bc55e85064837408f4d60a81"
     },
     {
       "name": "MySQL Go driver",
       "repository": "https://github.com/go-sql-driver/mysql",
       "branch": "master",
-      "commit": "c9e0863414a0e47bd708fcbc93d4adc611d15a5e"
+      "commit": "ecd0b6f093c6713588a52e27eae1216098146ed5"
     },
     {
       "name": "Go net/html",
       "repository": "https://github.com/golang/net",
       "branch": "master",
-      "commit": "3de643db506517b3e652a13cc0b56034cea6b8e6"
+      "commit": "7da33bd95475ae6783a81c3e37e5f08ec81efd6f"
     },
     {
       "name": "React type declarations",
       "repository": "https://github.com/DefinitelyTyped/DefinitelyTyped",
       "branch": "master",
-      "commit": "0d5b76188fd585fe187acb6cffbe08071f2bdd16",
+      "commit": "45c7e93ab10e8d8b4df0fa7fc3753867472ce402",
       "packaging_changes": "Removed devDependencies/scripts and normalized workspace-only dependency specifiers; declaration content unchanged."
     },
     {
       "name": "ESLint / @eslint/js",
       "repository": "https://github.com/eslint/eslint",
       "branch": "main",
-      "commit": "161558ae1391a8649a8d69a8b2c2e555b40121b9",
+      "commit": "38965f6cc272dcc8de9c59d15549e25a5c74a5bb",
       "package_versions": [
-        "10.13.0",
+        "10.17.0",
         "10.0.1"
       ],
-      "archive_sha256": "595f8744294ce81b0a1e51e63ecc52c98e45465f9c553dcdea9e7424f3a59e87",
+      "archive_sha256": "b53980add079dc985bfc61c59140766ac30f655d4521cf91040e2e8f92249e3f",
       "packaging": "Unmodified source packaged with npm pack --ignore-scripts from repository root and packages/js."
     },
     {
       "name": "govulncheck",
       "repository": "https://github.com/golang/vuln",
       "branch": "master",
-      "commit": "e672cbe8fbc8c76e28fcb6db0efd9ce354e0dac5",
-      "version": "v1.9.0"
+      "commit": "039e9e7ff8de846d324f0c5d818718b35cb10194",
+      "version": "v1.11.0"
     },
     {
       "name": "GitHub Actions checkout",
@@ -91,7 +91,7 @@
       "name": "GitHub Actions setup-node",
       "repository": "https://github.com/actions/setup-node",
       "branch": "main",
-      "commit": "949feb2413d6458794dcd2491c4babbbce0c15c1"
+      "commit": "ebcb37d84df9ac7f6d8499870d7b519060d3c7f1"
     },
     {
       "name": "GitHub Actions upload-artifact",
@@ -109,24 +109,24 @@
     }
   ],
   "build_runtime": {
-    "node": "26.12.1",
-    "npm": "12.2.1",
-    "go_bootstrap": "1.27.3",
-    "go_bootstrap_sha256": "65efbc80fdc1fa2cd2631cad5b481777a68e8725f34e89f50fc6ac714e379b40",
+    "node": "26.15.1",
+    "npm": "12.2.3",
+    "go_bootstrap": "1.27.5",
+    "go_bootstrap_sha256": "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91",
     "react_upstream_package_manager": "yarn1.22.22 with frozen upstream yarn.lock",
-    "node_url": "https://nodejs.org/dist/v26.12.1/node-v26.12.1-linux-x64.tar.xz",
-    "node_archive_sha256": "6170b2d474e1c626f43cff3adc118df9fe3b573258a4fc3d850c8dbc6b079bbd",
-    "node_manifest_url": "https://nodejs.org/dist/v26.12.1/SHASUMS256.txt",
-    "npm_url": "https://registry.npmjs.org/npm/-/npm-12.2.1.tgz",
-    "npm_archive_sha256": "228bd64aaef23270dbdbd2cf3d5ef5c467602ef38c4066246cef1984adab9a67",
-    "npm_integrity": "sha512-bKCmFRVT/BB+YPEYbZwQ1XUI3N5t4xKSpU1MxOjo7z3iWzKBJ0ZXRC1xFdEN+TC7N5TdywaBzf2dMXGJq/e2PQ==",
-    "node_bundled_npm": "11.20.0; retained inside the official Node distribution but not invoked; pinned npm 12.2.1 is used."
+    "node_url": "https://nodejs.org/dist/v26.15.1/node-v26.15.1-linux-x64.tar.xz",
+    "node_archive_sha256": "382e7f8a496c242fcfa2063d23d7904cb5b0629a6cb059e26548f047511e41ae",
+    "node_manifest_url": "https://nodejs.org/dist/v26.15.1/SHASUMS256.txt",
+    "npm_url": "https://registry.npmjs.org/npm/-/npm-12.2.3.tgz",
+    "npm_archive_sha256": "fa0711dd513fa1386bbad3962a292cb813461cb57dedf07d6eb7efe76dffe897",
+    "npm_integrity": "sha512-ovmNRRe76Jvcp1E6iOePQ6H9Zr4XMOrqgfaeGNhtRvP3XSl2Lo/a9C1N5/jRlLLrsqCem/omgGdZHpZ5a6yn1Q==",
+    "node_bundled_npm": "11.21.3; retained inside the official Node distribution but not invoked; pinned npm 12.2.3 is used."
   },
   "vendored_packages": {
-    "scheduler-main.tgz": "c64e8d8cb716ae3bcef457a833127ab9ad5c55d7fbf3bb89030f368a2f81e17c",
-    "react-main.tgz": "c1d9d0e081f89765454b79b8b7aa81d2d42ae98c06a96914d952975bbda8b2a5",
-    "react-dom-main.tgz": "efaaf57f2b0f8e39b27b1759c0d08401f29ac670ce0877b808cd17928d35319d",
-    "eslint-main.tgz": "eb1cd508a65aaf6c0493eeaf72eefac27cffb3606d7d375d41f2e258c2311e43",
+    "scheduler-main.tgz": "e96134079b402444d482293ab1998636befb1f71b1beb0cb47591e218d54e242",
+    "react-main.tgz": "189846c0bf0c79f681335fd5b0b26abdd608e3a04b8d95c8492a7b6a941767dd",
+    "react-dom-main.tgz": "ccfaf012b279fa0c1d4c78a6a4d775da514b6ff36fc11926ebbffaf3dd09b7dc",
+    "eslint-main.tgz": "67442e55695a4f46359b076dd00468e9eb9928369b299c12ece47a0b9cebfedc",
     "eslint-js-main.tgz": "8ecd352ee99b1c8291bee007f43d58356ae5057782de9635563aec2e604dcee2"
   },
   "go_runtime_modules": [
@@ -141,22 +141,22 @@
     },
     {
       "module": "github.com/dustin/go-humanize",
-      "version": "v1.1.1-0.20261013172158-f5b54ae13923",
-      "sum": "h1:0olOSbn7kxZ2AlSYt8VBfhazBdes9s3CJN/2/n/XPjU=",
+      "version": "v1.1.1-0.20261211012931-40bf541cde25",
+      "sum": "h1:MFoEJY0C5EHF2yzmEYb32o6X+gtSDsDurcLWNsurgE4=",
       "license_files": [
         "licenses/github.com__dustin__go-humanize/LICENSE"
       ],
-      "upstream_commit": "f5b54ae1392365a578bb43ab728e3fcdc291f0cd"
+      "upstream_commit": "40bf541cde2525d6f62c860877790fbe918b67e1"
     },
     {
       "module": "github.com/go-sql-driver/mysql",
-      "version": "v1.10.2-0.20261027070611-c9e0863414a0",
-      "sum": "h1:fzCxeHqUk7HSJXUG2mglZ+Qd/rIAkyUq70XwwX7U908=",
+      "version": "v1.11.1-0.20261225133049-ecd0b6f093c6",
+      "sum": "h1:xTZFsc03/eg8VJadqeUgFDabR4xRvpvTn8vQEBkJLk8=",
       "license_files": [
         "licenses/github.com__go-sql-driver__mysql/AUTHORS",
         "licenses/github.com__go-sql-driver__mysql/LICENSE"
       ],
-      "upstream_commit": "c9e0863414a0e47bd708fcbc93d4adc611d15a5e"
+      "upstream_commit": "ecd0b6f093c6713588a52e27eae1216098146ed5"
     },
     {
       "module": "github.com/google/uuid",
@@ -178,32 +178,32 @@
     },
     {
       "module": "golang.org/x/net",
-      "version": "v0.62.0",
-      "sum": "h1:18ELalfM5+XNRwzM2nYqXsZQ9ByS1uhj2O/U7+5jqRY=",
+      "version": "v0.65.1-0.20261231003945-7da33bd95475",
+      "sum": "h1:X3AiQ/dQOb5rDd/FQAnAUyouJTPhOLEKvCvAJ9oHgS8=",
       "license_files": [
         "licenses/golang.org__x__net/LICENSE"
       ],
-      "upstream_commit": "3de643db506517b3e652a13cc0b56034cea6b8e6"
+      "upstream_commit": "7da33bd95475ae6783a81c3e37e5f08ec81efd6f"
     },
     {
       "module": "golang.org/x/sys",
-      "version": "v0.49.1-0.20261026092948-908ab5927565",
-      "sum": "h1:Bf8y9wug4OS5TqXKTXx9fGTtlDcXKF5XXE/QeIfZ+BI=",
+      "version": "v0.51.1-0.20261222180422-cbc2f6131de5",
+      "sum": "h1:Ff6BeAaTf6Q4IbRqXtsFRh16RT8+yKsVw1i/+5tJTyM=",
       "license_files": [
         "licenses/golang.org__x__sys/LICENSE"
       ],
-      "upstream_commit": "908ab5927565d7c3b733cd0a13e22bd2228bc1bd"
+      "upstream_commit": "cbc2f6131de562a16438d9f5b56a35495326bf55"
     },
     {
       "module": "modernc.org/libc",
-      "version": "v1.79.2-0.20261026191927-bc04fe32d833",
-      "sum": "h1:+WPfAMBsuJPPHe/g0KCQvGIk2PzyLBzggqkrPyZJdoE=",
+      "version": "v1.83.7-0.20261228171512-92092e1be85f",
+      "sum": "h1:in8EsrquFdCsW/HOPdCCpzzXr6Q7q9eqtATy4LlRYms=",
       "license_files": [
         "licenses/modernc.org__libc/AUTHORS",
         "licenses/modernc.org__libc/LICENSE-3RD-PARTY.md",
         "licenses/modernc.org__libc/LICENSE"
       ],
-      "upstream_commit": "bc04fe32d833c2b58f5e7bb478270abfbe5f9bb5"
+      "upstream_commit": "92092e1be85f8c419769f85dd37dfcc7e57b4677"
     },
     {
       "module": "modernc.org/mathutil",
@@ -217,8 +217,8 @@
     },
     {
       "module": "modernc.org/memory",
-      "version": "v1.12.1",
-      "sum": "h1:nFMiWrpStgZczNl6XI9GnIk/rWhYIyHGUaR04pGbp9g=",
+      "version": "v1.13.2",
+      "sum": "h1:zkDWfM7xSaydXAIAVFsGQPAfPOKsxifwZ4oKVgx2LMc=",
       "license_files": [
         "licenses/modernc.org__memory/AUTHORS",
         "licenses/modernc.org__memory/LICENSE-GO",
@@ -226,12 +226,12 @@
         "licenses/modernc.org__memory/LICENSE",
         "licenses/modernc.org__memory/LICENSE-LOGO"
       ],
-      "upstream_commit": "bb3d99379ed7361ae4c08f11c2876aef046c2a18"
+      "upstream_commit": "fa3a75432369b990d844c5462c64c7fcce91d584"
     },
     {
       "module": "modernc.org/sqlite",
-      "version": "v1.61.1-0.20261026192429-e6990422658b",
-      "sum": "h1:uRoLMLV/LC8dosKhj7B5dexzz9F9x93D6EWm5ume8ls=",
+      "version": "v1.64.1-0.20261230205026-e9e33df6bb5c",
+      "sum": "h1:H2948NCgt4LbdiDnYk1hn2Ri9XGfMmUmm5FLmpEBzrU=",
       "license_files": [
         "licenses/modernc.org__sqlite/AUTHORS",
         "licenses/modernc.org__sqlite/LICENSE-3RD-PARTY.md",
@@ -239,11 +239,11 @@
         "licenses/modernc.org__sqlite/LICENSE-SQLITE",
         "licenses/modernc.org__sqlite/LICENSE"
       ],
-      "upstream_commit": "e6990422658b8c9b79328fc5bbda69cc892d70ee"
+      "upstream_commit": "e9e33df6bb5c75b2bc55e85064837408f4d60a81"
     }
   ],
-  "verified_date": "2026-10-27",
-  "verified_at": "2026-10-27T09:21:04.951412+08:00",
+  "verified_date": "2026-12-31",
+  "verified_at": "2026-12-31T03:21:10.358Z",
   "go_module_inventory": [
     {
       "module": "filippo.io/edwards25519",
@@ -265,28 +265,28 @@
       "source_url": "https://api.github.com/repos/chzyer/readline/commits?per_page=1",
       "upstream_head_version": "v1.5.2-0.20250620033330-9dfc369f8652",
       "at_upstream_head": false,
-      "retained_reason": "Not imported by application or application tests; selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
+      "retained_reason": "Selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
     },
     {
       "module": "github.com/dustin/go-humanize",
-      "version": "v1.1.1-0.20261013172158-f5b54ae13923",
+      "version": "v1.1.1-0.20261211012931-40bf541cde25",
       "role": "linux-runtime",
       "repository": "https://github.com/dustin/go-humanize",
-      "upstream_commit": "f5b54ae1392365a578bb43ab728e3fcdc291f0cd",
+      "upstream_commit": "40bf541cde2525d6f62c860877790fbe918b67e1",
       "source_url": "https://api.github.com/repos/dustin/go-humanize/commits?per_page=1",
-      "sum": "h1:0olOSbn7kxZ2AlSYt8VBfhazBdes9s3CJN/2/n/XPjU=",
-      "upstream_head_version": "v1.1.1-0.20261013172158-f5b54ae13923",
+      "sum": "h1:MFoEJY0C5EHF2yzmEYb32o6X+gtSDsDurcLWNsurgE4=",
+      "upstream_head_version": "v1.1.1-0.20261211012931-40bf541cde25",
       "at_upstream_head": true
     },
     {
       "module": "github.com/go-sql-driver/mysql",
-      "version": "v1.10.2-0.20261027070611-c9e0863414a0",
+      "version": "v1.11.1-0.20261225133049-ecd0b6f093c6",
       "role": "linux-runtime",
       "repository": "https://github.com/go-sql-driver/mysql",
-      "upstream_commit": "c9e0863414a0e47bd708fcbc93d4adc611d15a5e",
+      "upstream_commit": "ecd0b6f093c6713588a52e27eae1216098146ed5",
       "source_url": "https://api.github.com/repos/go-sql-driver/mysql/commits?per_page=1",
-      "sum": "h1:fzCxeHqUk7HSJXUG2mglZ+Qd/rIAkyUq70XwwX7U908=",
-      "upstream_head_version": "v1.10.2-0.20261027070611-c9e0863414a0",
+      "sum": "h1:xTZFsc03/eg8VJadqeUgFDabR4xRvpvTn8vQEBkJLk8=",
+      "upstream_head_version": "v1.11.1-0.20261225133049-ecd0b6f093c6",
       "at_upstream_head": true
     },
     {
@@ -294,21 +294,21 @@
       "version": "v0.6.0",
       "role": "upstream-graph-only",
       "repository": "https://github.com/google/go-cmp",
-      "upstream_commit": "b133f1f1932e48f466f597a3346ce6f5a49a0dc1",
+      "upstream_commit": "d48f6b5daa4acf1fa41cd641c703d4986c5870f8",
       "source_url": "https://api.github.com/repos/google/go-cmp/commits?per_page=1",
-      "upstream_head_version": "v0.7.1-0.20260618073321-b133f1f1932e",
+      "upstream_head_version": "v0.7.1-0.20261113204449-d48f6b5daa4a",
       "at_upstream_head": false,
-      "retained_reason": "Not imported by application or application tests; selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
+      "retained_reason": "Selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
     },
     {
       "module": "github.com/google/pprof",
-      "version": "v0.0.0-20261026192309-dbd0ed30aa88",
+      "version": "v0.0.0-20261230204839-d7239a2d8d7f",
       "role": "upstream-graph-only",
       "repository": "https://github.com/google/pprof",
-      "upstream_commit": "dbd0ed30aa888a30e21ba83b9831ac0e80d41022",
+      "upstream_commit": "d7239a2d8d7f5206697b98a05859105895cae61c",
       "source_url": "https://api.github.com/repos/google/pprof/commits?per_page=1",
-      "sum": "h1:BnzMe/RUfFezpFwXsOWHmSMNO8qt7755OL25C+AezGQ=",
-      "upstream_head_version": "v0.0.0-20261026192309-dbd0ed30aa88",
+      "sum": "h1:3CLZcklhDByFVJqa/3lT2V8mBznVewWSTRgtHGfwPWc=",
+      "upstream_head_version": "v0.0.0-20261230204839-d7239a2d8d7f",
       "at_upstream_head": true
     },
     {
@@ -338,53 +338,44 @@
       "version": "v0.0.0-20250417193237-f615e6bd150b",
       "role": "upstream-graph-only",
       "repository": "https://github.com/ianlancetaylor/demangle",
-      "upstream_commit": "cbb8aaea4290868d87d6921d9ac25fb728339b94",
+      "upstream_commit": "4e10dda821ee01380918c98a84cd2d252dfc0351",
       "source_url": "https://api.github.com/repos/ianlancetaylor/demangle/commits?per_page=1",
-      "upstream_head_version": "v0.0.0-20261012173340-cbb8aaea4290",
+      "upstream_head_version": "v0.0.0-20261226182539-4e10dda821ee",
       "at_upstream_head": false,
-      "retained_reason": "Not imported by application or application tests; selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
-    },
-    {
-      "module": "github.com/kballard/go-shellquote",
-      "version": "v0.0.0-20180428030007-95032a82bc51",
-      "role": "upstream-graph-only",
-      "repository": "https://github.com/kballard/go-shellquote",
-      "upstream_commit": "95032a82bc518f77982ea72343cc1ade730072f0",
-      "source_url": "https://api.github.com/repos/kballard/go-shellquote/commits?per_page=1",
-      "upstream_head_version": "v0.0.0-20180428030007-95032a82bc51",
-      "at_upstream_head": true
+      "retained_reason": "Selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
     },
     {
       "module": "github.com/klauspost/compress",
-      "version": "v1.19.2",
+      "version": "v1.20.2",
       "role": "upstream-graph-only",
       "repository": "https://github.com/klauspost/compress",
-      "upstream_commit": "4bc1f08dc7c8043e74df2d7e6b2d0f1984bbb908",
+      "upstream_commit": "ba49eb8291791805be9fc1f0a63f3fc9322e74f1",
       "source_url": "https://api.github.com/repos/klauspost/compress/commits?per_page=1",
-      "upstream_head_version": "v1.20.4-0.20261026131209-4bc1f08dc7c8",
+      "upstream_head_version": "v1.21.1-0.20261223091104-ba49eb829179",
       "at_upstream_head": false,
-      "retained_reason": "Not imported by application or application tests; selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
+      "retained_reason": "Selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added.",
+      "sum": "h1:v5tiZvm1KGLyg5d5oXdXe3lsSPrbEUiKoXGia//I7Qo="
     },
     {
       "module": "github.com/mattn/go-isatty",
-      "version": "v0.0.24",
+      "version": "v0.0.25-0.20261227153144-963af6d050cf",
       "role": "upstream-graph-only",
       "repository": "https://github.com/mattn/go-isatty",
-      "upstream_commit": "c44dc0b9c702c76577fdb7898032969e0611efc2",
+      "upstream_commit": "963af6d050cf7719258ff86d70fb6baf2dddb9ea",
       "source_url": "https://api.github.com/repos/mattn/go-isatty/commits?per_page=1",
-      "sum": "h1:tGZZoVgT/KiqK1c8ocVLeDS8BSWMRd47J3Lbz7vsReI=",
-      "upstream_head_version": "v0.0.24",
+      "sum": "h1:+ybVMgJJelTmT7uXPE67L9KZR2PZgdgIf4xNnich7Ko=",
+      "upstream_head_version": "v0.0.25-0.20261227153144-963af6d050cf",
       "at_upstream_head": true
     },
     {
       "module": "github.com/ncruces/go-strftime",
-      "version": "v1.1.0",
+      "version": "v1.3.0",
       "role": "upstream-graph-only",
       "repository": "https://github.com/ncruces/go-strftime",
-      "upstream_commit": "fa91ab7a1dcba7937c8d408d1a4477d2a348581d",
+      "upstream_commit": "55173742985fedee62f29e20bb6af902628410f4",
       "source_url": "https://api.github.com/repos/ncruces/go-strftime/commits?per_page=1",
-      "sum": "h1:vtPmPWMkb539RGV9WpWT9EwJGvrOCKvMNI4obWL47Hk=",
-      "upstream_head_version": "v1.1.0",
+      "sum": "h1:rE3FcPXcSVCUN+hXlzgzjwNcenf8oNrHoZzuGoh22RA=",
+      "upstream_head_version": "v1.3.0",
       "at_upstream_head": true
     },
     {
@@ -406,7 +397,7 @@
       "source_url": "https://api.github.com/repos/pmezard/go-difflib/commits?per_page=1",
       "upstream_head_version": "v1.0.1-0.20181226105442-5d4384ee4fb2",
       "at_upstream_head": false,
-      "retained_reason": "Not imported by application or application tests; selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
+      "retained_reason": "Selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
     },
     {
       "module": "github.com/remyoudompheng/bigfft",
@@ -424,173 +415,140 @@
       "version": "v1.4.13",
       "role": "upstream-graph-only",
       "repository": "https://github.com/yuin/goldmark",
-      "upstream_commit": "b84a25ffd883ed10c10cc0d7b679e407edf31f0b",
+      "upstream_commit": "e1beb7ee162304afaa3accc3536a745bda4c5be8",
       "source_url": "https://api.github.com/repos/yuin/goldmark/commits?per_page=1",
       "at_upstream_head": false,
       "retained_reason": "Default HEAD changes module path to github.com/yuin/goldmark/v2; the upstream graph still requests the v1 module. Neither is linked into the application."
     },
     {
       "module": "golang.org/x/crypto",
-      "version": "v0.58.0",
+      "version": "v0.61.0",
       "role": "upstream-graph-only",
       "repository": "https://github.com/golang/crypto",
-      "upstream_commit": "1da6254a58cff58f9e77bb9e8fe3620317d4e7c8",
+      "upstream_commit": "9fdfd382df7f17deb32950432791f73cc86f1ffd",
       "source_url": "https://api.github.com/repos/golang/crypto/commits/master",
-      "upstream_head_version": "v0.58.1-0.20261027005312-1da6254a58cf",
+      "upstream_head_version": "v0.62.1-0.20261222204925-9fdfd382df7f",
       "at_upstream_head": false,
-      "retained_reason": "Not imported by application or application tests; selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
+      "retained_reason": "Selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
     },
     {
       "module": "golang.org/x/exp",
-      "version": "v0.0.0-20251023183803-a4bb9ffd2546",
+      "version": "v0.0.0-20250305212735-054e65f0b394",
       "role": "upstream-graph-only",
       "repository": "https://github.com/golang/exp",
-      "upstream_commit": "f0251eb4aa3edefb2e1c158e57af104ae2de221a",
+      "upstream_commit": "b60be12c20010b3fc5d29fa008f89d4517932505",
       "source_url": "https://api.github.com/repos/golang/exp/commits/master",
-      "upstream_head_version": "v0.0.0-20261014143641-f0251eb4aa3e",
+      "upstream_head_version": "v0.0.0-20261221221335-b60be12c2001",
       "at_upstream_head": false,
-      "retained_reason": "Not imported by application or application tests; selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
+      "retained_reason": "Selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
     },
     {
       "module": "golang.org/x/mod",
-      "version": "v0.42.0",
+      "version": "v0.44.0",
       "role": "upstream-graph-only",
       "repository": "https://github.com/golang/mod",
-      "upstream_commit": "b5136e5ba156da612a1efc6e49b55988a134a5e0",
+      "upstream_commit": "f7327ef01283f41ade643437bc8f16d4a9655084",
       "source_url": "https://api.github.com/repos/golang/mod/commits/master",
-      "sum": "h1:ICeL3t2L30ljSPHHxDnR4fqVcBt/zR2zJAb9juavmQg=",
-      "upstream_head_version": "v0.42.0",
-      "at_upstream_head": true
+      "sum": "h1:hg0fDBZ88WVX4qybWUskhnZCKlW/QT+FsC6RL0a8DhQ=",
+      "upstream_head_version": "v0.44.1-0.20261214181658-f7327ef01283",
+      "at_upstream_head": false,
+      "retained_reason": "Selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
     },
     {
       "module": "golang.org/x/net",
-      "version": "v0.62.0",
+      "version": "v0.65.1-0.20261231003945-7da33bd95475",
       "role": "linux-runtime",
       "repository": "https://github.com/golang/net",
-      "upstream_commit": "3de643db506517b3e652a13cc0b56034cea6b8e6",
+      "upstream_commit": "7da33bd95475ae6783a81c3e37e5f08ec81efd6f",
       "source_url": "https://api.github.com/repos/golang/net/commits/master",
-      "sum": "h1:18ELalfM5+XNRwzM2nYqXsZQ9ByS1uhj2O/U7+5jqRY=",
-      "upstream_head_version": "v0.62.0",
+      "sum": "h1:X3AiQ/dQOb5rDd/FQAnAUyouJTPhOLEKvCvAJ9oHgS8=",
+      "upstream_head_version": "v0.65.1-0.20261231003945-7da33bd95475",
       "at_upstream_head": true
     },
     {
       "module": "golang.org/x/sync",
-      "version": "v0.24.1-0.20261015161703-1f920df1e8fc",
+      "version": "v0.25.0",
       "role": "upstream-graph-only",
       "repository": "https://github.com/golang/sync",
       "upstream_commit": "1f920df1e8fcf601d1aaf0f2ea500e1d2ccce105",
       "source_url": "https://api.github.com/repos/golang/sync/commits/master",
-      "sum": "h1:yI/2aQ3OBrGuV9OX8fim29r3iUHieOGT16UTCDk8dCA=",
-      "upstream_head_version": "v0.24.1-0.20261015161703-1f920df1e8fc",
+      "sum": "h1:dJnifr0nMV8/SBnBvdo4eSGGnrc3O4FFx6IqvtLcmRs=",
+      "upstream_head_version": "v0.25.0",
       "at_upstream_head": true
     },
     {
       "module": "golang.org/x/sys",
-      "version": "v0.49.1-0.20261026092948-908ab5927565",
+      "version": "v0.51.1-0.20261222180422-cbc2f6131de5",
       "role": "linux-runtime",
       "repository": "https://github.com/golang/sys",
-      "upstream_commit": "908ab5927565d7c3b733cd0a13e22bd2228bc1bd",
+      "upstream_commit": "cbc2f6131de562a16438d9f5b56a35495326bf55",
       "source_url": "https://api.github.com/repos/golang/sys/commits/master",
-      "sum": "h1:Bf8y9wug4OS5TqXKTXx9fGTtlDcXKF5XXE/QeIfZ+BI=",
-      "upstream_head_version": "v0.49.1-0.20261026092948-908ab5927565",
+      "sum": "h1:Ff6BeAaTf6Q4IbRqXtsFRh16RT8+yKsVw1i/+5tJTyM=",
+      "upstream_head_version": "v0.51.1-0.20261222180422-cbc2f6131de5",
       "at_upstream_head": true
     },
     {
       "module": "golang.org/x/telemetry",
-      "version": "v0.0.0-20261009151841-97e8ea77aa2a",
+      "version": "v0.0.0-20261209163622-71384a4e5764",
       "role": "upstream-graph-only",
       "repository": "https://github.com/golang/telemetry",
-      "upstream_commit": "6cd571d43fbb06cf3ea6659089f7152e2734f215",
+      "upstream_commit": "fabedb13fb0221e3219237b2b1be6eeca414747f",
       "source_url": "https://api.github.com/repos/golang/telemetry/commits/master",
-      "upstream_head_version": "v0.0.0-20261021172232-6cd571d43fbb",
+      "upstream_head_version": "v0.0.0-20261221175618-fabedb13fb02",
       "at_upstream_head": false,
-      "retained_reason": "Not imported by application or application tests; selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
+      "retained_reason": "Selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
     },
     {
       "module": "golang.org/x/term",
-      "version": "v0.47.0",
+      "version": "v0.49.0",
       "role": "upstream-graph-only",
       "repository": "https://github.com/golang/term",
-      "upstream_commit": "0851034afad912733699827b3bb94436f059797f",
+      "upstream_commit": "504b3f6df96ac2ca81b53baeeeb2421bab40dd36",
       "source_url": "https://api.github.com/repos/golang/term/commits/master",
-      "upstream_head_version": "v0.47.0",
+      "upstream_head_version": "v0.49.0",
       "at_upstream_head": true
     },
     {
       "module": "golang.org/x/text",
-      "version": "v0.43.0",
+      "version": "v0.45.0",
       "role": "upstream-graph-only",
       "repository": "https://github.com/golang/text",
-      "upstream_commit": "972f2683e8864ae75860c0da80ef7c4c5a7cdee8",
+      "upstream_commit": "346443b15d82f965be8286a70809d5659a06a55c",
       "source_url": "https://api.github.com/repos/golang/text/commits/master",
-      "upstream_head_version": "v0.43.1-0.20261021162616-972f2683e886",
-      "at_upstream_head": false,
-      "retained_reason": "Not imported by application or application tests; selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
+      "upstream_head_version": "v0.45.0",
+      "at_upstream_head": true
     },
     {
       "module": "golang.org/x/tools",
-      "version": "v0.52.1-0.20261026193629-5dd9c3348317",
+      "version": "v0.54.1-0.20261230214010-d3fd47c1e4b7",
       "role": "upstream-graph-only",
       "repository": "https://github.com/golang/tools",
-      "upstream_commit": "5dd9c334831769ea0c3029c08a1702b9cc0a9be3",
+      "upstream_commit": "d3fd47c1e4b75c1f31b7ad4d6a25205015615446",
       "source_url": "https://api.github.com/repos/golang/tools/commits/master",
-      "sum": "h1:HQEss0Fp4TjxGi9Iqi8u3khU/naykCiGuOePhhWVRVQ=",
-      "upstream_head_version": "v0.52.1-0.20261026193629-5dd9c3348317",
+      "sum": "h1:jMNPaWjt7Gmr05lQFC35+7QJ5J4tIm5wveY8OTuC7GI=",
+      "upstream_head_version": "v0.54.1-0.20261230214010-d3fd47c1e4b7",
       "at_upstream_head": true
-    },
-    {
-      "module": "lukechampine.com/uint128",
-      "version": "v1.3.0",
-      "role": "upstream-graph-only",
-      "repository": "https://github.com/lukechampine/uint128",
-      "upstream_commit": "689f0db84623e754558f4e444873a5498c17a547",
-      "source_url": "https://api.github.com/repos/lukechampine/uint128/commits?per_page=1",
-      "upstream_head_version": "v1.3.1-0.20241116023720-689f0db84623",
-      "at_upstream_head": false,
-      "retained_reason": "Not imported by application or application tests; selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
-    },
-    {
-      "module": "modernc.org/cc/v3",
-      "version": "v3.41.0",
-      "role": "upstream-graph-only",
-      "repository": "https://gitlab.com/cznic/cc",
-      "upstream_commit": "2146f6b8ba82fd4c11b8d290beb8d22fa608a9f2",
-      "source_url": "https://gitlab.com/api/v4/projects/cznic%2Fcc/repository/commits?per_page=1",
-      "upstream_head_version": "v3.41.1-0.20261014104448-2146f6b8ba82",
-      "at_upstream_head": false,
-      "retained_reason": "Not imported by application or application tests; selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
     },
     {
       "module": "modernc.org/cc/v4",
-      "version": "v4.30.4",
+      "version": "v4.36.1-0.20261228155350-373fec52788a",
       "role": "upstream-graph-only",
       "repository": "https://gitlab.com/cznic/cc",
-      "upstream_commit": "2146f6b8ba82fd4c11b8d290beb8d22fa608a9f2",
+      "upstream_commit": "373fec52788a376a2509144433ad262eaea5cb66",
       "source_url": "https://gitlab.com/api/v4/projects/cznic%2Fcc/repository/commits?per_page=1",
-      "sum": "h1:Wr6wfdZmzhvQdMToc6ka0cnSj0nkvDYZGF2l7FpCVkU=",
-      "upstream_head_version": "v4.30.4",
+      "sum": "h1:FenebncoLkXEkVOr/fzQnyprN2UXIC3ulyVBIaZZCh4=",
+      "upstream_head_version": "v4.36.1-0.20261228155350-373fec52788a",
       "at_upstream_head": true
     },
     {
-      "module": "modernc.org/ccgo/v3",
-      "version": "v3.17.0",
-      "role": "upstream-graph-only",
-      "repository": "https://gitlab.com/cznic/ccgo",
-      "upstream_commit": "2d7bc714f7521e1c42f099a9c52ac978fa2a8be0",
-      "source_url": "https://gitlab.com/api/v4/projects/cznic%2Fccgo/repository/commits?per_page=1",
-      "upstream_head_version": "v3.17.1-0.20261025173834-2d7bc714f752",
-      "at_upstream_head": false,
-      "retained_reason": "Not imported by application or application tests; selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
-    },
-    {
       "module": "modernc.org/ccgo/v4",
-      "version": "v4.38.1-0.20261025173834-2d7bc714f752",
+      "version": "v4.39.6",
       "role": "upstream-graph-only",
       "repository": "https://gitlab.com/cznic/ccgo",
-      "upstream_commit": "2d7bc714f7521e1c42f099a9c52ac978fa2a8be0",
+      "upstream_commit": "0deb996a870513fb739cba85de12791d65aeb743",
       "source_url": "https://gitlab.com/api/v4/projects/cznic%2Fccgo/repository/commits?per_page=1",
-      "sum": "h1:6oPgzyc4gEOeC/9NBYRouwrw2DWh6Ucl93cqwxSN3qQ=",
-      "upstream_head_version": "v4.38.1-0.20261025173834-2d7bc714f752",
+      "sum": "h1:tOkxB2lE7uFlxWDVipzrraTpRnbRDNiiw7ANSyp6Y3M=",
+      "upstream_head_version": "v4.39.6",
       "at_upstream_head": true
     },
     {
@@ -602,7 +560,7 @@
       "source_url": "https://gitlab.com/api/v4/projects/cznic%2Fccorpus2/repository/commits?per_page=1",
       "upstream_head_version": "v1.6.1-0.20260504094348-9f0081d92e68",
       "at_upstream_head": false,
-      "retained_reason": "Not imported by application or application tests; selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
+      "retained_reason": "Selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
     },
     {
       "module": "modernc.org/ebnf",
@@ -613,7 +571,7 @@
       "source_url": "https://gitlab.com/api/v4/projects/cznic%2Febnf/repository/commits?per_page=1",
       "upstream_head_version": "v1.1.1-0.20260503164720-97b6a441e342",
       "at_upstream_head": false,
-      "retained_reason": "Not imported by application or application tests; selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
+      "retained_reason": "Selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
     },
     {
       "module": "modernc.org/ebnfutil",
@@ -624,7 +582,7 @@
       "source_url": "https://gitlab.com/api/v4/projects/cznic%2Febnfutil/repository/commits?per_page=1",
       "upstream_head_version": "v1.1.1-0.20260503164924-c6006d1dce36",
       "at_upstream_head": false,
-      "retained_reason": "Not imported by application or application tests; selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
+      "retained_reason": "Selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
     },
     {
       "module": "modernc.org/fileutil",
@@ -639,35 +597,35 @@
     },
     {
       "module": "modernc.org/gc/v2",
-      "version": "v2.6.6-0.20261024164318-63208d8cfd26",
+      "version": "v2.6.6",
       "role": "upstream-graph-only",
       "repository": "https://gitlab.com/cznic/gc",
-      "upstream_commit": "63208d8cfd267878a34f5caa90acc47280e79da3",
+      "upstream_commit": "a75afea1846effeeffb3a7070357597ab0497d2c",
       "source_url": "https://gitlab.com/api/v4/projects/cznic%2Fgc/repository/commits?per_page=1",
-      "sum": "h1:lCCMkfunuVyqIJEugS0/el+Th0ibQBhvoHJ1OaWpfxI=",
-      "upstream_head_version": "v2.6.6-0.20261024164318-63208d8cfd26",
+      "sum": "h1:B537zlCOF7gO8FYfcT7XQKbLe3o6aIDip4aAe+Oejas=",
+      "upstream_head_version": "v2.6.6",
       "at_upstream_head": true
     },
     {
       "module": "modernc.org/gc/v3",
-      "version": "v3.2.1-0.20261024164318-63208d8cfd26",
+      "version": "v3.2.2-0.20261211221645-a75afea1846e",
       "role": "upstream-graph-only",
       "repository": "https://gitlab.com/cznic/gc",
-      "upstream_commit": "63208d8cfd267878a34f5caa90acc47280e79da3",
+      "upstream_commit": "a75afea1846effeeffb3a7070357597ab0497d2c",
       "source_url": "https://gitlab.com/api/v4/projects/cznic%2Fgc/repository/commits?per_page=1",
-      "sum": "h1:VAr50l/c6ywT9twasg7HxYP8CUKEoZKLKMwP2Yf0AzU=",
-      "upstream_head_version": "v3.2.1-0.20261024164318-63208d8cfd26",
+      "sum": "h1:SokdTAeLI0Pwz3WHPfz5zq++S4Kwk/xjbR02tQWiP7Y=",
+      "upstream_head_version": "v3.2.2-0.20261211221645-a75afea1846e",
       "at_upstream_head": true
     },
     {
       "module": "modernc.org/goabi0",
-      "version": "v0.2.0",
+      "version": "v0.2.2",
       "role": "upstream-graph-only",
       "repository": "https://gitlab.com/cznic/goabi0",
-      "upstream_commit": "4f6d63ad55947420032700f3e5ea7fb073291031",
+      "upstream_commit": "602d618fdc4de8f8ef330b00a9de2bb9702724ff",
       "source_url": "https://gitlab.com/api/v4/projects/cznic%2Fgoabi0/repository/commits?per_page=1",
-      "sum": "h1:HvEowk7LxcPd0eq6mVOAEMai46V+i7Jrj13t4AzuNks=",
-      "upstream_head_version": "v0.2.0",
+      "sum": "h1:Hm9e/GEs3hA9O9PPpwTjL8PfXD/XSvHnwbKT8c9Y17Y=",
+      "upstream_head_version": "v0.2.2",
       "at_upstream_head": true
     },
     {
@@ -679,7 +637,7 @@
       "source_url": "https://gitlab.com/api/v4/projects/cznic%2Flex/repository/commits?per_page=1",
       "upstream_head_version": "v1.1.2-0.20260503171425-d66a0be4b5ae",
       "at_upstream_head": false,
-      "retained_reason": "Not imported by application or application tests; selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
+      "retained_reason": "Selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
     },
     {
       "module": "modernc.org/lexer",
@@ -690,17 +648,17 @@
       "source_url": "https://gitlab.com/api/v4/projects/cznic%2Flexer/repository/commits?per_page=1",
       "upstream_head_version": "v1.0.6-0.20260503171629-23270fbdd485",
       "at_upstream_head": false,
-      "retained_reason": "Not imported by application or application tests; selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
+      "retained_reason": "Selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
     },
     {
       "module": "modernc.org/libc",
-      "version": "v1.79.2-0.20261026191927-bc04fe32d833",
+      "version": "v1.83.7-0.20261228171512-92092e1be85f",
       "role": "linux-runtime",
       "repository": "https://gitlab.com/cznic/libc",
-      "upstream_commit": "bc04fe32d833c2b58f5e7bb478270abfbe5f9bb5",
+      "upstream_commit": "92092e1be85f8c419769f85dd37dfcc7e57b4677",
       "source_url": "https://gitlab.com/api/v4/projects/cznic%2Flibc/repository/commits?per_page=1",
-      "sum": "h1:+WPfAMBsuJPPHe/g0KCQvGIk2PzyLBzggqkrPyZJdoE=",
-      "upstream_head_version": "v1.79.2-0.20261026191927-bc04fe32d833",
+      "sum": "h1:in8EsrquFdCsW/HOPdCCpzzXr6Q7q9eqtATy4LlRYms=",
+      "upstream_head_version": "v1.83.7-0.20261228171512-92092e1be85f",
       "at_upstream_head": true
     },
     {
@@ -716,13 +674,13 @@
     },
     {
       "module": "modernc.org/memory",
-      "version": "v1.12.1",
+      "version": "v1.13.2",
       "role": "linux-runtime",
       "repository": "https://gitlab.com/cznic/memory",
-      "upstream_commit": "bb3d99379ed7361ae4c08f11c2876aef046c2a18",
+      "upstream_commit": "fa3a75432369b990d844c5462c64c7fcce91d584",
       "source_url": "https://gitlab.com/api/v4/projects/cznic%2Fmemory/repository/commits?per_page=1",
-      "sum": "h1:nFMiWrpStgZczNl6XI9GnIk/rWhYIyHGUaR04pGbp9g=",
-      "upstream_head_version": "v1.12.1",
+      "sum": "h1:zkDWfM7xSaydXAIAVFsGQPAfPOKsxifwZ4oKVgx2LMc=",
+      "upstream_head_version": "v1.13.2",
       "at_upstream_head": true
     },
     {
@@ -745,7 +703,7 @@
       "source_url": "https://gitlab.com/api/v4/projects/cznic%2Fscannertest/repository/commits?per_page=1",
       "upstream_head_version": "v1.0.3-0.20260503180111-9c10c43b61df",
       "at_upstream_head": false,
-      "retained_reason": "Not imported by application or application tests; selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
+      "retained_reason": "Selected transitively by upstream go.mod after go mod tidy. No unused forced requirement added."
     },
     {
       "module": "modernc.org/sortutil",
@@ -760,13 +718,13 @@
     },
     {
       "module": "modernc.org/sqlite",
-      "version": "v1.61.1-0.20261026192429-e6990422658b",
+      "version": "v1.64.1-0.20261230205026-e9e33df6bb5c",
       "role": "linux-runtime",
       "repository": "https://gitlab.com/cznic/sqlite",
-      "upstream_commit": "e6990422658b8c9b79328fc5bbda69cc892d70ee",
+      "upstream_commit": "e9e33df6bb5c75b2bc55e85064837408f4d60a81",
       "source_url": "https://gitlab.com/api/v4/projects/cznic%2Fsqlite/repository/commits?per_page=1",
-      "sum": "h1:uRoLMLV/LC8dosKhj7B5dexzz9F9x93D6EWm5ume8ls=",
-      "upstream_head_version": "v1.61.1-0.20261026192429-e6990422658b",
+      "sum": "h1:H2948NCgt4LbdiDnYk1hn2Ri9XGfMmUmm5FLmpEBzrU=",
+      "upstream_head_version": "v1.64.1-0.20261230205026-e9e33df6bb5c",
       "at_upstream_head": true
     },
     {
@@ -794,7 +752,7 @@
   ],
   "compiler_tool_dependencies": {
     "tsc": {
-      "compiler_commit": "41cb39b794bfe81144930746ccf72440a0382adb",
+      "compiler_commit": "371ba8d4f3f1af045923d00f53984f48568b7818",
       "policy": "Unmodified official tool source with its own upstream module graph; these modules are not linked into Healthbank.",
       "modules": [
         {
@@ -818,28 +776,28 @@
         },
         {
           "module": "golang.org/x/sync",
-          "version": "v0.23.0",
-          "sum": "h1:KameEIfc1IkluZyXWLn39Wd4tURc6GbCiISGiZm2bQk="
+          "version": "v0.25.0",
+          "sum": "h1:dJnifr0nMV8/SBnBvdo4eSGGnrc3O4FFx6IqvtLcmRs="
         },
         {
           "module": "golang.org/x/sys",
-          "version": "v0.48.0",
-          "sum": "h1:bbX/i/6MgT9BVLM9RT1thmxL04yeTAhbEz4SyadbXoo="
+          "version": "v0.50.0",
+          "sum": "h1:dkKZEFTEKaLr1sjhs0WiKqoi8Jj5nHbS3Njmx1UoMJs="
         },
         {
           "module": "golang.org/x/term",
-          "version": "v0.46.0",
-          "sum": "h1:3+OXuTbaKDgwk8jTi3aSLHRlmWqHEUDUtxnbFigO4YE="
+          "version": "v0.48.0",
+          "sum": "h1:G6UU1eiSB8nl3DzeUGt7Mg+2SctI8tPS6Z5/mBt6cOk="
         },
         {
           "module": "golang.org/x/text",
-          "version": "v0.42.0",
-          "sum": "h1:JbOZXgfeCPU9gacVtYliJqOhD+zhrEqK4LfdpmlUZqI="
+          "version": "v0.44.0",
+          "sum": "h1:YItdp/mQNGnsmrgpcdA5yQ3bnRxCfo/Tj/iByGW9GGo="
         }
       ]
     },
     "esbuild": {
-      "compiler_commit": "41cb39b794bfe81144930746ccf72440a0382adb",
+      "compiler_commit": "371ba8d4f3f1af045923d00f53984f48568b7818",
       "policy": "Unmodified official tool source with its own upstream module graph; these modules are not linked into Healthbank.",
       "modules": [
         {
@@ -855,39 +813,44 @@
       ]
     },
     "govulncheck": {
-      "compiler_commit": "41cb39b794bfe81144930746ccf72440a0382adb",
+      "compiler_commit": "371ba8d4f3f1af045923d00f53984f48568b7818",
       "policy": "Unmodified official tool source with its own upstream module graph; these modules are not linked into Healthbank.",
       "modules": [
         {
           "module": "golang.org/x/vuln",
-          "version": "v1.9.0",
-          "sum": "h1:12VaqnI9kJfqwRoPptxoqsUhQtdfrSbdksT7X/KY/sc="
+          "version": "v1.11.0",
+          "sum": "h1:iRXbH7VKDQgmgSut6EX60AYCaBK9i5DWWe7jpwj7QWw="
         },
         {
           "module": "golang.org/x/mod",
-          "version": "v0.42.0",
-          "sum": "h1:ICeL3t2L30ljSPHHxDnR4fqVcBt/zR2zJAb9juavmQg="
+          "version": "v0.44.0",
+          "sum": "h1:hg0fDBZ88WVX4qybWUskhnZCKlW/QT+FsC6RL0a8DhQ="
         },
         {
           "module": "golang.org/x/sync",
-          "version": "v0.24.0",
-          "sum": "h1:iqiDrGoDgyuvAKrhLQthUEzU/R378N78gXbBjxed7oA="
+          "version": "v0.25.0",
+          "sum": "h1:dJnifr0nMV8/SBnBvdo4eSGGnrc3O4FFx6IqvtLcmRs="
+        },
+        {
+          "module": "golang.org/x/sys",
+          "version": "v0.51.0",
+          "sum": "h1:GiQbI5SIsPK6ijvHbEJTccHfVpu1NeUOzk2I0ojkU/s="
         },
         {
           "module": "golang.org/x/telemetry",
-          "version": "v0.0.0-20261010193011-f71dc92da45e",
-          "sum": "h1:P6NGsugec4oASJ+yKMNgTndeo0h2CbixZLvQIe9h5R4="
+          "version": "v0.0.0-20261209163622-71384a4e5764",
+          "sum": "h1:XplrEqtxVjqv0/q3JqrSiNv3cZ2rnrDKYxmn4aVW0oM="
         },
         {
           "module": "golang.org/x/tools",
-          "version": "v0.52.0",
-          "sum": "h1:ryxg4U63oaUYk7uOLTF37n43f4qgtGvqV4Ioit1BaEs="
+          "version": "v0.54.0",
+          "sum": "h1:tT+OZzQ57B3lzu8qJEP7Wuw9EENlPGHJp/r5wQk2JYY="
         }
       ]
     },
     "staticcheck": {
-      "compiler_commit": "41cb39b794bfe81144930746ccf72440a0382adb",
-      "policy": "Unmodified official release source with its own upstream module graph; these modules are not linked into Healthbank.",
+      "compiler_commit": "371ba8d4f3f1af045923d00f53984f48568b7818",
+      "policy": "Official Staticcheck source with the export reader pinned separately in scripts/staticcheck/go.mod. Build-only modules are not linked into Healthbank.",
       "modules": [
         {
           "module": "honnef.co/go/tools",
@@ -906,18 +869,18 @@
         },
         {
           "module": "golang.org/x/mod",
-          "version": "v0.41.0",
-          "sum": "h1:qJmnOUb4YB+FsEuM3HcWucdZASCPGhsX6uljO6pog0c="
+          "version": "v0.44.0",
+          "sum": "h1:hg0fDBZ88WVX4qybWUskhnZCKlW/QT+FsC6RL0a8DhQ="
         },
         {
           "module": "golang.org/x/sync",
-          "version": "v0.23.0",
-          "sum": "h1:KameEIfc1IkluZyXWLn39Wd4tURc6GbCiISGiZm2bQk="
+          "version": "v0.25.0",
+          "sum": "h1:dJnifr0nMV8/SBnBvdo4eSGGnrc3O4FFx6IqvtLcmRs="
         },
         {
           "module": "golang.org/x/tools",
-          "version": "v0.51.0",
-          "sum": "h1:k4Xc/1Om9jwkBJBo4NVLMSARBoWtK10mx+W5BnXCeAI="
+          "version": "v0.54.1-0.20261230214010-d3fd47c1e4b7",
+          "sum": "h1:jMNPaWjt7Gmr05lQFC35+7QJ5J4tIm5wveY8OTuC7GI="
         }
       ]
     }
@@ -928,25 +891,26 @@
     "Upstream build-tool graphs (including React Classic Yarn lockfile and the TypeScript/esbuild/govulncheck module graphs) are retained rather than patched with unsupported transitive major-version overrides.",
     "Historical 2026-10-27 audit: govulncheck v1.9.0 source scan returned no findings against the database last modified 2026-10-21T00:27:29Z. Its semantic-version conversion cannot classify this development Go standard-library version; zero findings do not certify the development standard library. The targeted 2026-10-28 result is recorded separately in security_refresh."
   ],
-  "go_graph_audit_completed_at": "2026-10-27T09:26:44.884774+08:00",
+  "go_graph_audit_completed_at": "2026-12-31T03:21:10.358Z",
   "sqlite_engine": {
     "sqlite_source_id": "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76",
     "sqlite_version": "3.54.1"
   },
   "frontend_dependency_audit": {
     "file": "web/dependency-audit.json",
-    "sha256": "67643493279debc60c9fa55e53b004e9f3d0bfe8d9e7a9c07cef1e9e0c6636ac",
-    "checked_at": "2026-10-27 09:34:53+08:00",
-    "package_lock_sha256": "c90cbc1a8af004195745b3296a53ab3c759c904b3e8fd83b8f7e5a91fc01096e",
+    "sha256": "8ab41fa1314c4c7e7b2368dbf7dd00e558beb600dc61927989ee606a144ba08d",
+    "checked_at": "2026-12-31T03:21:10.358Z",
+    "package_lock_sha256": "450bda210c0008d0c59f6a6ed44978c211fddc26082a3c5c22fbeb6fa5a67ccc",
     "installed_instances": 147,
-    "unique_package_names": 143,
+    "unique_package_names": 142,
     "browser_runtime_instances": 3,
     "build_lint_test_instances": 144,
     "statuses": {
       "latest-compatible": 56,
-      "latest-published": 82,
-      "verified-official-stable": 1,
-      "verified-upstream-source": 8
+      "latest-published": 81,
+      "verified-upstream-source": 7,
+      "retained": 1,
+      "verified-official-stable": 2
     },
     "unresolved_required_requirements": 0,
     "npm_audit_vulnerabilities": {
@@ -956,9 +920,7 @@
       "high": 0,
       "critical": 0,
       "total": 0
-    },
-    "targeted_refresh_at": "2026-10-28T15:41:12+08:00",
-    "scope": "Original checked_at and npm advisory counts remain historical; current two-package browser addition is documented in web/dependency-audit.json targeted_refreshes."
+    }
   },
   "frontend_direct_packages": [
     {
@@ -969,8 +931,8 @@
       "integrity": "sha512-zeR9k5pd4gxjZ0abRoIaxdc7I3nDktoXZk2qOv9gCNWx3mVwEn32VRhyLaRsDiJjTs0xq/T8mfPtyuXu7GWBcA==",
       "registry_url": "https://registry.npmjs.org/@eslint%2Fjs",
       "upstream_repository": "https://github.com/eslint/eslint",
-      "upstream_commit": "161558ae1391a8649a8d69a8b2c2e555b40121b9",
-      "retained_reason": "Current official source commit is pinned; registry version labels cannot order this source snapshot."
+      "upstream_commit": "38965f6cc272dcc8de9c59d15549e25a5c74a5bb",
+      "retained_reason": "Vendored from the verified upstream HEAD."
     },
     {
       "name": "@types/react",
@@ -978,8 +940,8 @@
       "role": "build-lint-test-only",
       "registry_url": "https://registry.npmjs.org/@types%2Freact",
       "upstream_repository": "https://github.com/DefinitelyTyped/DefinitelyTyped",
-      "upstream_commit": "0d5b76188fd585fe187acb6cffbe08071f2bdd16",
-      "retained_reason": "Current official source commit is pinned; registry version labels cannot order this source snapshot."
+      "upstream_commit": "45c7e93ab10e8d8b4df0fa7fc3753867472ce402",
+      "retained_reason": "Vendored from the verified upstream HEAD."
     },
     {
       "name": "@types/react-dom",
@@ -987,112 +949,112 @@
       "role": "build-lint-test-only",
       "registry_url": "https://registry.npmjs.org/@types%2Freact-dom",
       "upstream_repository": "https://github.com/DefinitelyTyped/DefinitelyTyped",
-      "upstream_commit": "0d5b76188fd585fe187acb6cffbe08071f2bdd16",
-      "retained_reason": "Current official source commit is pinned; registry version labels cannot order this source snapshot."
+      "upstream_commit": "45c7e93ab10e8d8b4df0fa7fc3753867472ce402",
+      "retained_reason": "Vendored from the verified upstream HEAD."
     },
     {
       "name": "eslint",
-      "version": "10.13.0",
+      "version": "10.17.0",
       "role": "build-lint-test-only",
       "resolved": "file:vendor/eslint-main.tgz",
-      "integrity": "sha512-o7netwXmV0x/HgE8mgfW9r1o6Rk2D589Z8MX+mQU386St3Rnjkt/MJNnBko1/y90xOF9UrlLoIpyHzoDuTlilA==",
+      "integrity": "sha512-uc8QWyliGtx/USNmEJDv82TN7ciiZ/WfDQwHEr3rJmqUVzy5uiIcRnV2c9rKtLmZeKSxGpK6ZUYO5ZvMqPorlQ==",
       "registry_url": "https://registry.npmjs.org/eslint",
       "upstream_repository": "https://github.com/eslint/eslint",
-      "upstream_commit": "161558ae1391a8649a8d69a8b2c2e555b40121b9",
-      "retained_reason": "Current official source commit is pinned; registry version labels cannot order this source snapshot."
+      "upstream_commit": "38965f6cc272dcc8de9c59d15549e25a5c74a5bb",
+      "retained_reason": "Vendored from the verified upstream HEAD."
     },
     {
       "name": "eslint-plugin-react-hooks",
-      "version": "7.1.1-canary-fd51cb10-20261026",
+      "version": "7.1.1-canary-0572957b-20261221",
       "role": "build-lint-test-only",
-      "resolved": "https://registry.npmjs.org/eslint-plugin-react-hooks/-/eslint-plugin-react-hooks-7.1.1-canary-fd51cb10-20261026.tgz",
-      "integrity": "sha512-JBLf0Teqm4kgoqP5WZ1uBGiV1S3GGNnjR9uJFh7Be3SjVg6ZETx3LpZ1dkycic8J0x9LpqrXogIzU7B89SXw9A==",
+      "resolved": "https://registry.npmjs.org/eslint-plugin-react-hooks/-/eslint-plugin-react-hooks-7.1.1-canary-0572957b-20261221.tgz",
+      "integrity": "sha512-iSM19RNbGRBMu7gfBzW+fCQfR2C9AwHWwTKQ06+VYcK3nh9GeykfoitU+6HvIh1Ezc7CVm/LOuMhl79BCepbBw==",
       "registry_url": "https://registry.npmjs.org/eslint-plugin-react-hooks",
       "upstream_repository": "https://github.com/facebook/react",
-      "upstream_commit": "fd51cb10dd154aee73e4e7948005c02968651c3d",
-      "retained_reason": "Current official source commit is pinned; registry version labels cannot order this source snapshot."
+      "upstream_commit": "0572957be4b113c763d7345f58ccfa79de80bc0e",
+      "retained_reason": "Official canary tag."
     },
     {
       "name": "globals",
-      "version": "17.13.0",
+      "version": "17.15.1",
       "role": "build-lint-test-only",
-      "resolved": "https://registry.npmjs.org/globals/-/globals-17.13.0.tgz",
-      "integrity": "sha512-RwMTC61u7hrG3ZJMkZQOK4JLJrKS8QtoTii63EmWvFXHqycY9FObBJQCbsLxSO8kjKhWE5kV1GC+Vb1g3RI0Zg==",
+      "resolved": "https://registry.npmjs.org/globals/-/globals-17.15.1.tgz",
+      "integrity": "sha512-F38EYmQkyFjZRJYF47oJBW7OrGX7bwqDeMJVty5FjcsaP7yxt32w+cx+4unNrLBwfkGTiyDu1S+cHj+/ZL+7gQ==",
       "registry_url": "https://registry.npmjs.org/globals",
-      "retained_reason": "Selected version is the highest published registry version, including prereleases, at the audit snapshot."
+      "retained_reason": "Highest published non-deprecated version."
     },
     {
       "name": "playwright",
-      "version": "1.64.1",
+      "version": "1.66.1",
       "role": "build-lint-test-only",
-      "resolved": "https://registry.npmjs.org/playwright/-/playwright-1.64.1.tgz",
-      "integrity": "sha512-HCrVhHr5QQuwYoswEUGTb7gGp522yflbv/ST8nF4sFWGuLjQCt17Q/EubpGGSNKYn1tsTCPZxqHhHCfVURu7UA==",
+      "resolved": "https://registry.npmjs.org/playwright/-/playwright-1.66.1.tgz",
+      "integrity": "sha512-dc9JMi1mUPTn0lNKkxLZQBFbFV3pU2xJjjCKx6mNi20ipII36WjWGsf+Yh/J7HrL5dxl4QtR3G892K/FLabMPw==",
       "registry_url": "https://registry.npmjs.org/playwright",
       "upstream_repository": "https://github.com/microsoft/playwright",
-      "upstream_commit": "cfe490d941f992655948eee8fd4fd94e1c4234bf",
-      "retained_reason": "The verified current stable release and its exact supported Chromium revision form the tested CI baseline. The newer daily alpha is disclosed, not hidden by the project exact pin; adopting it would require a new browser/font/PDF baseline."
+      "upstream_commit": "4222ebe7f99e30789ee65f29b14ac9f29f7ff9bd",
+      "retained_reason": "Stable Playwright and matching browser revisions."
     },
     {
       "name": "react",
       "version": "19.3.0",
       "role": "browser-runtime",
       "resolved": "file:vendor/react-main.tgz",
-      "integrity": "sha512-6wQuFs+VF1dfWG3cfHVt/idb5DcHJPf5vLHpktv+bXtv4a1OHXQtmwUNRWSOMtjgMTuWYI8v37/QCvmnxPnzrQ==",
+      "integrity": "sha512-5Otq2Mp4itZMOw3LArpbVDgXd2JZA4jxade5OPT+AVgyaF3BC+sRj1ASkzE6Ty0yhUVGGkD5YTjH8yKbXymPPA==",
       "registry_url": "https://registry.npmjs.org/react",
       "upstream_repository": "https://github.com/facebook/react",
-      "upstream_commit": "e9df86ca6991b779ee50bc744ad8bbdeefa9bae6",
-      "retained_reason": "Current official source commit is pinned; registry version labels cannot order this source snapshot."
+      "upstream_commit": "599f5cd016e136d27f191af4312be13d20284397",
+      "retained_reason": "Vendored from the verified upstream HEAD."
     },
     {
       "name": "react-dom",
       "version": "19.3.0",
       "role": "browser-runtime",
       "resolved": "file:vendor/react-dom-main.tgz",
-      "integrity": "sha512-zi/OSjuVrtc6ioefKm8kKg18TJnqo4WNNTNvMwhYT1AnUYAL/s47KlfpVtbPimZt6u8flkfX2f/CPKMlOYXXFw==",
+      "integrity": "sha512-XUQARSOhd4Dx+2tjjb2MfOEWNdwljLjfVmgAUEh0PzaZHGcRYHOk2Ez8NMyitfg1eeTrarjK1+M60xjU+XBqpQ==",
       "registry_url": "https://registry.npmjs.org/react-dom",
       "upstream_repository": "https://github.com/facebook/react",
-      "upstream_commit": "e9df86ca6991b779ee50bc744ad8bbdeefa9bae6",
-      "retained_reason": "Current official source commit is pinned; registry version labels cannot order this source snapshot."
+      "upstream_commit": "599f5cd016e136d27f191af4312be13d20284397",
+      "retained_reason": "Vendored from the verified upstream HEAD."
     },
     {
       "name": "scheduler",
       "version": "0.28.0",
       "role": "browser-runtime",
       "resolved": "file:vendor/scheduler-main.tgz",
-      "integrity": "sha512-490Z4bfyVHmO61cgHY0dYQvwJTukdXro0W5nq9+FqAo3hOMA4eddaCG0gwXQkY415qKZ3Yfvq8VDTMpFdAtEdg==",
+      "integrity": "sha512-MRHvfYVmI7z2Dv2n5CHmIGMSZLADshA7BAm53EOH1qrDuwuHdKbIJG5x+v4fdEoxeB+fRMGDnN9skQ+4TTJTAg==",
       "registry_url": "https://registry.npmjs.org/scheduler",
       "upstream_repository": "https://github.com/facebook/react",
-      "upstream_commit": "e9df86ca6991b779ee50bc744ad8bbdeefa9bae6",
-      "retained_reason": "Current official source commit is pinned; registry version labels cannot order this source snapshot."
+      "upstream_commit": "599f5cd016e136d27f191af4312be13d20284397",
+      "retained_reason": "Vendored from the verified upstream HEAD."
     },
     {
       "name": "typescript",
       "version": "6.0.3",
-      "role": "lint-only JavaScript compiler API; production compiler remains native TypeScript 7.1.0-dev",
+      "role": "lint-only JavaScript compiler API; production compiler remains native TypeScript 7.2.0-dev",
       "resolved": "https://registry.npmjs.org/typescript/-/typescript-6.0.3.tgz",
       "integrity": "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==",
       "registry_url": "https://registry.npmjs.org/typescript",
-      "retained_reason": "A newer published version is excluded by the listed upstream dependency/peer ranges or Node.js engine requirement.",
+      "retained_reason": "Newer versions excluded by upstream ranges or Node engines.",
       "registry_git_head": "050880ce59e30b356b686bd3144efe24f875ebc8",
       "supported_parser_range": ">=4.8.4 <6.1.0"
     },
     {
       "name": "typescript-eslint",
-      "version": "8.72.2-alpha.1",
+      "version": "8.79.1-alpha.5",
       "role": "build-lint-test-only",
-      "resolved": "https://registry.npmjs.org/typescript-eslint/-/typescript-eslint-8.72.2-alpha.1.tgz",
-      "integrity": "sha512-E5HQyTOUcX/O5ipNWaGz/fG4dIeXikak/8sEmT3iVPjoSLGYcStdrSNftX7Ne+NEiup8dmaZiShTaGyRQ4deOg==",
+      "resolved": "https://registry.npmjs.org/typescript-eslint/-/typescript-eslint-8.79.1-alpha.5.tgz",
+      "integrity": "sha512-uansuTre0pil3Xcc+p/gGTomSWJcikfkLebxsB/WmXofo8sRQf2pfgf/naqDDrRNkcb31ZszH8QTddpU7Af9Rw==",
       "registry_url": "https://registry.npmjs.org/typescript-eslint",
-      "retained_reason": "Selected version is the highest published registry version, including prereleases, at the audit snapshot."
+      "retained_reason": "Highest published non-deprecated version."
     }
   ],
   "verification_tools": {
     "axe_core": {
-      "version": "4.14.0",
+      "version": "4.14.1",
       "repository": "https://github.com/dequelabs/axe-core",
-      "url": "https://registry.npmjs.org/axe-core/-/axe-core-4.14.0.tgz",
-      "integrity": "sha512-9WTZxEjsZ7b13TH8JPmbV2z8CHbl80/2hm3XPEG4JgNdQLK81IBRXmSxHfMAOkSqQeRxT/0dwNDz2GOm3zzpcQ==",
-      "archive_sha256": "2277b0a3ef47af9b52497faa3e71598e86e0a0e5e6eb295207a5657ede4709af",
+      "url": "https://registry.npmjs.org/axe-core/-/axe-core-4.14.1.tgz",
+      "integrity": "sha512-FHfa+lmNjQZfJz1q8wKqIDwC6DExcHt/pkjNQb09a3NPjCKg2rhu5qb2S4r76ASyFNNtuFooJpZe37OgudVGtQ==",
+      "archive_sha256": "e6b0ce02b84d892e2e33e403485e7f3d6c29e2be6df65daf44d89ba564139745",
       "role": "Local browser accessibility audit only; not shipped or loaded by production pages."
     },
     "mysql": {
@@ -1100,7 +1062,7 @@
       "source": "https://dev.mysql.com/get/Downloads/MySQL-26.10/mysql-26.10.0-linux-glibc2.28-x86_64-minimal.tar.xz",
       "archive_sha256": "292e196560614eb5966e5034aaa949dbd4dd69870d67f090186023e35d0e835d",
       "vendor_md5": "5849500707bcd9babfa55c91e5760b7b",
-      "ci_image": "docker.io/library/mysql:26.10.0@sha256:f51c9c01c16b0eb5d81bb70ab7e7fcb3b96abc6a54114be3a94e8e569cae7815",
+      "ci_image": "docker.io/library/mysql:26.10.0.1@sha256:fc2e8fbc84d4faa389a761fa6033df1b4a40b21b4dc50b69eb5c2a8b0ac8adc3",
       "official_definition_source": "https://raw.githubusercontent.com/docker-library/official-images/master/library/mysql",
       "role": "Disposable synthetic SQLite/MySQL migration and store integration testing; not bundled with Healthbank."
     },
@@ -1111,29 +1073,29 @@
       "role": "Local isolated MySQL test-server shared-library dependency; not linked into Healthbank."
     },
     "browser_acceptance": {
-      "checked_at": "2026-10-28T19:57:17.357158+08:00",
+      "checked_at": "2026-12-31T03:21:10.358Z",
       "role": "Synthetic compiled-Go acquisition/cache/mobile/export acceptance on Linux Chromium, Firefox and WebKit; Chromium-only automated PDF generation. No production dependency or external scripts/fonts.",
       "toolchain_file": "web/tests/browser/toolchain.json",
-      "toolchain_sha256": "59ba3ed140b2c4fb65ac30c90602be41e8c31223ca1bc61f8ea91bf35a192099",
-      "playwright_version": "1.64.1",
-      "playwright_core_version": "1.64.1",
-      "chromium_version": "156.0.8078.4",
-      "chromium_revision": "1248",
-      "chromium_archive_sha256": "c3e50596aef52c58f8fda3c6b3411c33d34c88b177b3ed1c2243359fd3b8ba20",
+      "toolchain_sha256": "98878d8e237e855505ab6377ef5a119489bc162ecb46f3146049ec8265d865b9",
+      "playwright_version": "1.66.1",
+      "playwright_core_version": "1.66.1",
+      "chromium_version": "161.0.8219.4",
+      "chromium_revision": "1260",
+      "chromium_archive_sha256": "5a72bbd73f9031eaca95a604d8e0c2a88286bf35109f2036928ca28c0152a430",
       "font_sha256": "dce08bd4fd91aa8aa76ed8fea4b694c2dfb8550f67871e326843212ddbeb88b4",
       "command": "node scripts/browser-acceptance.mjs --binary <compiled-amd64> --evidence <synthetic-output>",
-      "setup_verification": "Exact npm packages and official browser manifest verified; pinned official Chromium/Firefox/WebKit archives and CJK font/license SHA-256 checked before extraction. Actual three-engine focused acceptance passed; Chromium CJK glyph selection checked. Linux WebKit is not physical iOS/macOS Safari.",
+      "setup_verification": "Official archive hashes and manifest checked. Linux browser execution and visual acceptance pending.",
       "system_dependencies": "Ubuntu24.04 browser libraries and Poppler; actual Poppler versions recorded in acceptance evidence, not represented as fully locked system packages.",
-      "browser_manifest_sha256": "2cfd419f71ac6475d81e1301fa86c34cf2a2a6bae2a0da4b5a2b18310216b6bf",
-      "firefox_version": "157.0",
-      "firefox_revision": "1555",
-      "firefox_archive_sha256": "564f74fa3c46cb83c6252145cf1569c95236c8c404d6a5a80cc736cf32265f0c",
+      "browser_manifest_sha256": "d70d76f8d6962534df5511563dc88340e0e88d47482d525e2dbee2430f9a403a",
+      "firefox_version": "162.0.1",
+      "firefox_revision": "1589",
+      "firefox_archive_sha256": "9f77ed29d3605342ea3af5d9a39b900ca6d187ab56bd7dd2f0fcbbadc7d06324",
       "webkit_version": "27.2",
-      "webkit_revision": "2370",
-      "webkit_archive_sha256": "63b31a5d68d908d9aee2e445b88edc4c1e1d1eba488f5bd7e35668f91315b968"
+      "webkit_revision": "2413",
+      "webkit_archive_sha256": "16c5b6a01d0208bb79e554f0d18d43099c98530ad0598f3b594e71e759c801ea"
     }
   },
-  "verified_complete_at": "2026-10-27 09:34:53+08:00",
+  "verified_complete_at": "2026-12-31T03:21:10.358Z",
   "runtime_refresh": {
     "checked_at": "2026-10-27T08:46:19.154355+00:00",
     "react_commit": "e9df86ca6991b779ee50bc744ad8bbdeefa9bae6",
@@ -1178,7 +1140,7 @@
     "tag_object": "3c47765e1f7af3a3f42de6b00463490864f739d2",
     "upstream_commit": "54455593555daf6bfcf3c480faaada7de3145357",
     "command": "staticcheck -checks=all ./cmd/... ./internal/...",
-    "compatibility": "Compiled and successfully executed with the existing pinned development Go; upstream documented release support covers Go 1.27. The compiler version and analyzer dependency graph were not modified.",
+    "compatibility": "The Go 1.28 development compiler emits indexed export format 6. The isolated analyzer module pins golang.org/x/tools at d3fd47c1e4b75c1f31b7ad4d6a25205015615446 for this format.",
     "license_attribution_refresh": {
       "path": "licenses/github.com__go-sql-driver__mysql/AUTHORS",
       "source_module": "github.com/go-sql-driver/mysql@v1.10.2-0.20261027070611-c9e0863414a0",

@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -39,6 +40,7 @@ var upstreamCodePattern = regexp.MustCompile(`^(?:[A-Z][0-9]{3}[A-Z]?|[0-9]{4})$
 type session struct {
 	mu                       sync.Mutex
 	touched                  time.Time // protected by App.mu
+	touchOrder               uint64    // protected by App.mu
 	requestGate              chan struct{}
 	pending                  int  // protected by App.mu, includes the active request
 	anonymous                bool // protected by App.mu; no retained workspace/verified identity
@@ -53,26 +55,29 @@ type session struct {
 	officialQuery            *officialQueryMetadata
 	cacheProvenance          *cacheReportProvenance
 	reportRevision           uint64
+	staged                   *stagedReport
+	committedStage           string
 	fetched                  string
 	complete                 bool
 	warnings                 []string
 	lastChallenge            time.Time
 }
 type App struct {
-	mu       sync.Mutex
-	sessions map[string]*session
-	subjects map[string]*subjectScope
-	packages map[string]*acquisitionPackage
-	store    *store.Store
-	catalog  *lab.Catalog
-	secret   []byte
-	version  string
-	mux      *http.ServeMux
-	stop     chan struct{}
-	done     chan struct{}
-	limits   config.ResourceLimits
-	budget   *resourceBudget
-	requests chan struct{}
+	lastTouch uint64 // protected by mu
+	mu        sync.Mutex
+	sessions  map[string]*session
+	subjects  map[string]*subjectScope
+	packages  map[string]*acquisitionPackage
+	store     *store.Store
+	catalog   *lab.Catalog
+	secret    []byte
+	version   string
+	mux       *http.ServeMux
+	stop      chan struct{}
+	done      chan struct{}
+	limits    config.ResourceLimits
+	budget    *resourceBudget
+	requests  chan struct{}
 }
 
 func New(db *store.Store, secret []byte, version string) (*App, error) {
@@ -104,6 +109,7 @@ func NewWithLimits(db *store.Store, secret []byte, version string, limits config
 	a.mux.HandleFunc("GET /api/auth/captcha", a.withSession(a.captcha))
 	a.mux.HandleFunc("POST /api/auth/login", a.withSession(a.login))
 	a.mux.HandleFunc("POST /api/auth/logout", a.withSession(a.logout))
+	a.mux.HandleFunc("POST /api/reports/commit", a.withSession(a.commitStagedReport))
 	a.mux.HandleFunc("GET /api/reports", a.withSession(a.fetchReports))
 	a.mux.HandleFunc("GET /api/supplementary", a.withSession(a.supplementary))
 	a.mux.HandleFunc("GET /api/documents", a.withSession(a.documents))
@@ -119,6 +125,7 @@ func NewWithLimits(db *store.Store, secret []byte, version string, limits config
 	a.mux.HandleFunc("POST /api/reports/demo", a.withSession(a.demo))
 	a.mux.HandleFunc("GET /api/catalog", a.withSession(a.catalogResponse))
 	a.mux.HandleFunc("PUT /api/settings", a.withSession(a.saveSettings))
+	a.mux.HandleFunc("POST /api/settings", a.withSession(a.previewSettings))
 	a.mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, 404, "not_found", "找不到這個服務端點。")
 	})
@@ -145,7 +152,7 @@ func (a *App) Handler() http.Handler {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; worker-src 'self'; manifest-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			w.Header().Set("Cache-Control", "no-store, private")
 			w.Header().Set("Pragma", "no-cache")
@@ -217,6 +224,7 @@ func (a *App) clearSessionState(s *session) {
 	s.raw = nil
 	s.officialQuery = nil
 	s.cacheProvenance = nil
+	s.staged, s.committedStage = nil, ""
 	s.reportRevision++
 	s.fetched = ""
 	s.complete = false
@@ -233,11 +241,24 @@ func secureRequest(r *http.Request) bool {
 	ip := net.ParseIP(host)
 	return err == nil && ip != nil && ip.IsLoopback() && strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
 }
+
+// Cookies are shared across ports. Independent loopback previews must not
+// replace each other's session when their separate stores reconcile a page.
+func sessionCookieName(r *http.Request) string {
+	host, port, err := net.SplitHostPort(r.Host)
+	if err == nil && (net.ParseIP(host).IsLoopback() || strings.EqualFold(host, "localhost")) {
+		if n, err := strconv.ParseUint(port, 10, 16); err == nil && n != 0 {
+			return cookieName + "_" + strconv.Itoa(int(n))
+		}
+	}
+	return cookieName
+}
+
 func (a *App) setCookie(w http.ResponseWriter, r *http.Request, id string) {
 	// Expiry is enforced by the server's rolling idle deadline. A fixed Max-Age
 	// would discard an actively used session after 30 minutes, while refreshing
 	// cookies on ordinary responses could resurrect a retired generation.
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: id, Path: "/", HttpOnly: true, Secure: secureRequest(r), SameSite: http.SameSiteStrictMode})
+	http.SetCookie(w, &http.Cookie{Name: sessionCookieName(r), Value: id, Path: "/", HttpOnly: true, Secure: secureRequest(r), SameSite: http.SameSiteStrictMode})
 }
 func (a *App) withSession(next func(http.ResponseWriter, *http.Request, *session)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -253,7 +274,7 @@ func (a *App) withSession(next func(http.ResponseWriter, *http.Request, *session
 		var s *session
 		var id string
 		created := false
-		if cookie, err := r.Cookie(cookieName); err == nil {
+		if cookie, err := r.Cookie(sessionCookieName(r)); err == nil {
 			id = cookie.Value
 			s = a.sessions[id]
 		}
@@ -316,7 +337,7 @@ func (a *App) withSession(next func(http.ResponseWriter, *http.Request, *session
 			created = true
 		}
 		if created {
-			s.touched = time.Now()
+			a.touchLocked(s)
 		}
 		if s.pending >= a.limits.SessionQueue+1 {
 			a.mu.Unlock()
@@ -359,7 +380,7 @@ func (a *App) withSession(next func(http.ResponseWriter, *http.Request, *session
 		a.mu.Lock()
 		current := a.sessions[id] == s
 		if current {
-			s.touched = time.Now()
+			a.touchLocked(s)
 		}
 		a.mu.Unlock()
 		if !current {
@@ -435,7 +456,7 @@ func (a *App) rotate(w http.ResponseWriter, r *http.Request, s *session) error {
 		}
 	}
 	a.sessions[id] = s
-	s.touched = time.Now()
+	a.touchLocked(s)
 	a.mu.Unlock()
 	s.csrf = csrf
 	a.setCookie(w, r, id)
@@ -670,6 +691,7 @@ func (s *session) resetReportAfterLogin() {
 	s.raw = nil
 	s.cacheProvenance = nil
 	s.officialQuery = nil
+	s.staged, s.committedStage = nil, ""
 	s.reportRevision++
 	s.complete = false
 	s.fetched = ""

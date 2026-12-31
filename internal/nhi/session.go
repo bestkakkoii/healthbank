@@ -133,7 +133,7 @@ func New() (*Session, error) {
 		ForceAttemptHTTP2:     true,
 	}
 	client := &http.Client{
-		Transport: transport,
+		Transport: &pacedTransport{base: transport, slot: make(chan struct{}, 1)},
 		Jar:       jar,
 		Timeout:   35 * time.Second,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {

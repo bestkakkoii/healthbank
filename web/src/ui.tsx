@@ -1,6 +1,6 @@
 // Copyright (c) 2026 bestkakkoii llc.
 // SPDX-License-Identifier: MIT
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useState, useEffect, useId, useRef, type ReactNode } from 'react';
 import type { Level } from './api';
 import { COPYRIGHT_YEAR, LEVELS } from './model';
 
@@ -210,11 +210,11 @@ export function Copyright({ className = '' }: { className?: string }) {
 export function LevelBadge({ level, compact = false }: { level: Level | null; compact?: boolean }) {
   return (
     <span className={`level-badge level-${level ?? 0}`}>
-      <span className="level-dot" />
+      <span aria-hidden="true">{level === 1 ? "✓" : level ? "!" : "?"}</span>
       {level ? (
         <>
-          <b>L{level}</b>
-          <span>{compact ? LEVELS[level].short : LEVELS[level].label}</span>
+
+          <span>{compact ? LEVELS[level].short : LEVELS[level].label}</span><small> · L{level}</small>
         </>
       ) : (
         <span>未判定</span>
@@ -252,19 +252,37 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const popover = title === "更多" && matchMedia("(min-width: 900px)").matches;
   const descriptionId = useId();
   useEffect(() => {
     const dialog = ref.current;
     const previous = document.activeElement as HTMLElement | null;
-    dialog?.showModal();
+    if (popover) dialog?.showPopover();
+    else dialog?.showModal();
+    const controller = new AbortController();
+    window.addEventListener('popstate', () => {
+      if (popover) dialog?.hidePopover();
+      else if (dialog?.open) dialog.requestClose();
+    }, { signal: controller.signal });
+    const entry: unknown = history.state;
+    if (entry && typeof entry === 'object' && 'sheet' in entry) history.replaceState({ sheet: titleId }, '');
+    else history.pushState({ sheet: titleId }, '');
     return () => {
-      dialog?.close();
-      previous?.focus();
+      controller.abort();
+      queueMicrotask(() => {
+        const state: unknown = history.state;
+        if (state && typeof state === 'object' && 'sheet' in state && state.sheet === titleId) history.back();
+      });
+      if (popover) dialog?.hidePopover();
+      else dialog?.close();
+      previous?.focus({ preventScroll: true });
     };
-  }, []);
+  }, [titleId, popover]);
   return (
     <dialog
       ref={ref}
+      popover={popover ? 'auto' : undefined}
+      onToggle={e => { if (popover && e.newState === 'closed') onClose(); }}
       className={`modal ${wide ? 'modal-wide' : ''}`}
       aria-labelledby={titleId}
       aria-describedby={subtitle ? descriptionId : undefined}
@@ -293,7 +311,6 @@ export function Modal({
         <button type="button" className="button secondary" onClick={onClose} disabled={busy}>
           關閉
         </button>
-        <Copyright />
       </div>
     </dialog>
   );
@@ -319,10 +336,15 @@ export function Alert({
 }
 
 export function Loading({ label = '資料處理中…' }: { label?: string }) {
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaiting(true), 2000);
+    return () => clearTimeout(timer);
+  }, []);
   return (
     <span className="loading" role="status">
       <span className="spinner" />
-      {label}
+      {label}{waiting && "，還在處理，請稍候。"}
     </span>
   );
 }

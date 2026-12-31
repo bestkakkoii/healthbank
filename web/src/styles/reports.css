@@ -1,0 +1,144 @@
+/* Copyright (c) 2026 bestkakkoii llc. */
+/* SPDX-License-Identifier: MIT */
+
+
+.scenario-controls, .scenario-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 1rem;
+  margin-block: 1rem;
+}
+.scenario-fields, .scenario-result {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  overflow-wrap: anywhere;
+}
+.scenario-fields .field + .field { margin-block-start: .75rem; }
+.scenario-fields legend { padding-inline: .35rem; font-weight: 650; }
+.scenario-range { font-size: 1.15em; font-weight: 700; }
+.scenario-result p { margin-block: .5rem; }
+.scenario-result small { display: block; line-height: 1.6; }
+.scenario-birthdate { margin-block: .75rem; }
+.scenario-birthdate summary { cursor: pointer; padding-block: .75rem; }
+.scenario-birthdate input { max-inline-size: 100%; }
+.scenario-confirmation { margin-block: 1rem; align-items: start; }
+.scenario-estimate { border-block-start: 1px solid var(--border); margin-block-start: .75rem; padding-block-start: .75rem; }
+.clinical-comparison input, .clinical-comparison select { min-inline-size: 0; max-inline-size: 100%; }
+
+
+.scenario-badge { display: grid; gap: .15rem; font-size: .85em; border: 1px solid currentColor; padding: .25rem .4rem; border-radius: .35rem; text-align: start; }
+.scenario-low, .scenario-high { color: var(--level-3); }
+.scenario-within { color: var(--ink); }
+.analysis-tools { padding: 20px 22px; margin-block: 1rem; min-inline-size: 0; }
+.analysis-tools summary, .panel > summary { cursor: pointer; padding: .7rem; font-weight: 700; }
+.multi-indicator-item { margin-block: 1rem; min-width: 0; }
+.difference-summary { display: grid; gap: .3rem; padding: .6rem 0; overflow-wrap: anywhere; }
+.analysis-export { display: flex; gap: .7rem; flex-wrap: wrap; align-items: center; padding-block: .8rem; }
+.chart-cursor { stroke: var(--ink); stroke-dasharray: 4 4; stroke-width: 1.5; pointer-events: none; }
+@media (max-width: 640px) { .analysis-tools .scenario-grid { grid-template-columns: 1fr; } }
+
+.intake-list { display: grid; gap: .6rem; margin-block: 1rem; }
+.intake-item { display: grid; gap: .3rem; padding: .7rem; border: 1px solid var(--border); border-radius: .5rem; overflow-wrap: anywhere; }
+.intake-item p:empty { display: none; }
+.intake-item > div { display: flex; gap: .5rem; flex-wrap: wrap; }
+.intake-editor { padding: .8rem 0; }
+
+.supplementary-list {display:grid;gap:.6rem;max-height:36rem;overflow:auto;overscroll-behavior:contain;}
+.supplementary dl > div {display:grid;grid-template-columns:minmax(6rem,1fr) minmax(0,3fr);gap:.6rem;padding:.25rem 0;}
+.supplementary dd {margin:0;white-space:pre-wrap;overflow-wrap:anywhere;}
+.supplementary summary {overflow-wrap:anywhere;}
+@media (max-width:480px){.supplementary dl > div{grid-template-columns:1fr;gap:.1rem;}}
+@media print {.supplementary-list{max-height:none;overflow:visible;}}
+
+.analysis-context-stamp {font-size:.95rem;line-height:1.5;overflow-wrap:anywhere;margin:.5rem 0 1rem;}
+
+
+.compact-disclosure, details.analysis-tools:not([open]) { padding: .35rem .65rem; margin-block: .5rem; }
+.compact-disclosure > summary, .analysis-tools > summary { padding: .3rem 0; min-block-size: 48px; line-height: 1.35; align-content: center; }
+@media screen and (max-width: 640px) {
+  .page-heading .eyebrow { display: none; }
+  .page-heading h1 { font-size: 1.45rem; }
+  .page-heading { margin-block-end: .65rem; gap: .6rem; }
+  .page-heading p { margin-block-start: .35rem; }
+  .main-content { padding-block-start: .6rem; }
+
+
+
+  .analysis-context-stamp { font-size: .85rem; margin-block: .35rem .65rem; }
+}
+@media print { .compact-disclosure { display: none; } }
+
+
+.chart-scale { min-width: 0; max-width: 100%; margin: 0; }
+.chart-scale select { max-width: 100%; }
+.chart-selection { display: flex; flex-direction: column; gap: .5rem; padding: .75rem; border: 1px solid var(--border); border-radius: .5rem; max-height: 22rem; overflow: auto; }
+.chart-selection .button { white-space: normal; overflow-wrap: anywhere; text-align: start; }
+
+.medicine-timeline { min-width: 0; overflow-wrap: anywhere; }
+.medicine-chart-scroll { max-width: 100%; overflow-x: auto; }
+.medicine-chart-scroll svg { width: 100%; min-width: 46.25rem; height: auto; display: block; font-size: 16px; }
+.medicine-event-dot { fill: var(--ink); stroke: var(--surface); stroke-width: 2; }
+.medicine-events { display: grid; gap: .5rem; margin-top: .75rem; }
+.medicine-event-row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; border-top: 1px solid var(--border); padding: .5rem 0; }
+.medicine-event-row .button { margin-inline-start: auto; }
+
+
+.chart-access-tools, .chart-record-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-block: .7rem; min-inline-size: 0; }
+.chart-access-tools > *, .chart-record-pagination > * { min-inline-size: 0; max-inline-size: 100%; }
+.chart-access-tools .button, .chart-record-pagination .button { white-space: normal; overflow-wrap: anywhere; }
+.chart-access-tools summary { min-block-size: 48px; padding: .5rem; cursor: pointer; }
+.chart-access-tools details[open] { flex-basis: 100%; }
+.chart-records > h3 { scroll-margin-block-start: 1rem; }
+.chart-records > h3:focus-visible { outline-offset: 4px; }
+.dataset-tools { scroll-margin-block-start: 1rem; }
+.dataset-tools-count { display: block; font-weight: 400; font-size: .85em; color: var(--ink-muted); }
+.dataset-tools[open] > p { margin-block: .65rem; }
+.dataset-format-options, .portable-export-options { margin-block: .6rem; }
+.dataset-format-options > summary, .portable-export-options > summary { min-block-size: 48px; cursor: pointer; }
+.portable-export { border-block-start: 1px solid var(--border); margin-block: .8rem; padding-block: .8rem; min-inline-size: 0; }
+.portable-export .button-row { margin-block: .65rem; }
+.portable-export .button { white-space: normal; overflow-wrap: anywhere; max-inline-size: 100%; }
+.portable-export .helper-text { margin-block: .4rem; }
+.terminology-english { display: block; margin-top: .2rem; color: var(--ink-muted); font-size: .85em; font-weight: 400; line-height: 1.4; overflow-wrap: anywhere; text-transform: none; }
+.grading-context-label { display: block; margin-top: .25rem; color: var(--ink-muted); font-size: .8em; font-weight: 400; line-height: 1.5; overflow-wrap: anywhere; }
+.grading-context-notes { margin-block: .75rem; font-size: .9rem; line-height: 1.6; overflow-wrap: anywhere; }
+.grading-context-notes > summary { cursor: pointer; padding-block: .3rem; min-block-size: 44px; }
+.grading-context-notes ul { padding-left: 1.4rem; }
+.grading-context-notes li + li { margin-top: .65rem; }
+.grading-context-notes p { margin-block: .3rem; }
+.grading-legend-scope { flex-basis: 100%; color: var(--ink-muted); font-size: .85em; line-height: 1.5; overflow-wrap: anywhere; }
+.device-health-cache { min-inline-size: 0; }
+.device-health-cache p { overflow-wrap: anywhere; }
+.device-health-cache .button-row { flex-wrap: wrap; margin-block: .7rem; }
+.device-health-cache .button { white-space: normal; overflow-wrap: anywhere; max-inline-size: 100%; }
+@media (max-width: 480px) {
+  .chart-record-pagination > span { flex-basis: 100%; order: -1; }
+  .chart-access-tools > .button { inline-size: 100%; }
+}
+
+.download-notice {
+  position: fixed;
+  z-index: 100;
+  inset-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+  inset-block-end: max(12px, env(safe-area-inset-bottom));
+  margin: 0 auto;
+  max-inline-size: 32rem;
+  pointer-events: none;
+}
+.download-notice-top {
+  inset-block: max(12px, env(safe-area-inset-top)) auto;
+}
+
+.report-coverage > summary svg { vertical-align: -0.2em; margin-inline: .35em .45em; }
+.report-coverage > summary .error-text { margin-inline-start: .6em; }
+.advanced-acquisition > summary,
+.report-coverage > summary {
+  min-block-size: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+.advanced-acquisition > summary[aria-disabled="true"] { cursor: default; }
+.report-coverage > summary svg { vertical-align: middle; }

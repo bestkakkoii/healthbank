@@ -1,11 +1,14 @@
 // Copyright (c) 2026 bestkakkoii llc.
 // SPDX-License-Identifier: MIT
 import { StrictMode, Component, type ReactNode } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createRoot, hydrateRoot } from 'react-dom/client';
+import { registerPWA } from './pwa';
 import App from './App';
 import { COPYRIGHT_YEAR } from './model';
 import './styles.css';
 import './report-tools.css';
+import './design.css';
+import './styles/reading.css';
 
 class ApplicationBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
@@ -31,16 +34,21 @@ class ApplicationBoundary extends Component<{ children: ReactNode }, { failed: b
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Application root element is missing.');
-createRoot(root, {
-  // React's default handlers may print the original Error and component stack.
-  // Keep failures traceable without logging input, medical state or credentials.
+const options = {
+
+
   onCaughtError: () => console.error('APPLICATION_RENDER_FAILED'),
   onUncaughtError: () => console.error('APPLICATION_UNCAUGHT_RENDER_FAILED'),
   onRecoverableError: () => console.warn('APPLICATION_RENDER_RECOVERED'),
-}).render(
+};
+const application = (
   <StrictMode>
     <ApplicationBoundary>
       <App />
     </ApplicationBoundary>
-  </StrictMode>,
+  </StrictMode>
 );
+if (root.hasChildNodes()) hydrateRoot(root, application, options);
+else createRoot(root, options).render(application);
+
+registerPWA();

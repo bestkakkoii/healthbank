@@ -1,5 +1,7 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
+import { dateLabel } from './model';
 import { useEffect, useRef, useState } from 'react';
+import { downloadBlob } from './download';
 import { readableError } from './api';
 import { appendAcquisitionParts, inspectAcquisitionZIP, MAX_RESTORE_PARTS, recoveredAcquisitionDataset, recoveredOriginalBlob,
   restoreAcquisitionOriginals, type AcquisitionRestorePart, type OriginalRestoreProgress, type OriginalRestoreResult } from './acquisition-restore';
@@ -85,8 +87,6 @@ export function CollectionTools({ initial, disabled, onImport, onChange }: {
         if (!valid()) return;
         setMessage(`正在檢查 ZIP 索引 ${index + 1}／${files.length}：${file.name}`);
         additions.push(await inspectAcquisitionZIP(file, signal));
-        // Enforce aggregate bounds while inspecting, before retaining another
-        // potentially large manifest. No partial selection is installed on error.
         appendAcquisitionParts(previous, additions);
       }
       if (!valid()) return;
@@ -105,9 +105,7 @@ export function CollectionTools({ initial, disabled, onImport, onChange }: {
   function saveOriginal(result: OriginalRestoreResult) {
     const current = selectionRef.current; if (current?.kind !== 'originals') return;
     try {
-      const url = URL.createObjectURL(recoveredOriginalBlob(current, result)), link = document.createElement('a');
-      link.href = url; link.download = result.name; link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      if (!downloadBlob(() => recoveredOriginalBlob(current, result), result.name)) return;
       setMessage('已啟動原始檔另存；瀏覽器管理下載，請自行確認檔案保存成功。大型檔使用原始 ZIP 的範圍，不整包讀入記憶體。');
     } catch (failure) { setError(readableError(failure)); }
   }
@@ -133,14 +131,14 @@ export function CollectionTools({ initial, disabled, onImport, onChange }: {
     <input className="sr-only" ref={zipInput} type="file" multiple accept=".zip,application/zip" aria-label="選擇原始檔 ZIP 部分" disabled={disabled || busy}
       onChange={event => { const files = Array.from(event.target.files ?? []); event.target.value = ''; if (files.length) chooseZIPs(files); }} />
     {selection?.kind === 'batches' && <section className="collection-summary" aria-label="分批保存還原">
-      <h4>分批查詢：{selection.manifest.query.from} 至 {selection.manifest.query.to}</h4>
+      <h4>分批查詢：{dateLabel(selection.manifest.query.from)} 至 {dateLabel(selection.manifest.query.to)}</h4>
       <p>{selection.manifest.batches.length} 批；{selection.manifest.batches.filter(item => item.dataset).length} 批有匯出描述，{Object.keys(selection.files).length} 批已選取檔案。{selection.current_index ? `目前開啟第 ${selection.current_index} 批。` : ''}</p>
       <button type="button" className="button secondary" disabled={disabled || busy} onClick={() => membersInput.current?.click()}>選取各批資料 JSON</button>
       <input className="sr-only" ref={membersInput} type="file" multiple accept=".json,application/json" aria-label="選擇分批資料 JSON 檔案" disabled={disabled || busy}
         onChange={event => { const files = Array.from(event.target.files ?? []); event.target.value = ''; chooseBatchFiles(files); }} />
       <p className="helper-text">每次只載入一批，保留該批查詢、未完成狀態與重複紀錄；不把不同批次的本機識別視為同一筆醫療紀錄。保存確認由當時的使用者提供，仍需核對檔案內容。</p>
       <ol className="collection-file-list" start={shownPage * PAGE_SIZE + 1}>{batches.slice(shownPage * PAGE_SIZE, (shownPage + 1) * PAGE_SIZE).map(batch => <li key={batch.index}>
-        <div><strong>{batch.query.from} 至 {batch.query.to}</strong><p>{batch.dataset ? `${batch.dataset.acquisition.source_entries} 筆來源紀錄、${batch.dataset.acquisition.laboratory_records} 筆檢驗；${batch.dataset.acquisition.acquired ? '可讀取項目已處理' : '仍有未完成項目'}；${batch.dataset.saved_acknowledged ? '當時已確認保存' : '當時未確認保存'}。` : '這批沒有匯出描述，無法視為已保存。'}</p>
+        <div><strong>{dateLabel(batch.query.from)} 至 {dateLabel(batch.query.to)}</strong><p>{batch.dataset ? `${batch.dataset.acquisition.source_entries} 筆來源紀錄、${batch.dataset.acquisition.laboratory_records} 筆檢驗；${batch.dataset.acquisition.acquired ? '可讀取項目已處理' : '仍有未完成項目'}；${batch.dataset.saved_acknowledged ? '當時已確認保存' : '當時未確認保存'}。` : '這批沒有匯出描述，無法視為已保存。'}</p>
           {batch.dataset && <p className="helper-text">{selection.files[batch.index]?.name ?? batch.dataset.name} · {selection.files[batch.index] ? '已選取，開啟時校驗' : '尚未選取檔案'}</p>}</div>
         {batch.dataset && <div className="health-data-actions">
           <button type="button" className="button secondary" disabled={disabled || busy || !selection.files[batch.index]} onClick={() => openBatch(batch.index)}>{selection.current_index === batch.index ? '重新開啟此批' : '開啟此批資料'}</button>

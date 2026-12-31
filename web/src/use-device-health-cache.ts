@@ -1,10 +1,10 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import type { ReportResponse, Session } from './api';
 import { readableError } from './api';
 import type { DataCategory, DownloadedAttachment, HealthDataSnapshot } from './health-data';
 import { exportDataset, type DatasetProducer, type ImportedDataset } from './health-dataset';
-import { clearAllDeviceCaches, clearDeviceCache, DeviceCacheError, enableDeviceCache, inspectDeviceCache, loadDeviceCache,
+import { clearAllDeviceCaches, clearDeviceCache, enableDeviceCache, inspectDeviceCache, loadDeviceCache,
   sameDeviceCacheLease, saveDeviceCache, verifiedCacheProfile, watchDeviceCache,
   type DeviceCacheLease, type DeviceCacheMetadata, type DeviceCacheState } from './device-health-cache';
 
@@ -16,9 +16,9 @@ interface Inputs {
 }
 interface Options extends Inputs {
   session: Session; ready: boolean; blocked: boolean; cacheView: boolean; loginRequest: number;
-  restore: (dataset: ImportedDataset, metadata: DeviceCacheMetadata, lease: DeviceCacheLease, signal: AbortSignal) => Promise<void>;
+  restore: (dataset: ImportedDataset, metadata: DeviceCacheMetadata, lease: DeviceCacheLease, signal: AbortSignal) => Promise<boolean>;
   clearWorkspace: (key: string, scope: 'cache_only' | 'all_reports', signal: AbortSignal) => Promise<void>;
-  initialFetch: (signal: AbortSignal) => Promise<void>;
+  consent: boolean;
   refresh: (signal: AbortSignal) => Promise<void>;
 }
 function sameInput(first: Inputs | null, second: Inputs): boolean {
@@ -36,11 +36,12 @@ export function useDeviceHealthCache(options: Options) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const latest = useRef(options), currentIdentity = useRef(identity);
+  const latest = useEffectEvent(() => options);
+  const currentIdentity = useRef(identity);
   const lease = useRef<DeviceCacheLease | null>(null), lastSaved = useRef<Inputs | null>(null);
   const load = useRef<AbortController | null>(null), write = useRef<AbortController | null>(null), mutation = useRef<AbortController | null>(null);
   const paused = useRef(false), reconciling = useRef(false);
-  useLayoutEffect(() => { latest.current = options; currentIdentity.current = identity; }, [options, identity]);
+  useLayoutEffect(() => { currentIdentity.current = identity; }, [options, identity]);
 
   function publish(next: DeviceCacheState) { lease.current = next.lease; setState(next); }
   function cancelPending() { load.current?.abort(); write.current?.abort(); load.current = null; write.current = null; }
@@ -60,18 +61,24 @@ export function useDeviceHealthCache(options: Options) {
           controller.signal.throwIfAborted();
           publish(DISABLED); setOwner(identity); setPhase('idle'); setError(''); setNotice(''); return;
         }
+        if (options.consent && !(await inspectDeviceCache(key)).enabled) {
+          controller.signal.throwIfAborted();
+          await enableDeviceCache(key);
+        }
         const loaded = await loadDeviceCache(key, controller.signal);
         controller.signal.throwIfAborted();
         if (currentIdentity.current !== identity) return;
         publish(loaded.state); setPhase('loading'); setError(''); setNotice('');
         if (loaded.dataset && loaded.state.metadata && loaded.state.lease) {
-          await latest.current.restore(loaded.dataset, loaded.state.metadata, loaded.state.lease, controller.signal);
+          const keptLive = await latest().restore(loaded.dataset, loaded.state.metadata, loaded.state.lease, controller.signal);
           controller.signal.throwIfAborted();
-          setNotice('已開啟這位使用者在此裝置保存的資料；本次登入未自動重新拉取全部歷史。');
+          setNotice(keptLive
+            ? '醫療來源已從此裝置快取開啟；檢驗工作區保留目前另行取得的官方資料。各來源保留原始取得時間。需要更新時，請使用「清除舊資料並重新取得全部來源」。'
+            : '已開啟這位使用者在此裝置保存的資料。');
         } else {
-          await latest.current.clearWorkspace(key, 'cache_only', controller.signal);
+          await latest().clearWorkspace(key, 'cache_only', controller.signal);
           controller.signal.throwIfAborted();
-          if (options.loginRequest > 0) await latest.current.initialFetch(controller.signal);
+
         }
       } catch (failure) {
         if (!controller.signal.aborted && currentIdentity.current === identity) {
@@ -83,12 +90,6 @@ export function useDeviceHealthCache(options: Options) {
               if (currentIdentity.current === identity) publish(current);
             } catch { /* Failed storage must not become an implicit opt-in. */ }
           }
-          if (failure instanceof DeviceCacheError && failure.code === 'unavailable' && options.loginRequest > 0) {
-            // Device storage is optional; a browser refusing IndexedDB must
-            // still be able to use the verified, transient official workflow.
-            try { await latest.current.initialFetch(controller.signal); }
-            catch (fetchFailure) { if (!aborted(controller.signal)) setError(readableError(fetchFailure)); }
-          }
         }
       } finally {
         if (!controller.signal.aborted && currentIdentity.current === identity) { setOwner(identity); setPhase('idle'); load.current = null; }
@@ -96,7 +97,7 @@ export function useDeviceHealthCache(options: Options) {
     }
     void initialize();
     return () => { controller.abort(); write.current?.abort(); mutation.current?.abort(); };
-  }, [identity, key, options.ready, options.loginRequest]);
+  }, [identity, key, options.ready, options.consent, options.loginRequest]);
 
   useEffect(() => {
     if (!key || !options.ready) return;
@@ -114,7 +115,7 @@ export function useDeviceHealthCache(options: Options) {
         publish(next);
         const cleared = !next.lease || previous.global_epoch !== next.lease.global_epoch || previous.profile_epoch !== next.lease.profile_epoch;
         if (cleared) {
-          await latest.current.clearWorkspace(profileKey, 'cache_only', controller.signal);
+          await latest().clearWorkspace(profileKey, 'cache_only', controller.signal);
           controller.signal.throwIfAborted();
           setNotice('本機快取已在另一個分頁清除或重新取得；本頁的舊快取已移除，沒有自動重新建立。');
         } else setNotice('另一個分頁已保存較新的快取。本頁仍保留目前畫面；重新取得前，不會覆蓋另一個分頁的版本。');
@@ -180,7 +181,7 @@ export function useDeviceHealthCache(options: Options) {
       controller.signal.throwIfAborted();
       if (currentIdentity.current !== identity) return;
       publish(DISABLED); lastSaved.current = null;
-      if (key) await latest.current.clearWorkspace(key, 'all_reports', controller.signal);
+      if (key) await options.clearWorkspace(key, 'all_reports', controller.signal);
       controller.signal.throwIfAborted();
       setNotice(all ? '已清除此網站在這部裝置的所有健康快取與保存同意。自行下載的檔案須另外管理。' : '已清除此使用者的健康快取、保存同意與目前工作區。');
     } catch (failure) { if (!controller.signal.aborted) setError(readableError(failure)); }
@@ -197,9 +198,9 @@ export function useDeviceHealthCache(options: Options) {
       cleared = true;
       if (currentIdentity.current !== identity) return;
       publish(next); lastSaved.current = null;
-      await latest.current.clearWorkspace(key, 'all_reports', controller.signal);
+      await options.clearWorkspace(key, 'all_reports', controller.signal);
       controller.signal.throwIfAborted();
-      await latest.current.refresh(controller.signal);
+      await options.refresh(controller.signal);
       controller.signal.throwIfAborted();
       paused.current = false; setError(''); setNotice('重新取得已結束。已成功取得的資料可查看／保存；各來源仍保留其失敗、缺漏及完整性限制。');
     } catch (failure) {

@@ -1,29 +1,29 @@
 {
-  "verified_at": "2026-10-28",
+  "verified_at": "2026-12-31",
   "playwright": {
-    "version": "1.64.1",
-    "source_commit": "cfe490d941f992655948eee8fd4fd94e1c4234bf",
-    "browser_manifest_sha256": "2cfd419f71ac6475d81e1301fa86c34cf2a2a6bae2a0da4b5a2b18310216b6bf",
-    "release": "https://github.com/microsoft/playwright/releases/tag/v1.64.1"
+    "version": "1.66.1",
+    "source_commit": "4222ebe7f99e30789ee65f29b14ac9f29f7ff9bd",
+    "browser_manifest_sha256": "d70d76f8d6962534df5511563dc88340e0e88d47482d525e2dbee2430f9a403a",
+    "release": "https://github.com/microsoft/playwright/releases/tag/v1.66.1"
   },
   "chromium": {
-    "revision": "1248",
-    "version": "156.0.8078.4",
-    "manifest": "https://raw.githubusercontent.com/microsoft/playwright/v1.64.1/packages/playwright-core/browsers.json",
-    "linux_x64_url": "https://storage.googleapis.com/chrome-for-testing-public/156.0.8078.4/linux64/chrome-headless-shell-linux64.zip",
-    "linux_x64_sha256": "c3e50596aef52c58f8fda3c6b3411c33d34c88b177b3ed1c2243359fd3b8ba20"
+    "revision": "1260",
+    "version": "161.0.8219.4",
+    "manifest": "https://raw.githubusercontent.com/microsoft/playwright/v1.66.1/packages/playwright-core/browsers.json",
+    "linux_x64_url": "https://storage.googleapis.com/chrome-for-testing-public/161.0.8219.4/linux64/chrome-headless-shell-linux64.zip",
+    "linux_x64_sha256": "5a72bbd73f9031eaca95a604d8e0c2a88286bf35109f2036928ca28c0152a430"
   },
   "firefox": {
-    "revision": "1555",
-    "version": "157.0",
-    "linux_x64_url": "https://playwright.download.prss.microsoft.com/dbazure/download/playwright/builds/firefox/1555/firefox-ubuntu-24.04.zip",
-    "linux_x64_sha256": "564f74fa3c46cb83c6252145cf1569c95236c8c404d6a5a80cc736cf32265f0c"
+    "revision": "1589",
+    "version": "162.0.1",
+    "linux_x64_url": "https://playwright.download.prss.microsoft.com/dbazure/download/playwright/builds/firefox/1589/firefox-ubuntu-24.04.zip",
+    "linux_x64_sha256": "9f77ed29d3605342ea3af5d9a39b900ca6d187ab56bd7dd2f0fcbbadc7d06324"
   },
   "webkit": {
-    "revision": "2370",
+    "revision": "2413",
     "version": "27.2",
-    "linux_x64_url": "https://playwright.download.prss.microsoft.com/dbazure/download/playwright/builds/webkit/2370/webkit-ubuntu-24.04.zip",
-    "linux_x64_sha256": "63b31a5d68d908d9aee2e445b88edc4c1e1d1eba488f5bd7e35668f91315b968"
+    "linux_x64_url": "https://playwright.download.prss.microsoft.com/dbazure/download/playwright/builds/webkit/2413/webkit-ubuntu-24.04.zip",
+    "linux_x64_sha256": "16c5b6a01d0208bb79e554f0d18d43099c98530ad0598f3b594e71e759c801ea"
   },
   "font": {
     "family": "Noto Sans CJK TC",

@@ -101,7 +101,7 @@
       "githubUsername": "theruther4d"
     },
     {
-      "name": "Guilherme H\u00fcbner",
+      "name": "Guilherme Hübner",
       "githubUsername": "guilhermehubner"
     },
     {
@@ -157,7 +157,7 @@
       "githubUsername": "disjukr"
     },
     {
-      "name": "Victor Magalh\u00e3es",
+      "name": "Victor Magalhães",
       "githubUsername": "vhfmag"
     },
     {
@@ -173,5 +173,5 @@
       "githubUsername": "mattpocock"
     }
   ],
-  "healthbankSourceCommit": "0d5b76188fd585fe187acb6cffbe08071f2bdd16"
+  "healthbankSourceCommit": "45c7e93ab10e8d8b4df0fa7fc3753867472ce402"
 }

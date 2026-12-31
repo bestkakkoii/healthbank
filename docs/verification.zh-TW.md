@@ -2,6 +2,20 @@
 
 © 2026 bestkakkoii llc. 原始碼採 MIT 授權。
 
+## v1.0.3-rc.12 — 2026-12-31（Asia/Taipei）
+
+在 Windows 使用合成資料和 Orca 內嵌瀏覽器驗證登入後只讀取檢驗、開啟醫療紀錄時再讀取用藥清單、總覽與進階取得區塊的收合、停止與續傳、設定還原預覽與取消，以及下載失敗後重試。版面複查涵蓋 390×844、820×1180、1280×860、844×390、明暗主題及 100% 與 200% 字級。以下各節記錄各階段的測試範圍。上述畫面取自候選版準備前的整合與版面測試，未重跑最後的按鈕間距及快取調整。
+
+候選版準備時以 Node.js 26.15.1 重建前端、核對來源與產物雜湊、執行 lint，並以 Windows Go 工具鏈建置一般程式及獨立的合成測試版本。發行測試以本機替身驗證，未發布。Linux 三引擎驗收腳本已更新，仍須由 CI 實跑。未登入正式官方服務、未在 Linux 執行程式、未操作原生列印對話框，也未用實體行動裝置驗證。
+
+## 2026-12-31 本機整合驗證
+
+- Windows 上以一般建置產生前端，再用 Go 測試覆蓋檔替換上游傳輸。Orca 內建瀏覽器在 1280×860 與 390×844 各用新本機來源讀取靜態歡迎頁，核對主程式、樣式傳輸與 React 接管後的主控台。另以 844×390 切換 200% 字級，查看短橫向畫面。
+- 三種尺寸均以合成帳號登入、取得 8 筆檢驗、開啟比較與趨勢明細、進入醫療紀錄、切換外觀與字級、預覽並取消還原設定、下載 CSV、登出及進出示範。上游路徑紀錄顯示登入後只查檢驗，開啟醫療紀錄才查用藥，同時最多一筆。先前完整取得的合成測試含 1,485 次上游請求。
+- 分項驗證另涵蓋四種尺寸的版面與鍵盤操作、匯入中斷後復原、四種下載建立失敗與取消重試、同時建立工作階段、暫存報告提交與設定版本衝突。效能測試每組取五次，最後一輪 390 與 1280 寬的冷啟動首頁 LCP 中位數分別為 420 與 376 毫秒。比較頁仍曾出現超過 50 毫秒的任務。
+- 僅使用合成資料。未驗證官方實際登入、Linux 執行、原生列印對話框、實體裝置或遠端部署。瀏覽器模擬隱藏狀態不代表真實背景分頁行為。
+
+
 本文件按批次記錄實際執行的驗證；舊版結果不是新變更的驗收證據。部署目標與支援範圍見 README，
 工具及依賴來源集中在 `DEPENDENCIES.md`、`dependencies.lock.json`。各批次明列環境、命令、略過與阻礙。
 
@@ -10,6 +24,51 @@
 rc.7 已公開，主線／標籤提交為 `90736de309f6c5ba62ba2200b7e8f0e91c96c21d`；其 [PR CI](https://github.com/bestkakkoii/healthbank/actions/runs/40614282495)、[主線 CI](https://github.com/bestkakkoii/healthbank/actions/runs/40615480756) 及 [Release](https://github.com/bestkakkoii/healthbank/actions/runs/40615480661) 均成功，三個壓縮包與校驗碼已完成實際下載核對。rc.8 亦已公開，主線／標籤為 `479f4ce428859404af0d90a7a5e48ae0c567a21f`，[主線 CI](https://github.com/bestkakkoii/healthbank/actions/runs/40627113644) 與 [Release](https://github.com/bestkakkoii/healthbank/actions/runs/40627113675) 成功，公開時間為 2026-10-28T03:40:26Z。rc.9 已公開，主線／標籤為 `f9a7f33624579ea1a680eb8891a47081c50a48c2`；[PR CI](https://github.com/bestkakkoii/healthbank/actions/runs/40634984343)、[主線 CI](https://github.com/bestkakkoii/healthbank/actions/runs/40635944013) 與 [Release](https://github.com/bestkakkoii/healthbank/actions/runs/40635943907) 均成功。RC10 已於 2026-10-28T08:19:27Z 公開，主線／標籤為 `596d1d94c78c6f7e2741fae863fc72f034a438e0`；[主線 CI](https://github.com/bestkakkoii/healthbank/actions/runs/40655070855) 與 [Release](https://github.com/bestkakkoii/healthbank/actions/runs/40655070890) 均成功。後續候選版仍須以自己的精確提交、完整測試及實際下載結果判定。
 真正無法用合成資料取代的外部驗收詳見 [交付驗收清單](acceptance.zh-TW.md)；未連入使用者主機，不代表正式站點已更新。
 
+
+## 2026-12-31 合成登入、按需讀取與報表提交
+
+使用獨立 Go 測試建置與 Orca 內嵌瀏覽器操作。測試登入後只發出檢驗首頁與搜尋，預載用藥後開啟紀錄未重抓。已實測錯誤驗證碼、上游 503、重試、停止、到期、快取還原與清除、重啟後個人上限 141、合成 HTML／ZIP 匯入、CSV／SVG／列印 HTML，以及含兩個合成附件的原始檔 ZIP。78 個清單的解析另以測試替身核對。完整清單的逐月明細並未全部驗完。報告暫存測試涵蓋舊版本、取消、遺失回應與重複確認。正式執行檔隔離檢查與測試指令見 README_AI.md。
+
+未使用真實帳號或官方服務。原生列印、Linux 執行、實機與遠端部署未驗證。
+
+## 2026-12-31 按需讀取與 Windows 封裝
+
+Orca 內嵌瀏覽器已進入合成示範並切換畫面。Go 合成 HTTP 站測得四個競爭請求依序到達，間隔約 316 毫秒。這是連線器層的量測，尚未以官方帳號驗證。Windows 不支援 POSIX FIFO 與解壓後執行權限，仍檢查 tar 內的 0755。未執行 Linux 真機、正式發布或遠端部署。
+
+## 2026-12-31 嵌入式前端交付驗證（Windows，整合中）
+
+- Node 26.15.1 執行 `node scripts/build-web.mjs` 及 `node scripts/build-web.mjs --verify` 通過，包含編譯後的服務工作執行緒略過 API 導覽請求的檢查。原本單檔 JS 為 702,982 位元組，CSS 為 79,364 位元組。此快照原始檔共 837,684 位元組，Brotli 增加 212,060，gzip 增加 244,614，合計 1,294,358。入口檔大小不含靜態相依模組。
+- `gofmt -l internal/webui internal/server` 無輸出，`go vet ./...` 通過。`go test ./internal/webui/... ./internal/server/...` 的 server 通過，webui 因當時尚無 manifest.webmanifest 而收到 404。未驗證實機安裝、離線重啟或更新。
+- `python3 -W error scripts/test_release.py` 執行 14 項，新版前端來源封裝邊界通過。Windows 的執行權限模式斷言失敗 2 次，FIFO 建立錯誤 2 次。
+- 以下是此快照的 `internal/webui/dist` 清單，依序列出檔名、原始與 Brotli 位元組數。後續整合須重新建置。
+
+```text
+apple-touch-icon.png 10014 -
+assets/chunk-2V4HBC7D.js 3089 928
+assets/chunk-4B74DRUD.js 59034 17141
+assets/chunk-CKPWJHXC.js 11247 3623
+assets/chunk-CPZYNX3V.js 35117 8515
+assets/chunk-DBFZR55K.css 5435 1103
+assets/chunk-FO23K37J.js 14600 4236
+assets/chunk-HOSKMG2U.js 36648 11219
+assets/chunk-KL6NZA3C.js 11486 3963
+assets/chunk-MYH6CRHG.js 1058 480
+assets/chunk-PDS75B4G.js 14569 4057
+assets/chunk-RYE23FHN.js 148070 37289
+assets/chunk-VGPXLGJ4.js 25369 8302
+assets/chunk-VGPXLGJ4.js.LEGAL.txt 623 169
+assets/chunk-W7IFNIIQ.js 6544 2424
+assets/chunk-ZPK6TIWQ.js 3018 1102
+assets/chunk-ZQWJAIQY.js 2058 720
+assets/main-RGJFV2UI.css 79330 13507
+assets/main-S76UTKXI.js 349783 91488
+assets/main-S76UTKXI.js.LEGAL.txt 934 176
+favicon.ico 6208 -
+favicon.svg 510 313
+frontend-build.json 9581 -
+index.html 1666 527
+sw.js 1693 778
+```
 
 ## v1.0.3-rc.11 候選 — 來源覆蓋、裝置快取與全倉庫審查（整合中）
 

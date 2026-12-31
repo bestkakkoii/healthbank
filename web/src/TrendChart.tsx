@@ -28,7 +28,7 @@ const numberLabel = (n: number, compact: boolean) => {
     maximumSignificantDigits: compact ? 3 : 5,
     useGrouping: !compact,
   }).format(n);
-  // Only axis text is shortened; coordinates and the complete record retain the value.
+
   return compact && label.length > 6 ? n.toExponential(1).replace('e+', 'e') : label;
 };
 const day = dateTime;
@@ -130,12 +130,10 @@ export function TrendChart({
           : { width, fontSize },
       );
     };
+    measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
-    // This em-sized probe also responds to app/browser text-size changes when
-    // the container's width itself has not changed.
     observer.observe(probe);
-    measure();
     return () => observer.disconnect();
   }, [hasPoints]);
   const unsupported = group.records.length - exact.length;
@@ -167,8 +165,8 @@ export function TrendChart({
         )
       : []),
   ]);
-  // Full-history reports can contribute 150,000 values including references.
-  // Iteration avoids the engine-dependent argument limit of Math.min(...values).
+
+
   let [minY, maxY] = finiteExtent(rangeValues.map(transform)) ?? [0, 1];
   const padding = (maxY - minY || Math.max(Math.abs(maxY) * 0.1, 1)) * 0.14;
   minY -= padding;
@@ -206,9 +204,9 @@ export function TrendChart({
     dateRows === 1
       ? [dateLabel(date)]
       : dateRows === 2
-        ? [date.slice(0, 4), date.slice(5, 10).replace('-', '/')]
-        : [date.slice(0, 4), `${Number(date.slice(5, 7))}月`, `${Number(date.slice(8, 10))}日`];
-  const dateWidth = fontSize * (dateRows === 1 ? 6.3 : dateRows === 2 ? 3.15 : 2.52);
+        ? [date.slice(0, 4) + '年', `${Number(date.slice(5, 7))}月${Number(date.slice(8, 10))}日`]
+        : [date.slice(0, 4) + '年', `${Number(date.slice(5, 7))}月`, `${Number(date.slice(8, 10))}日`];
+  const dateWidth = fontSize * (dateRows === 1 ? 9 : dateRows === 2 ? 4.8 : 3.8);
   const dateBaseY = margin.top + plotHeight + fontSize + 12;
   const copyrightSize = Math.max(14, fontSize * 0.85);
   const copyrightLines = wrapChartText(
@@ -225,14 +223,14 @@ export function TrendChart({
       12,
   );
   const dates = geometry.buckets.map(bucket => bucket.date);
-  // Shared-domain comparisons stay proportional across panels.
+
   const scale = timeDomain ? 'elapsed' : dateScale;
   const position = createDatePosition(dates, [minX, maxX], scale);
   const x = (date: string) => margin.left + position(date) * plotWidth;
   const y = (value: number) =>
     margin.top + plotHeight - ((transform(value) - minY) / (maxY - minY)) * plotHeight;
   const maxDateTicks = Math.max(2, Math.min(6, Math.floor(plotWidth / (dateWidth + fontSize)) + 1));
-  // Thin labels only. Every observation keeps its real elapsed-time coordinate.
+
   const tickDates = scale === 'ordinal'
     ? [...new Set(Array.from({ length: Math.min(maxDateTicks, dates.length) }, (_, index) => dates[Math.round(index * (dates.length - 1) / Math.max(1, Math.min(maxDateTicks, dates.length) - 1))] ?? ''))].filter(Boolean)
     : dates.length <= maxDateTicks &&
@@ -259,7 +257,7 @@ export function TrendChart({
     if (!bounds || !bounds.width || !bounds.height) return null;
     const pointerX = ((clientX - bounds.left) / bounds.width) * width;
     const pointerY = ((clientY - bounds.top) / bounds.height) * height;
-    if (pointerY < margin.top - 14 || pointerY > margin.top + plotHeight + 14) return null;
+    if (pointerY < margin.top - 25 || pointerY > margin.top + plotHeight + 25) return null;
     let nearest: ExactRecord | null = null;
     let distance = Math.max(28, fontSize) ** 2;
     for (const record of exact) {
@@ -323,8 +321,8 @@ export function TrendChart({
     probe.setAttribute('font-size', String(legendSize)); probe.setAttribute('font-family', labelStyle.fontFamily);
     probe.setAttribute('font-weight', labelStyle.fontWeight); probe.setAttribute('text-anchor', 'start');
     probe.setAttribute('visibility', 'hidden'); probe.setAttribute('aria-hidden', 'true');
-    // Actual SVG shaping differs between engines and available CJK fonts. Keep
-    // the complete qualification text and wrap using the font being exported.
+
+
     element.append(probe);
     let qualificationLines: string[];
     try {
@@ -362,50 +360,6 @@ export function TrendChart({
 
   return (
     <section className="trend-section">
-      <DifferenceSummary group={group} />
-      <p className="helper-text">{referenceLegend}；參考帶與分級不同。色點依每筆列出的原院／規則／個人基準，獨立提醒與原院旗標保留。</p>
-      <GradingContextNotes records={group.records} />
-      {sharedDate && <p role="status">同步日期 {dateLabel(sharedDate)}：{synchronized.length ? synchronized.map(record => `${record.result} ${record.unit}`).join('；') : '此項當日未取得精確值'}</p>}
-      <div className="chart-toolbar">
-        <div className="chart-description">
-          <span className="chart-line-key" />
-          檢驗結果 <span className="chart-band-key" />
-          {referenceLegend}
-        </div>
-        <div className="chart-options">
-          {!timeDomain && <label className="field chart-scale">橫軸排列<select value={dateScale} onChange={event => { setDateScale(event.target.value === 'ordinal' ? 'ordinal' : 'elapsed'); setSelection([]); }}><option value="elapsed">實際日期距離</option><option value="ordinal">檢查日期等距（展開密集點）</option></select></label>}
-          <label className="checkbox-label small">
-            <input
-              type="checkbox"
-              checked={showReference}
-              onChange={(event) => setShowReference(event.target.checked)}
-            />
-            顯示參考區間
-          </label>
-          {canLog && (
-            <label className="checkbox-label small">
-              <input
-                type="checkbox"
-                checked={useLog}
-                onChange={(event) => setLogarithmic(event.target.checked)}
-              />
-              對數刻度
-            </label>
-          )}
-          <button
-            className="button quiet small-button"
-            onClick={exportSvg}
-            disabled={!exact.length}
-          >
-            <Icon name="download" size={17} />
-            下載圖表
-          </button>
-        </div>
-      </div>
-      <div className="chart-access-tools">
-        <button className="button quiet" type="button" onClick={() => { recordsHeading.current?.focus({ preventScroll: true }); recordsHeading.current?.scrollIntoView({ block: 'start', behavior: 'auto' }); }}>跳到完整檢查紀錄（{group.records.length} 筆）</button>
-        {hasPoints && <details><summary>圖表鍵盤操作</summary><p id={keyboardHelpId}>方向鍵逐筆切換，Home／End 到首筆／末筆；Enter 或空白鍵開啟明細，Tab 離開圖表。同日同值仍可逐筆選取。</p></details>}
-      </div>
       {exact.length ? (
         <div className="chart-container">
           <div className="chart-viewport" ref={viewportRef}>
@@ -526,23 +480,27 @@ export function TrendChart({
                     r={activeId === record.id ? 8 : 6}
                     className="point-dot"
                   />
+                  {record.id === group.records[0]?.id && <text className="axis-label" textAnchor="end"
+                    x={x(record.exam_date) - 10} y={y(record.numeric_value) < margin.top + fontSize ? y(record.numeric_value) + fontSize : y(record.numeric_value) - 8}>
+                    {record.result}
+                  </text>}
                   <circle
                     ref={element => { if (element) pointElements.current.set(record.id, element); else pointElements.current.delete(record.id); }}
                     cx={x(record.exam_date)}
                     cy={y(record.numeric_value)}
-                    r="22"
+                    r="25"
                     fill="transparent"
                     stroke="none"
                     className="chart-point-target"
                     tabIndex={index === pointFocusIndex ? 0 : -1}
                     role="button"
-                    aria-label={`第 ${index + 1}／${exact.length} 筆，${dateLabel(record.exam_date)}，${record.result} ${record.unit}，${record.institution || ''}，${gradingContextLabel(record)}，開啟明細`}
+                    aria-label={`第 ${index + 1}／${exact.length} 筆，${dateLabel(record.exam_date)}，${record.result} ${record.unit}，${record.institution}，${gradingContextLabel(record)}，開啟明細`}
                     aria-describedby={keyboardHelpId}
                     onFocus={() => { setPointFocusId(record.id); setActiveId(record.id); analysis?.setSelectedDate(record.exam_date); }}
                     onBlur={() => setActiveId(null)}
                     onClick={(event) => {
-                      // Assistive technology may activate the focused SVG button
-                      // without pointer coordinates; retain its exact identity.
+
+
                       event.stopPropagation();
                       const nearest = event.detail > 0 ? nearestPoint(event.clientX, event.clientY) ?? record : record;
                       activatePoint(nearest, event.detail > 0);
@@ -605,6 +563,52 @@ export function TrendChart({
           <Copyright />
         </div>
       )}
+      <details className="professional"><summary>專業資訊</summary>
+      <DifferenceSummary group={group} />
+      <p className="helper-text">{referenceLegend}；參考帶與分級不同。色點依每筆列出的原院／規則／個人基準，獨立提醒與原院旗標保留。</p>
+      <GradingContextNotes records={group.records} />
+      {sharedDate && <p role="status">同步日期 {dateLabel(sharedDate)}：{synchronized.length ? synchronized.map(record => `${record.result} ${record.unit}`).join('；') : '此項當日未取得精確值'}</p>}
+      <div className="chart-toolbar">
+        <div className="chart-description">
+          <span className="chart-line-key" />
+          檢驗結果 <span className="chart-band-key" />
+          {referenceLegend}
+        </div>
+        <div className="chart-options">
+          {!timeDomain && <label className="field chart-scale">橫軸排列<select value={dateScale} onChange={event => { setDateScale(event.target.value === 'ordinal' ? 'ordinal' : 'elapsed'); setSelection([]); }}><option value="elapsed">實際日期距離</option><option value="ordinal">檢查日期等距（展開密集點）</option></select></label>}
+          <label className="checkbox-label small">
+            <input
+              type="checkbox"
+              checked={showReference}
+              onChange={(event) => setShowReference(event.target.checked)}
+            />
+            顯示參考區間
+          </label>
+          {canLog && (
+            <label className="checkbox-label small">
+              <input
+                type="checkbox"
+                checked={useLog}
+                onChange={(event) => setLogarithmic(event.target.checked)}
+              />
+              對數刻度
+            </label>
+          )}
+          <button
+            className="button quiet small-button"
+            onClick={exportSvg}
+            disabled={!exact.length}
+          >
+            <Icon name="download" size={17} />
+            下載圖表
+          </button>
+        </div>
+      </div>
+      <div className="chart-access-tools">
+        <button className="button quiet" type="button" onClick={() => { recordsHeading.current?.focus({ preventScroll: true }); recordsHeading.current?.scrollIntoView({ block: 'start', behavior: 'auto' }); }}>跳到完整檢查紀錄（{group.records.length} 筆）</button>
+        {hasPoints && <details><summary>圖表鍵盤操作</summary><p id={keyboardHelpId}>方向鍵逐筆切換，Home／End 到首筆／末筆；Enter 或空白鍵開啟明細，Tab 離開圖表。同日同值仍可逐筆選取。</p></details>}
+      </div>
+      </details>
       {selection.length > 0 && <div className="chart-selection" role="region" aria-label="重疊資料點明細"><div className="button-row"><strong>此位置有 {selection.length} 筆結果</strong><button type="button" className="button quiet" onClick={() => setSelection([])}>關閉選擇</button></div>{selection.map(record => <button className="button secondary" key={record.id} type="button" onClick={() => { analysis?.setSelectedDate(record.exam_date); onDetail(record); }}>{dateLabel(record.exam_date)} · {record.result} {record.unit} · {record.institution} · {record.source}</button>)}</div>}
       {unsupported > 0 && (
         <p className="chart-footnote">

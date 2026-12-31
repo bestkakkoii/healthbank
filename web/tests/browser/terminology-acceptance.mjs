@@ -1,4 +1,6 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
+import { openDisclosure } from './disclosure.mjs';
+import { revealComparisonTarget, showComparisonTable } from './comparison-scroll.mjs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 
@@ -33,10 +35,21 @@ export async function runTerminologyAcceptance({ createContext, baseURL, evidenc
     assert.equal(ntRows[0].raw_upload_date, '109/02/06'); assert.equal(ntRows[0].upload_date, '2020-02-06');
     assert.equal(ntRows[0].exam_date, '2020-02-03'); assert.equal(ntRows[0].source_name, rawSource);
     await page.goto(baseURL, { waitUntil: 'networkidle' });
-    await navigate('年度比較', '比較');
-    const screen = page.locator('.comparison-screen'), search = page.locator('.filter-bar input[type="search"]');
+    await navigate('年度比較', '比較'); await showComparisonTable(page);
+    const screen = page.locator('.comparison-screen'), filters = page.locator('.filter-bar').filter({ visible: true });
+    async function openFirstResult() {
+      const button = screen.locator('button.result-cell').first();
+      await revealComparisonTarget(button);
+      await button.click();
+      await openDisclosure(page.locator('dialog[open] details.professional'));
+    }
+    async function filterBy(query) {
+      await filters.getByRole('searchbox').fill(query);
+      // Both target channels may already exist in the unfiltered table.
+      await filters.and(page.locator('[aria-busy="false"]')).waitFor();
+    }
     const headers = screen.locator('thead .measurement-column');
-    await search.fill('albumin-to-creatinine');
+    await filterBy('albumin-to-creatinine');
     await headers.getByRole('button', { name: '尿白蛋白／肌酸酐比值（半定量）', exact: true }).waitFor();
     await headers.getByRole('button', { name: '尿白蛋白／肌酸酐比值（定量）', exact: true }).waitFor();
     assert.equal(await headers.count(), 2, 'Shared settings must not merge distinct result channels.');
@@ -44,16 +57,16 @@ export async function runTerminologyAcceptance({ createContext, baseURL, evidenc
     await headers.getByText('原名：A/C ratio', { exact: true }).waitFor();
     await headers.getByText('原名：ACR', { exact: true }).waitFor();
 
-    await search.fill('N-terminal pro-B-type natriuretic peptide');
+    await filterBy('N-terminal pro-B-type natriuretic peptide');
     await headers.getByText('N-terminal pro-B-type natriuretic peptide (NT-proBNP)', { exact: true }).waitFor();
     assert.equal(await headers.count(), 1);
     await headers.getByRole('button', { name: 'N端B型利鈉肽前驅物', exact: true }).waitFor();
     await headers.getByText('原名：NT-ProBNP', { exact: true }).waitFor();
     assert.equal(await screen.locator('button.result-cell').count(), 2, 'Duplicate observations remain separately selectable.');
-    await search.fill('SYNTHETIC_ORDER_NT_DETAIL');
+    await filterBy('SYNTHETIC_ORDER_NT_DETAIL');
     await screen.locator('button.result-cell').first().waitFor();
     assert.equal(await headers.count(), 1, 'Original order names participate in search.');
-    await screen.locator('button.result-cell').first().click();
+    await openFirstResult();
     const detail = page.getByRole('dialog');
     await detail.getByRole('heading', { name: 'N端B型利鈉肽前驅物', exact: true }).waitFor();
     const field = name => detail.getByText(name, { exact: true }).locator('..').locator('dd');
@@ -63,43 +76,42 @@ export async function runTerminologyAcceptance({ createContext, baseURL, evidenc
     assert.equal(await field('檢驗檢查醫囑名稱').textContent(), rawOrder);
     assert.equal(await field('來源名稱').textContent(), rawSource);
     assert.equal(await field('資料來源').textContent(), 'SYNTHETIC_SOURCE_CODE');
-    assert.ok((await field('上傳日期').textContent()).includes('2020/02/06'));
+    assert.ok((await field('上傳日期').textContent()).includes('2020年2月6日'));
     assert.ok((await field('上傳日期').textContent()).includes('109/02/06'));
-    assert.ok((await field('檢查日期').textContent()).includes('2020/02/03'));
+    assert.ok((await field('檢查日期').textContent()).includes('2020年2月3日'));
     assert.ok((await detail.locator('.detail-result').textContent()).includes(nt.result));
     await detail.getByText('名稱來源與整理方式', { exact: true }).click();
     assert.ok(await detail.locator('.source-list a').count() > 0, 'Name attribution remains independently inspectable.');
     assert.equal(await page.evaluate(() => globalThis.syntheticTermInjection), undefined, 'Source names/order labels render only as inert text.');
     await detail.getByRole('button', { name: '關閉視窗', exact: true }).click();
 
-    await search.fill('Manual slide review status');
+    await filterBy('Manual slide review status');
     await headers.getByText('Manual slide review status', { exact: true }).waitFor();
     await headers.getByText('原名：是否人工閱片', { exact: true }).waitFor();
     assert.equal(await headers.count(), 1, 'An empty source-status row keeps its exact-name glossary without becoming a measurement.');
-    await screen.locator('button.result-cell').first().click();
+    await openFirstResult();
     assert.equal(await field('原始單位').textContent(), '無單位', 'Literal missing-unit source text must not disappear from the detail.');
     assert.equal(await field('原院旗標原文').textContent(), '未提供');
     await detail.getByRole('button', { name: '關閉視窗', exact: true }).click();
-    await search.fill('Blood-gas oxygen partial pressure');
+    await filterBy('Blood-gas oxygen partial pressure');
     await headers.getByRole('button', { name: '血氣氧分壓', exact: true }).waitFor();
     assert.ok(!(await headers.textContent()).includes('靜脈血氧分壓'), 'Generic source gas names do not assert venous collection.');
 
     await navigate('個人設定', '設定');
-    const scale = page.getByRole('button', { name: /200%/ });
-    if (await scale.getAttribute('aria-pressed') !== 'true') {
-      const [response] = await Promise.all([page.waitForResponse(response => new URL(response.url()).pathname === '/api/settings' && response.request().method() === 'PUT'), scale.click()]);
-      assert.ok(response.ok());
-    }
+    const scale = page.locator('.reading').getByRole('button', { name: '特大', exact: true });
+    await scale.click();
+    assert.equal(await page.evaluate(() => globalThis.localStorage.getItem('reading-size')), '1.3');
+    await page.evaluate(() => globalThis.document.documentElement.style.setProperty('--reading', '2'));
     const layouts = [];
     for (const size of [{ width: 320, height: 740 }, { width: 844, height: 390 }]) {
-      await page.setViewportSize(size); await navigate('年度比較', '比較');
-      await search.fill('N-terminal pro-B-type natriuretic peptide');
+      await page.setViewportSize(size); await navigate('年度比較', '比較'); await showComparisonTable(page);
+      await filterBy('N-terminal pro-B-type natriuretic peptide');
       const english = headers.locator('.terminology-english');
-      await english.waitFor(); await english.scrollIntoViewIfNeeded();
+      await english.waitFor(); await revealComparisonTarget(english);
       await page.evaluate(() => globalThis.document.fonts.ready);
       const measured = await english.evaluate(element => {
         const style = globalThis.getComputedStyle(element);
-        return { width: globalThis.document.documentElement.scrollWidth, font_scale: globalThis.document.documentElement.style.getPropertyValue('--font-scale'),
+        return { width: globalThis.document.documentElement.scrollWidth, font_scale: globalThis.document.documentElement.style.getPropertyValue('--reading'),
           clipped: element.scrollWidth > element.clientWidth + 1, wraps: element.getBoundingClientRect().height > Number.parseFloat(style.lineHeight) * 1.5,
           overflow_wrap: style.overflowWrap, language: element.getAttribute('lang') };
       });
@@ -107,9 +119,9 @@ export async function runTerminologyAcceptance({ createContext, baseURL, evidenc
       assert.ok(measured.width <= size.width + 1, 'Bilingual headings must not overflow the mobile document.');
       assert.equal(measured.clipped, false); assert.equal(measured.overflow_wrap, 'anywhere');
       assert.equal(measured.wraps, true, 'Long English names must wrap visibly rather than being clamped or omitted.');
-      await screen.locator('button.result-cell').first().click();
+      await openFirstResult();
       await detail.getByRole('button', { name: '關閉視窗', exact: true }).click();
-      await english.scrollIntoViewIfNeeded();
+      await revealComparisonTarget(english);
       await page.screenshot({ path: path.join(evidenceDir, `synthetic-terminology-${size.width}x${size.height}.png`) });
       layouts.push({ ...size, font_scale: 2, english_wrapped: true, detail_operable: true });
     }

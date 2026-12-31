@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/bestkakkoii/healthbank/internal/lab"
@@ -19,13 +20,14 @@ import (
 )
 
 type reportResponse struct {
-	Records         []lab.Record           `json:"records"`
-	SessionToken    string                 `json:"session_token"`
-	FetchedAt       string                 `json:"fetched_at"`
-	Complete        bool                   `json:"complete"`
-	Warnings        []string               `json:"warnings"`
-	OfficialQuery   *officialQueryMetadata `json:"official_query,omitempty"`
-	CacheProvenance *cacheReportProvenance `json:"cache_provenance,omitempty"`
+	CommittedSettings *lab.Settings          `json:"committed_settings,omitempty"`
+	Records           []lab.Record           `json:"records"`
+	SessionToken      string                 `json:"session_token"`
+	FetchedAt         string                 `json:"fetched_at"`
+	Complete          bool                   `json:"complete"`
+	Warnings          []string               `json:"warnings"`
+	OfficialQuery     *officialQueryMetadata `json:"official_query,omitempty"`
+	CacheProvenance   *cacheReportProvenance `json:"cache_provenance,omitempty"`
 }
 
 // officialQueryMetadata describes the exact interval submitted to search. It
@@ -145,9 +147,17 @@ func (a *App) currentResponse(s *session) reportResponse {
 	}
 	return reportResponse{Records: records, SessionToken: s.csrf, FetchedAt: s.fetched, Complete: s.complete, Warnings: warnings, OfficialQuery: s.officialQuery, CacheProvenance: s.cacheProvenance}
 }
+func reportStageCurrent(r *http.Request, s *session) bool {
+	return r.Context().Err() == nil && (!r.URL.Query().Has("revision") || r.URL.Query().Get("revision") == strconv.FormatUint(s.reportRevision, 10))
+}
+
 func (a *App) fetchReports(w http.ResponseWriter, r *http.Request, s *session) {
 	if s.mode != "official" || s.official == nil {
 		a.fail(w, r, 401, "login_required", "請先完成官方登入與圖形驗證碼。")
+		return
+	}
+	if !reportStageCurrent(r, s) {
+		a.fail(w, r, 409, "report_changed", "檢驗資料已變更，請重新整理。")
 		return
 	}
 	from, to := r.URL.Query().Get("from"), r.URL.Query().Get("to")
@@ -204,9 +214,73 @@ func (a *App) publishOfficialReport(w http.ResponseWriter, r *http.Request, s *s
 	}
 	next := &session{}
 	next.setOfficialReport(report)
+	if !reportStageCurrent(r, s) {
+		a.fail(w, r, 409, "report_changed", "檢驗資料已變更，請重新整理。")
+		return
+	}
+	if r.URL.Query().Get("stage") == "1" {
+		if !r.URL.Query().Has("revision") {
+			a.fail(w, r, 400, "revision_required", "請重新載入檢驗資料。")
+			return
+		}
+		id, err := randomToken()
+		if err != nil {
+			a.fail(w, r, 500, "stage_failed", "無法準備檢驗資料。")
+			return
+		}
+		if s.memory != nil && !s.memory.reserveReports(reportBytes(s.raw)+reportBytes(next.raw)) {
+			a.resourceFailure(w, r, "retained_capacity", "容量不足，已保留原資料。")
+			return
+		}
+		s.staged = &stagedReport{id, s.reportRevision, next}
+		a.json(w, 200, map[string]string{"stage": id, "session_token": s.csrf})
+		return
+	}
+	a.installReport(w, r, s, next, "")
+}
+
+type stagedReport struct {
+	id       string
+	revision uint64
+	next     *session
+}
+
+// A lost prepare response never publishes. A repeated acknowledgement of the
+// same stage returns the already installed revision without repeating discovery.
+func (a *App) commitStagedReport(w http.ResponseWriter, r *http.Request, s *session) {
+	if s.mode != "official" {
+		a.fail(w, r, 401, "login_required", "請先登入。")
+		return
+	}
+	if !a.requireCurrentSubject(w, r, s) {
+		return
+	}
+	id := r.Header.Get("X-Report-Stage")
+	revision := r.URL.Query().Get("revision")
+	if id != "" && s.committedStage == id && s.reportRevision > 0 && revision == strconv.FormatUint(s.reportRevision-1, 10) {
+		a.json(w, 200, a.committedResponse(s))
+		return
+	}
+	if id == "" || s.staged == nil || s.staged.id != id || s.staged.revision != s.reportRevision || revision == "" || !reportStageCurrent(r, s) {
+		a.fail(w, r, 409, "report_changed", "檢驗資料已變更，請重新整理。")
+		return
+	}
+	a.installReport(w, r, s, s.staged.next, id)
+}
+
+// Discovery may advance the settings revision. Return the exact settings used
+// for assessment while the report and its revision are still locked together.
+func (a *App) committedResponse(s *session) reportResponse {
+	result := a.currentResponse(s)
+	result.CommittedSettings = &s.settings
+	return result
+}
+
+func (a *App) installReport(w http.ResponseWriter, r *http.Request, s, next *session, id string) {
 	if !a.admitReport(w, r, s, next.raw) {
 		return
 	}
+	s.staged, s.committedStage = nil, id
 	s.raw, s.officialQuery, s.fetched, s.complete, s.warnings = next.raw, next.officialQuery, next.fetched, next.complete, next.warnings
 	s.cacheProvenance = nil
 	s.reportRevision++
@@ -221,7 +295,7 @@ func (a *App) publishOfficialReport(w http.ResponseWriter, r *http.Request, s *s
 	if !a.requireCurrentSubject(w, r, s) {
 		return
 	}
-	a.json(w, 200, a.currentResponse(s))
+	a.json(w, 200, a.committedResponse(s))
 }
 func (a *App) currentReports(w http.ResponseWriter, r *http.Request, s *session) {
 	if err := a.refreshSettings(r.Context(), s); err != nil {
@@ -345,6 +419,25 @@ func (a *App) catalogResponse(w http.ResponseWriter, r *http.Request, s *session
 		Provenance lab.CatalogProvenance `json:"provenance"`
 	}{out, a.catalog.Provenance()})
 }
+
+// Preview never persists imported item definitions or adopts the file's revision.
+// The normal PUT rechecks the active subject, revision and clinical rules.
+func (a *App) previewSettings(w http.ResponseWriter, r *http.Request, s *session) {
+	next := lab.Settings{Revision: -1}
+	if decodeJSON(w, r, &next) != nil || next.Revision < 0 || next.Favorites == nil ||
+		next.Overrides == nil || lab.ValidateKnown(next.Known) != nil {
+		a.fail(w, r, 400, "invalid_settings", "請選擇本站匯出的完整設定 JSON。")
+		return
+	}
+	next.Known = s.settings.Known
+	next.Revision = s.settings.Revision
+	if err := lab.ValidateSettings(next, a.catalog.ConfigurableItems(next.Known)); err != nil {
+		a.fail(w, r, 400, "invalid_settings", err.Error())
+		return
+	}
+	a.json(w, 200, next)
+}
+
 func (a *App) saveSettings(w http.ResponseWriter, r *http.Request, s *session) {
 	unlock, err := a.lockSubject(r.Context(), s)
 	if err != nil {

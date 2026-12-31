@@ -1,4 +1,6 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
+import { openDisclosure } from './disclosure.mjs';
+import { stagedLaboratory } from './staged-laboratory.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -55,8 +57,9 @@ export async function runBatchAcceptance({ createContext, baseURL, evidenceDir, 
       const response = await route.fetch(), value = await response.json();
       await route.fulfill({ response, json: presentOfficial ? { ...value, mode: 'official', authenticated: true } : value });
     }));
-    await page.route('**/api/reports?*', guarded(async route => {
-      const url = new URL(route.request().url()), range = { from: url.searchParams.get('from'), to: url.searchParams.get('to') };
+    await stagedLaboratory(page, guarded, () => token, async (route, url) => {
+      if (!url.searchParams.has('from')) return route.fulfill(json({ ...imported.report, session_token: token }));
+      const range = { from: url.searchParams.get('from'), to: url.searchParams.get('to') };
       assert.ok(route.request().headers()['x-csrf-token'] === token, 'Synthetic batch retains the real local generation token.');
       calls.push({ kind: 'laboratory', ...range });
       const attempt = (laboratoryAttempts.get(range.from) ?? 0) + 1;
@@ -74,11 +77,15 @@ export async function runBatchAcceptance({ createContext, baseURL, evidenceDir, 
       if (suffix === 'MARCH') return finishHeld(route, marchExpired, response);
       if (suffix === 'ORDINARY') return finishHeld(route, ordinaryExpired, response);
       return route.fulfill(response);
-    }));
+    });
     await page.route('**/api/supplementary?*', guarded(async route => {
       const url = new URL(route.request().url());
       const category = url.searchParams.get('category'), detail = url.searchParams.get('detail') ?? '';
       const range = { from: url.searchParams.get('from') ?? '', to: url.searchParams.get('to') ?? '' };
+      if (!range.from && category === 'medicine' && !detail) {
+        assert.ok(route.request().headers()['x-csrf-token'] === token);
+        return route.fulfill(json(report(category, [], range)));
+      }
       calls.push({ kind: 'source', category, detail, ...range });
       assert.ok(route.request().headers()['x-csrf-token'] === token, 'Synthetic source request remains generation-bound.');
       if (!range.from) {
@@ -102,6 +109,7 @@ export async function runBatchAcceptance({ createContext, baseURL, evidenceDir, 
     }));
     await page.goto(baseURL, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: '醫療紀錄', exact: true }).click();
+    await openDisclosure(page.locator('details.advanced'));
     await page.locator('.health-data-management:not(.health-data-batches) > summary').click();
     await page.locator('.health-data-options > summary').click();
     const options = page.locator('.health-data-options');
@@ -204,6 +212,7 @@ export async function runBatchAcceptance({ createContext, baseURL, evidenceDir, 
     token = restarted.session.csrf_token; presentOfficial = true;
     await page.reload({ waitUntil: 'networkidle' });
     await page.getByRole('button', { name: '醫療紀錄', exact: true }).click();
+    await openDisclosure(page.locator('details.advanced'));
     await page.locator('.health-data-management:not(.health-data-batches) > summary').click();
     await options.locator(':scope > summary').click();
     await options.getByRole('button', { name: '清除來源選取', exact: true }).click();

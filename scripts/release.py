@@ -169,7 +169,7 @@ def add_file(archive: tarfile.TarFile, file: Path, name: str, epoch: int) -> Non
     info.mtime = epoch
     info.uid = info.gid = 0
     info.uname = info.gname = ""
-    info.mode = 0o755 if metadata.st_mode & 0o111 else 0o644
+    info.mode = 0o755 if name == "healthbank" or metadata.st_mode & 0o111 else 0o644
     with file.open("rb") as stream:
         archive.addfile(info, stream)
 

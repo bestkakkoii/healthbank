@@ -18,6 +18,7 @@ export interface AcquisitionOptions {
   snapshot: HealthDataSnapshot;
   categories: string[];
   query: HealthDataSnapshot['query'];
+  listsOnly?: boolean;
   mode: AcquisitionMode;
   signal: AbortSignal;
   fetchReport: (category: string, reference: string, query: HealthDataSnapshot['query'], signal: AbortSignal) => Promise<SupplementReport>;
@@ -93,6 +94,7 @@ export async function acquireHealthData(options: AcquisitionOptions): Promise<{ 
     }
     publish(); onProgress({ phase: 'lists', category, done: index + 1, total: listCategories.length, failed });
   }
+  if (options.listsOnly) return { snapshot, expired: false };
   const queue = categories.flatMap(category => snapshot.states[category]?.status === 'failed' ? [] :
     pendingDetailReferences(snapshot, category).map(reference => ({ category, reference })));
   const queued = new Set(queue.map(task => `${task.category}:${task.reference}`));

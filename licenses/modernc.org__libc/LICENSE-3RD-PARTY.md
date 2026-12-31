@@ -303,3 +303,108 @@ NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
 LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+----
+
+## uint128
+
+* **URL:** https://github.com/lukechampine/uint128
+* **Files:** int128.go (all targets)
+
+----
+
+The MIT License (MIT)
+
+Copyright (c) 2019 Luke Champine
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+----
+
+## mingw-w64 headers
+
+* **URL:** https://www.mingw-w64.org/
+* **Files:** headers/windows_amd64.zip (windows/amd64 only): the subset of the
+  headers of mingw-w64 14.0.0 that the windows/amd64 port needs, unmodified, as
+  the llvm-mingw release 20251216 (UCRT) ships them. The file COPYING in the
+  archive lists which header is under which license.
+
+----
+
+Most of these headers say they are placed in the public domain. The others
+refer to the file DISCLAIMER of the mingw-w64 runtime package, or carry no
+notice, and are under the license of the mingw-w64 project, the Zope Public
+License 2.1:
+
+Copyright (c) 2009-2016 the mingw-w64 project
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+   1. Redistributions in source code must retain the accompanying copyright
+      notice, this list of conditions, and the following disclaimer.
+   2. Redistributions in binary form must reproduce the accompanying
+      copyright notice, this list of conditions, and the following
+      disclaimer in the documentation and/or other materials provided with
+      the distribution.
+   3. Names of the copyright holders must not be used to endorse or promote
+      products derived from this software without prior written permission
+      from the copyright holders.
+   4. The right to distribute this software or to use it for any purpose
+      does not give you the right to use Servicemarks (sm) or Trademarks (tm)
+      of the copyright holders. Use of them is covered by separate agreement
+      with the copyright holders.
+   5. If any files are modified, you must cause the modified files to carry
+      prominent notices stating that you changed the files and the date of
+      any change.
+
+Disclaimer
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS ``AS IS'' AND ANY EXPRESSED
+OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES
+OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO
+EVENT SHALL THE COPYRIGHT HOLDERS BE LIABLE FOR ANY DIRECT, INDIRECT,
+INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,
+OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
+EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+The headers of winpthreads carry their own notices: pthread_signal.h,
+pthread_time.h, pthread_unistd.h and sched.h the MIT (expat) license of the
+mingw-w64 project, pthread.h and pthread_compat.h a BSD-3-Clause license of
+Lockless Inc.
+
+----
+
+## LLVM, clang's resource headers
+
+* **URL:** https://llvm.org/
+* **Files:** headers/windows_amd64_compiler.zip (windows/amd64 only): the subset
+  of the resource headers of clang 21.1.8 that the windows/amd64 port needs,
+  unmodified, as the llvm-mingw release 20251216 (UCRT) ships them.
+
+----
+
+The headers are under the Apache License v2.0 with LLVM Exceptions
+(SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception), a few older ones
+under the MIT notice they carry. The full text of the license, with the LLVM
+exceptions, is the file LICENSE.TXT in the root of the archive, and
+https://llvm.org/LICENSE.txt.

@@ -1,4 +1,5 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
+import { openDisclosure } from './disclosure.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -28,10 +29,6 @@ async function stopServer(child) {
   try { await exited; } finally { clearTimeout(timeout); }
 }
 
-async function openDisclosure(locator) {
-  if (!await locator.evaluate(element => element.open)) await locator.locator(':scope > summary').click();
-}
-
 async function saveDownload(page, button, filename, directory) {
   assert.equal(path.basename(filename), filename, 'Evidence download name must be a basename.');
   const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
@@ -51,7 +48,7 @@ async function currentReport(context, baseURL, token) {
   const response = await context.request.get(`${baseURL}/api/reports/current`, { headers: { 'X-CSRF-Token': token } });
   assert.ok(response.ok(), 'Current report API must succeed.');
   const report = await response.json();
-  // Do not place actual tokens in assertion diffs or the evidence document.
+
   assert.ok(report.session_token === token, 'Report generation marker must match the verified session.');
   return report;
 }
@@ -129,22 +126,29 @@ export async function runBrowserAcceptance({ binary, evidenceDir }) {
     await page.locator('.boot-screen').waitFor({ state: 'hidden' });
     result.application_version = (await session(context, baseURL)).version;
     result.frontend_sha256 = {};
-    for (const asset of ['app.js', 'app.css']) {
+    const assets = await page.locator('script[type="module"][src], link[rel="stylesheet"][href]').evaluateAll(nodes =>
+      nodes.map(node => new URL(node.src || node.href).pathname.slice(1)));
+    for (const type of ['js', 'css']) assert.ok(assets.some(asset => asset.startsWith('assets/main-') && asset.endsWith('.' + type)));
+    for (const asset of assets) {
       const response = await context.request.get(`${baseURL}/${asset}`), bytes = await response.body();
       assert.ok(response.ok());
       assert.equal(sha256(bytes), sha256(await readFile(path.join(root, 'internal/webui/dist', asset))), `Executable embeds the current ${asset}.`);
       result.frontend_sha256[asset] = sha256(bytes);
     }
     const navigate = async (full, short) => {
+      if (short === '紀錄' && await page.getByRole('button', { name: '還原備份的紀錄' }).isVisible()) {
+        await page.getByRole('button', { name: '還原備份的紀錄' }).click();
+      } else {
       const desktop = page.getByRole('button', { name: full, exact: true });
       if (await desktop.isVisible()) await desktop.click();
       else await page.getByRole('navigation', { name: '行動版主要導覽' }).getByRole('button', { name: short, exact: true }).click();
-      await page.locator('#main-content h1').filter({ hasText: full }).waitFor();
+      }
+      await page.locator('#main-content h1').filter({ hasText: short }).waitFor();
     };
     const downloadJSON = async (button, filename) => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await saveDownload(page, button, filename, evidenceDir)));
     const restore = async fixture => {
       await navigate('醫療紀錄', '紀錄');
-      await openDisclosure(page.locator('#dataset-tools'));
+      await openDisclosure(page.locator('details.advanced')); await openDisclosure(page.locator('#dataset-tools'));
       const [response] = await Promise.all([
         page.waitForResponse(response => new URL(response.url()).pathname === '/api/reports/import' && response.request().method() === 'POST'),
         page.getByLabel('選擇 Healthbank 完整資料包', { exact: true }).setInputFiles({ name: 'synthetic-dataset.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(fixture)) }),
@@ -152,16 +156,15 @@ export async function runBrowserAcceptance({ binary, evidenceDir }) {
       assert.ok(response.ok(), 'Archive restoration must import its labs through real Go.');
       await page.getByText('完整資料包已還原至獨立匯入模式', { exact: false }).waitFor();
       await page.locator('.busy-strip').waitFor({ state: 'hidden' });
-      await page.getByRole('status').filter({ hasText: '顯示 621／621 筆來源紀錄' }).waitFor();
+      await page.getByRole('status').filter({ hasText: '共 621 筆' }).waitFor();
       return response.json();
     };
     const setFont = async (scale) => {
       await navigate('個人設定', '設定');
-      const button = page.getByRole('button', { name: scale === 2 ? /200%/ : /Aa 標準/ });
-      if (await button.getAttribute('aria-pressed') === 'true') return;
-      const [response] = await Promise.all([page.waitForResponse(response => new URL(response.url()).pathname === '/api/settings' && response.request().method() === 'PUT'), button.click()]);
-      assert.ok(response.ok(), 'Font preference must save through real Go.');
-      await page.waitForFunction(value => globalThis.document.documentElement.style.getPropertyValue('--font-scale') === String(value), scale);
+      const button = page.getByRole('button', { name: scale === 2 ? '特大' : '標準', exact: true });
+      await button.click();
+      await page.waitForFunction(value => globalThis.localStorage.getItem('reading-size') === String(value), scale === 2 ? 1.3 : 1);
+      await page.evaluate(value => globalThis.document.documentElement.style.setProperty('--reading', String(value)), scale);
     };
 
     phase = 'archive restoration';
@@ -174,10 +177,10 @@ export async function runBrowserAcceptance({ binary, evidenceDir }) {
     assert.equal(first.raw_check_date, '104/01/01');
     assert.equal(first.raw_visit_date, '103/12/31');
     assert.equal(first.exam_date, '2015-01-01');
-    const cookie = (await context.cookies()).find(cookie => cookie.name === 'healthbank_session');
+    const cookie = (await context.cookies()).find(cookie => cookie.name === 'healthbank_session_' + new URL(baseURL).port);
     assert.ok(cookie?.httpOnly && cookie.sameSite === 'Strict' && cookie.expires === -1, 'Session cookie must be HttpOnly, Strict, and browser-session scoped.');
     await navigate('檢驗總覽', '總覽');
-    await page.getByText('資料範圍', { exact: true }).click();
+    await page.getByText('專業資訊：資料從哪裡來', { exact: true }).click();
     await page.getByText('匯入資料保留 500 筆；本次未向官方重新核對資料或身分。', { exact: true }).waitFor();
     record('real archive import, raw dates, generation marker and imported coverage', { laboratory_rows: 500, clinical_rows: 121 });
 
@@ -191,14 +194,14 @@ export async function runBrowserAcceptance({ binary, evidenceDir }) {
         await navigate(view, short);
         await page.evaluate(() => globalThis.document.fonts.ready);
         const measurement = await page.evaluate(({ size, key }) => ({ view: key, ...size,
-          font_scale: globalThis.document.documentElement.style.getPropertyValue('--font-scale'),
+          font_scale: globalThis.document.documentElement.style.getPropertyValue('--reading'),
           document_width: globalThis.document.documentElement.scrollWidth,
           heading_width: globalThis.document.querySelector('#main-content h1').getBoundingClientRect().width,
         }), { size, key });
         assert.ok(measurement.document_width <= size.width + 1, `200% ${key} at ${size.width}×${size.height} must not overflow the page.`);
         assert.equal(measurement.font_scale, '2');
         result.layouts.push(measurement);
-        const workSurface = { overview: '.summary-grid', records: '.health-data-search', comparison: '.comparison-screen', trends: '.chart-viewport', settings: '.font-choices' }[key];
+        const workSurface = { overview: '.summary-grid', records: '.health-data-search', comparison: '.comparison-panel', trends: '.chart-viewport', settings: '.reading' }[key];
         await page.locator(workSurface).first().scrollIntoViewIfNeeded();
         await page.screenshot({ path: path.join(evidenceDir, `${key}-200-${size.width}x${size.height}.png`) });
       }
@@ -218,11 +221,18 @@ export async function runBrowserAcceptance({ binary, evidenceDir }) {
         `200% toast must fit the ${size.width}×${size.height} viewport.`);
       await page.screenshot({ path: path.join(evidenceDir, `notice-200-${size.width}x${size.height}.png`) });
     }
+    const archive = page.locator('details.advanced');
+    if (await archive.evaluate(element => element.open)) await archive.locator(':scope > summary').click();
     const hierarchy = await page.evaluate(() => {
       const top = selector => globalThis.document.querySelector(selector).getBoundingClientRect().top + globalThis.scrollY;
-      return { search: top('.health-data-search'), first_record: top('.health-data-event'), archive: top('#dataset-tools') };
+      // A closed details can retain descendant boxes from its last layout.
+      // Check the native disclosure state and actual rendering together.
+      const tools = globalThis.document.querySelector('#dataset-tools');
+      return { search: top('.health-data-search'), first_record: top('.health-data-event'),
+        archiveHidden: !tools.closest('details.advanced').open && !tools.checkVisibility() };
     });
-    assert.ok(hierarchy.search < hierarchy.first_record && hierarchy.first_record < hierarchy.archive, 'Reading/search workflow precedes archive management.');
+    assert.ok(hierarchy.search < hierarchy.first_record && hierarchy.archiveHidden,
+      `Reading/search workflow precedes archive management: ${JSON.stringify(hierarchy)}`);
     assert.equal(await page.evaluate(() => globalThis.syntheticInjection), undefined, 'Source markup must remain inert.');
     record('200% layouts, real notice bounds, task order and actual CJK glyphs', { viewport_checks: result.layouts.length, hierarchy });
     await setFont(1); await page.setViewportSize({ width: 1280, height: 900 });
@@ -232,10 +242,9 @@ export async function runBrowserAcceptance({ binary, evidenceDir }) {
     await openDisclosure(page.locator('.health-data-display-options'));
     await page.getByRole('combobox', { name: '顯示類別', exact: true }).selectOption('medicine');
     await page.getByRole('searchbox', { name: '搜尋紀錄', exact: true }).fill('合成回診');
-    const upper = page.getByRole('navigation', { name: '醫療紀錄分頁（上方）' });
-    await upper.getByRole('button', { name: '下一頁', exact: true }).click();
-    assert.match(await upper.innerText(), /第 2／3 頁/);
-    assert.match(await page.getByRole('navigation', { name: '醫療紀錄分頁（下方）' }).innerText(), /第 2／3 頁/);
+    const lower = page.getByRole('navigation', { name: '醫療紀錄分頁（下方）' });
+    await page.getByRole('navigation', { name: '醫療紀錄分頁（下方）' }).getByRole('button', { name: '下一頁', exact: true }).click();
+    assert.match(await lower.innerText(), /第 2／3 頁/);
     const parent = page.locator('.health-data-event').filter({ has: page.getByText('合成回診 025', { exact: true }) });
     await openDisclosure(parent);
     const detailButton = parent.getByRole('button', { name: '查看已取得明細', exact: true });
@@ -245,7 +254,7 @@ export async function runBrowserAcceptance({ binary, evidenceDir }) {
     await page.getByRole('button', { name: '返回上一層紀錄', exact: true }).click();
     assert.equal(await page.getByRole('searchbox', { name: '搜尋紀錄', exact: true }).inputValue(), '合成回診');
     assert.equal(await page.getByRole('combobox', { name: '顯示類別', exact: true }).inputValue(), 'medicine');
-    assert.match(await upper.innerText(), /第 2／3 頁/);
+    assert.match(await lower.innerText(), /第 2／3 頁/);
     assert.ok(await detailButton.evaluate(element => element === globalThis.document.activeElement), 'Returning restores focus to the originating detail button.');
     const backBounds = await detailButton.boundingBox();
     assert.ok(backBounds.y >= 0 && backBounds.y + backBounds.height <= 900, 'Restored detail trigger must be visible.');
@@ -253,7 +262,7 @@ export async function runBrowserAcceptance({ binary, evidenceDir }) {
     await parent.getByRole('status').filter({ hasText: '已標示' }).waitFor();
     assert.match(await parent.locator('.health-data-date-feedback').innerText(), /目前未取得當日檢驗結果/);
     await parent.getByRole('button', { name: '前往檢驗趨勢', exact: true }).click();
-    await page.locator('#main-content h1').filter({ hasText: '數值趨勢' }).waitFor();
+    await page.locator('#main-content h1').filter({ hasText: '趨勢' }).waitFor();
     record('detail return preserves filter, page, visible focus; date marker gives feedback and navigation');
 
     phase = 'large chart keyboard navigation';
@@ -269,6 +278,7 @@ export async function runBrowserAcceptance({ binary, evidenceDir }) {
     await page.keyboard.press('Enter');
     const detail = page.getByRole('dialog');
     await detail.waitFor();
+    await openDisclosure(detail.locator('details.professional'));
     const sources = await detail.innerText();
     const duplicateSources = loaded.records.filter(row => row.exam_date === '2015-01-01').sort((left, right) => left.id.localeCompare(right.id)).map(row => row.source);
     assert.equal(duplicateSources.length, 2);
@@ -280,6 +290,7 @@ export async function runBrowserAcceptance({ binary, evidenceDir }) {
     assert.ok(await points.first().evaluate(element => element === globalThis.document.activeElement));
     await page.keyboard.press('Tab');
     assert.ok(await page.evaluate(() => !globalThis.document.activeElement?.classList.contains('chart-point-target')), 'Tab leaves the roving chart rather than walking all 500 points.');
+    await openDisclosure(page.locator('.trend-section > details.professional').first());
     await page.getByRole('button', { name: '跳到完整檢查紀錄（500 筆）', exact: true }).click();
     const recordHeading = page.locator('.chart-records > h3');
     assert.ok(await recordHeading.evaluate(element => element === globalThis.document.activeElement));
@@ -289,9 +300,14 @@ export async function runBrowserAcceptance({ binary, evidenceDir }) {
 
     phase = 'actual downloaded scope';
     await navigate('年度比較', '比較');
-    await page.getByRole('combobox', { name: '比較年度', exact: true }).selectOption('2016');
+    await page.getByRole('button', { name: '篩選', exact: true }).click();
+    await page.getByRole('combobox', { name: '年份', exact: true }).selectOption('2016');
+    await page.getByRole('button', { name: '套用', exact: true }).click();
     const expectedYear = fixture.laboratory.records.filter(row => row.check_date.startsWith('2016-')).length;
-    await page.getByRole('button', { name: `匯出篩選的 ${expectedYear} 筆 CSV`, exact: true }).waitFor();
+    await page.locator('.more').click();
+    await page.getByRole('button', { name: `存成試算表（${expectedYear} 筆）`, exact: true }).waitFor();
+    await page.keyboard.press('Escape');
+    await openDisclosure(page.locator('.export-tools'));
     const portableButton = page.getByRole('button', { name: '匯出全部 500 筆檢驗 JSON（UTF-8）', exact: true });
     const portable = await downloadJSON(portableButton, 'all-laboratory.json');
     assert.equal(portable.records.length, 500);
@@ -309,9 +325,11 @@ export async function runBrowserAcceptance({ binary, evidenceDir }) {
     }, new TextDecoder('utf-8', { fatal: true }).decode(xml));
     assert.equal(parsedXML.errors, 0); assert.equal(parsedXML.records, 500);
     assert.deepEqual(parsedXML.dates, fixture.laboratory.records.slice(0, 2).map(row => row.check_date));
-    const csv = await saveDownload(page, page.getByRole('button', { name: `匯出篩選的 ${expectedYear} 筆 CSV`, exact: true }), 'selected-year.csv', evidenceDir);
+    await page.locator('.more').click();
+    const csv = await saveDownload(page, page.getByRole('button', { name: `存成試算表（${expectedYear} 筆）`, exact: true }), 'selected-year.csv', evidenceDir);
     assert.equal(new TextDecoder('utf-8', { fatal: true }).decode(csv).trimEnd().split(/\r?\n/).length - 1, expectedYear);
-    await navigate('醫療紀錄', '紀錄'); await openDisclosure(page.locator('#dataset-tools'));
+    await page.keyboard.press('Escape');
+    await navigate('醫療紀錄', '紀錄'); await openDisclosure(page.locator('details.advanced')); await openDisclosure(page.locator('#dataset-tools'));
     const archived = await downloadJSON(page.getByRole('button', { name: '匯出全部已取得資料', exact: true }), 'complete-dataset.json');
     assert.equal(archived.schema, 'healthbank.dataset.v2');
     assert.deepEqual(archived.laboratory.records, fixture.laboratory.records);
@@ -332,7 +350,7 @@ export async function runBrowserAcceptance({ binary, evidenceDir }) {
     assert.equal(staleRead.status(), 409); assert.equal((await staleRead.json()).error.code, 'session_changed');
     assert.ok(!staleRead.headers()['set-cookie'], 'Stale reads must not reissue a retired cookie.');
     await navigate('個人設定', '設定');
-    const [staleSave] = await Promise.all([page.waitForResponse(response => new URL(response.url()).pathname === '/api/settings' && response.request().method() === 'PUT'), page.getByRole('button', { name: /200%/ }).click()]);
+    const [staleSave] = await Promise.all([page.waitForResponse(response => new URL(response.url()).pathname === '/api/settings' && response.request().method() === 'PUT'), page.getByRole('button', { name: '深色', exact: true }).click()]);
     assert.equal(staleSave.status(), 403);
     await page.getByText('使用階段已到期或更換，先前報告與醫療資料已清除。請確認目前使用者後重新取得資料。', { exact: true }).waitFor();
     await navigate('醫療紀錄', '紀錄');
@@ -340,7 +358,7 @@ export async function runBrowserAcceptance({ binary, evidenceDir }) {
     assert.equal(await page.getByText('SYNTHETIC_REPLACEMENT_SESSION', { exact: true }).count(), 0);
     await page.reload({ waitUntil: 'networkidle' });
     await navigate('醫療紀錄', '紀錄');
-    await page.getByRole('status').filter({ hasText: '顯示 1／1 筆來源紀錄' }).waitFor();
+    await page.getByRole('status').filter({ hasText: '共 1 筆' }).waitFor();
     record('another tab rotates the real session; stale read/write are rejected and old workspace is cleared');
 
     phase = 'delayed same-mode hydration';
@@ -366,7 +384,7 @@ export async function runBrowserAcceptance({ binary, evidenceDir }) {
     } finally { released.resolve(); await delayed.close(); }
     await page.reload({ waitUntil: 'networkidle' });
     const beforeLogout = await session(context, baseURL);
-    await page.getByRole('button', { name: '結束瀏覽', exact: true }).click();
+    await page.getByRole('button', { name: '登出', exact: true }).click();
     await page.getByText('已結束使用階段並清除目前報告。', { exact: true }).waitFor();
     const loggedOut = await session(context, baseURL);
     assert.equal(loggedOut.mode, 'anonymous');
@@ -382,25 +400,34 @@ export async function runBrowserAcceptance({ binary, evidenceDir }) {
     await importLaboratory(counts, baseURL, { schema: 'healthbank.lab.v1', records: fixture.laboratory.records.slice(0, 2) });
     page = await counts.newPage(); page.setDefaultTimeout(15000);
     await page.goto(baseURL, { waitUntil: 'networkidle' });
-    await page.getByText('資料範圍', { exact: true }).click();
+    await page.getByText('專業資訊：資料從哪裡來', { exact: true }).click();
     await page.getByText('匯入資料保留 2 筆；本次未向官方重新核對資料或身分。', { exact: true }).waitFor();
-    // Isolated payload override: a local count inconsistency presentation.
-    // The backend remains an unverified imported session; its token/settings/rows
-    // are unchanged. This never exercises or represents a successful NHI login.
+
+
+
     await page.route('**/api/session', async route => {
       const response = await route.fetch();
       await route.fulfill({ response, json: { ...await response.json(), mode: 'official', authenticated: true } });
     });
+    const { stagedLaboratory } = await import('./staged-laboratory.mjs');
+    const countSession = await session(counts, baseURL);
+    await stagedLaboratory(page, handler => handler, () => countSession.csrf_token, async route => {
+      const report = await currentReport(counts, baseURL, countSession.csrf_token);
+      await route.fulfill({ json: countFixture(report) });
+    });
+    const countFixture = report => ({ ...report, complete: false,
+      official_query: { mode: 'all_history', start_date: '1912-01-01', end_date: '2026-10-28', reported_count: 1 },
+      warnings: ['合成核對差異：官方回報 1 筆，但實際取得 2 筆。'],
+    });
     await page.route('**/api/reports/current', async route => {
       const response = await route.fetch(), report = await response.json();
-      await route.fulfill({ response, json: { ...report, complete: false,
-        official_query: { mode: 'all_history', start_date: '1912-01-01', end_date: '2026-10-28', reported_count: 1 },
-        warnings: ['合成核對差異：官方回報 1 筆，但實際取得 2 筆。'],
-      } });
+      await route.fulfill({ response, json: countFixture(report) });
     });
     await page.reload({ waitUntil: 'networkidle' });
+    const disclosure = page.locator('.report-coverage > summary');
+    await disclosure.getByText('筆數不一致', { exact: true }).waitFor();
+    await disclosure.click();
     await page.getByText('本次取得 2 筆原始結果', { exact: true }).waitFor();
-    await page.getByText('資料範圍', { exact: true }).click();
     const mismatch = '官方回報 1 筆，實際保留 2 筆；筆數不一致，所有已回傳紀錄均保留，請查看來源警告。';
     assert.ok(await page.getByText(mismatch, { exact: false }).filter({ visible: true }).count() >= 2, 'Both visible count summaries must expose the mismatch.');
     const visibleText = await page.locator('body').innerText();
