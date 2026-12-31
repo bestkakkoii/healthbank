@@ -34,11 +34,11 @@ export async function runTerminologyAcceptance({ createContext, baseURL, evidenc
     assert.equal(ntRows[0].exam_date, '2020-02-03'); assert.equal(ntRows[0].source_name, rawSource);
     await page.goto(baseURL, { waitUntil: 'networkidle' });
     await navigate('年度比較', '比較');
-    const screen = page.locator('.comparison-screen'), search = page.locator('.filter-bar input[type="search"]');
+    const screen = page.locator('.comparison-screen'), filters = page.locator('.filter-bar').filter({ visible: true });
     async function filterBy(query) {
-      await search.fill(query);
+      await filters.getByRole('searchbox').fill(query);
       // Both target channels may already exist in the unfiltered table.
-      await page.locator('.filter-bar[aria-busy="false"]').waitFor();
+      await filters.and(page.locator('[aria-busy="false"]')).waitFor();
     }
     const headers = screen.locator('thead .measurement-column');
     await filterBy('albumin-to-creatinine');
