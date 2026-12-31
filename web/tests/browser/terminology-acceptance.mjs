@@ -35,8 +35,13 @@ export async function runTerminologyAcceptance({ createContext, baseURL, evidenc
     await page.goto(baseURL, { waitUntil: 'networkidle' });
     await navigate('年度比較', '比較');
     const screen = page.locator('.comparison-screen'), search = page.locator('.filter-bar input[type="search"]');
+    async function filterBy(query) {
+      await search.fill(query);
+      // Both target channels may already exist in the unfiltered table.
+      await page.locator('.filter-bar[aria-busy="false"]').waitFor();
+    }
     const headers = screen.locator('thead .measurement-column');
-    await search.fill('albumin-to-creatinine');
+    await filterBy('albumin-to-creatinine');
     await headers.getByRole('button', { name: '尿白蛋白／肌酸酐比值（半定量）', exact: true }).waitFor();
     await headers.getByRole('button', { name: '尿白蛋白／肌酸酐比值（定量）', exact: true }).waitFor();
     assert.equal(await headers.count(), 2, 'Shared settings must not merge distinct result channels.');
@@ -44,13 +49,13 @@ export async function runTerminologyAcceptance({ createContext, baseURL, evidenc
     await headers.getByText('原名：A/C ratio', { exact: true }).waitFor();
     await headers.getByText('原名：ACR', { exact: true }).waitFor();
 
-    await search.fill('N-terminal pro-B-type natriuretic peptide');
+    await filterBy('N-terminal pro-B-type natriuretic peptide');
     await headers.getByText('N-terminal pro-B-type natriuretic peptide (NT-proBNP)', { exact: true }).waitFor();
     assert.equal(await headers.count(), 1);
     await headers.getByRole('button', { name: 'N端B型利鈉肽前驅物', exact: true }).waitFor();
     await headers.getByText('原名：NT-ProBNP', { exact: true }).waitFor();
     assert.equal(await screen.locator('button.result-cell').count(), 2, 'Duplicate observations remain separately selectable.');
-    await search.fill('SYNTHETIC_ORDER_NT_DETAIL');
+    await filterBy('SYNTHETIC_ORDER_NT_DETAIL');
     await screen.locator('button.result-cell').first().waitFor();
     assert.equal(await headers.count(), 1, 'Original order names participate in search.');
     await screen.locator('button.result-cell').first().click();
@@ -72,7 +77,7 @@ export async function runTerminologyAcceptance({ createContext, baseURL, evidenc
     assert.equal(await page.evaluate(() => globalThis.syntheticTermInjection), undefined, 'Source names/order labels render only as inert text.');
     await detail.getByRole('button', { name: '關閉視窗', exact: true }).click();
 
-    await search.fill('Manual slide review status');
+    await filterBy('Manual slide review status');
     await headers.getByText('Manual slide review status', { exact: true }).waitFor();
     await headers.getByText('原名：是否人工閱片', { exact: true }).waitFor();
     assert.equal(await headers.count(), 1, 'An empty source-status row keeps its exact-name glossary without becoming a measurement.');
@@ -80,7 +85,7 @@ export async function runTerminologyAcceptance({ createContext, baseURL, evidenc
     assert.equal(await field('原始單位').textContent(), '無單位', 'Literal missing-unit source text must not disappear from the detail.');
     assert.equal(await field('原院旗標原文').textContent(), '未提供');
     await detail.getByRole('button', { name: '關閉視窗', exact: true }).click();
-    await search.fill('Blood-gas oxygen partial pressure');
+    await filterBy('Blood-gas oxygen partial pressure');
     await headers.getByRole('button', { name: '血氣氧分壓', exact: true }).waitFor();
     assert.ok(!(await headers.textContent()).includes('靜脈血氧分壓'), 'Generic source gas names do not assert venous collection.');
 
@@ -93,7 +98,7 @@ export async function runTerminologyAcceptance({ createContext, baseURL, evidenc
     const layouts = [];
     for (const size of [{ width: 320, height: 740 }, { width: 844, height: 390 }]) {
       await page.setViewportSize(size); await navigate('年度比較', '比較');
-      await search.fill('N-terminal pro-B-type natriuretic peptide');
+      await filterBy('N-terminal pro-B-type natriuretic peptide');
       const english = headers.locator('.terminology-english');
       await english.waitFor(); await english.scrollIntoViewIfNeeded();
       await page.evaluate(() => globalThis.document.fonts.ready);

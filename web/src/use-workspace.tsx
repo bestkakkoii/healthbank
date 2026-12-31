@@ -1181,7 +1181,7 @@ export function useWorkspace() {
 
   const [, rangeAction] = useActionState(async () => fetchReports('custom'), undefined);
   const toolbar = (
-    <div className="filter-bar">
+    <div className="filter-bar" aria-busy={query !== deferredQuery}>
       <label className="search-field">
         <Icon name="search" />
         <span className="sr-only">搜尋檢驗項目或醫令代碼</span>
