@@ -1,4 +1,5 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
+import { openDisclosure } from './disclosure.mjs';
 import { stagedLaboratory } from './staged-laboratory.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -225,6 +226,7 @@ export async function runFullAcquisitionAcceptance({ createContext, baseURL, evi
       };
       await page.goto(baseURL, { waitUntil: 'networkidle' });
       await page.getByRole('button', { name: '醫療紀錄', exact: true }).click();
+      await openDisclosure(page.locator('details.advanced'));
       await page.getByText('進階：完整取得與原始檔保存', { exact: true }).click();
       const full = page.getByRole('region', { name: '完整取得與原始檔保存', exact: true });
       await full.getByRole('button', { name: '完整取得並保存原始檔', exact: true }).click();

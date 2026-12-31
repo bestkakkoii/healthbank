@@ -1,4 +1,5 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
+import { openDisclosure } from './disclosure.mjs';
 import { stagedLaboratory } from './staged-laboratory.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -10,7 +11,6 @@ import { command, root } from './toolchain.mjs';
 const MODULE_PATH = '/synthetic-device-cache-ui.js';
 const PROFILE_A = 'a'.repeat(64), PROFILE_B = 'b'.repeat(64);
 const json = value => ({ status: 200, contentType: 'application/json', body: JSON.stringify(value) });
-const open = async element => { if (!await element.evaluate(node => node.open)) await element.locator(':scope > summary').click(); };
 async function bounded(promise) {
   let timeout;
   try { await Promise.race([promise, new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('Synthetic cache acquisition did not reach its expected boundary.')), 20_000); })]); }
@@ -107,10 +107,10 @@ export async function runDeviceCacheAcceptance({ createContext, baseURL, evidenc
     async function cachePanel(tab) {
       await tab.getByRole('button', { name: '個人設定', exact: true }).click();
       const panel = tab.locator('#device-health-cache');
-      await open(panel);
+      await openDisclosure(panel);
       return panel;
     }
-    const records = async tab => { await tab.getByRole('button', { name: '醫療紀錄', exact: true }).click(); await open(tab.locator('details.advanced')); };
+    const records = async tab => { await tab.getByRole('button', { name: '醫療紀錄', exact: true }).click(); await openDisclosure(tab.locator('details.advanced')); };
     let panel = await cachePanel(page);
     const consent = panel.getByRole('checkbox'); await consent.waitFor();
     assert.equal(await consent.isChecked(), false);
@@ -145,7 +145,7 @@ export async function runDeviceCacheAcceptance({ createContext, baseURL, evidenc
     await records(page);
     await page.locator('.health-data-event').filter({ hasText: 'SYNTHETIC_OLD_SOURCE' }).waitFor();
     assert.equal(await page.locator('.health-data-full-acquisition').count(), 0, 'Retired cache handles must not be offered as live acquisition capabilities.');
-    const tools = page.locator('#dataset-tools'); await open(tools);
+    const tools = page.locator('#dataset-tools'); await openDisclosure(tools);
     const [download] = await Promise.all([page.waitForEvent('download'), tools.getByRole('button', { name: '匯出全部已取得資料', exact: true }).click()]);
     const output = path.join(evidenceDir, 'synthetic-device-cache-roundtrip.json'); await download.saveAs(output);
     const downloaded = JSON.parse(await readFile(output, 'utf8'));

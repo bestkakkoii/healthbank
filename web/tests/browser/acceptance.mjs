@@ -1,4 +1,5 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
+import { openDisclosure } from './disclosure.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -26,10 +27,6 @@ async function stopServer(child) {
   child.kill('SIGTERM');
   const timeout = setTimeout(() => child.kill('SIGKILL'), 10000);
   try { await exited; } finally { clearTimeout(timeout); }
-}
-
-async function openDisclosure(locator) {
-  if (!await locator.evaluate(element => element.open)) await locator.locator(':scope > summary').click();
 }
 
 async function saveDownload(page, button, filename, directory) {
@@ -228,9 +225,14 @@ export async function runBrowserAcceptance({ binary, evidenceDir }) {
     if (await archive.evaluate(element => element.open)) await archive.locator(':scope > summary').click();
     const hierarchy = await page.evaluate(() => {
       const top = selector => globalThis.document.querySelector(selector).getBoundingClientRect().top + globalThis.scrollY;
-      return { search: top('.health-data-search'), first_record: top('.health-data-event'), archiveHidden: !globalThis.document.querySelector('#dataset-tools').getClientRects().length };
+      // A closed details can retain descendant boxes from its last layout.
+      // Check the native disclosure state and actual rendering together.
+      const tools = globalThis.document.querySelector('#dataset-tools');
+      return { search: top('.health-data-search'), first_record: top('.health-data-event'),
+        archiveHidden: !tools.closest('details.advanced').open && !tools.checkVisibility() };
     });
-    assert.ok(hierarchy.search < hierarchy.first_record && hierarchy.archiveHidden, 'Reading/search workflow precedes archive management.');
+    assert.ok(hierarchy.search < hierarchy.first_record && hierarchy.archiveHidden,
+      `Reading/search workflow precedes archive management: ${JSON.stringify(hierarchy)}`);
     assert.equal(await page.evaluate(() => globalThis.syntheticInjection), undefined, 'Source markup must remain inert.');
     record('200% layouts, real notice bounds, task order and actual CJK glyphs', { viewport_checks: result.layouts.length, hierarchy });
     await setFont(1); await page.setViewportSize({ width: 1280, height: 900 });

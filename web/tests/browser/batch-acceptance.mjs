@@ -1,4 +1,5 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
+import { openDisclosure } from './disclosure.mjs';
 import { stagedLaboratory } from './staged-laboratory.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -108,6 +109,7 @@ export async function runBatchAcceptance({ createContext, baseURL, evidenceDir, 
     }));
     await page.goto(baseURL, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: '醫療紀錄', exact: true }).click();
+    await openDisclosure(page.locator('details.advanced'));
     await page.locator('.health-data-management:not(.health-data-batches) > summary').click();
     await page.locator('.health-data-options > summary').click();
     const options = page.locator('.health-data-options');
@@ -210,6 +212,7 @@ export async function runBatchAcceptance({ createContext, baseURL, evidenceDir, 
     token = restarted.session.csrf_token; presentOfficial = true;
     await page.reload({ waitUntil: 'networkidle' });
     await page.getByRole('button', { name: '醫療紀錄', exact: true }).click();
+    await openDisclosure(page.locator('details.advanced'));
     await page.locator('.health-data-management:not(.health-data-batches) > summary').click();
     await options.locator(':scope > summary').click();
     await options.getByRole('button', { name: '清除來源選取', exact: true }).click();

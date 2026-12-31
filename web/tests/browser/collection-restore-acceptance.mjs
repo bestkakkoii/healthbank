@@ -1,4 +1,5 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
+import { openDisclosure } from './disclosure.mjs';
 import { revealComparisonTarget, showComparisonTable } from './comparison-scroll.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -12,7 +13,6 @@ import { syntheticZIP } from '../fixtures/acquisition-zip.mjs';
 const digest = value => createHash('sha256').update(value).digest('hex');
 const catalog = [{ id: 'medicine', label: '合成保存來源', group: '合成', range_mode: 'date_search', has_details: false }];
 const source = entries => ({ category: 'medicine', entries, coverage: '合成來源沒有獨立總數', fetched_at: '2026-10-28T00:00:00Z', complete: false });
-const openDisclosure = async locator => { if (!await locator.evaluate(element => element.open)) await locator.locator(':scope > summary').click(); };
 
 export async function runCollectionRestoreAcceptance({ createContext, baseURL, evidenceDir, fixture, importLaboratory, session }) {
   const context = await createContext(), page = await context.newPage(); page.setDefaultTimeout(20000);

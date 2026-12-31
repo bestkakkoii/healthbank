@@ -1,4 +1,5 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
+import { openDisclosure } from './disclosure.mjs';
 import { revealComparisonTarget, showComparisonTable } from './comparison-scroll.mjs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -40,7 +41,7 @@ export async function runTerminologyAcceptance({ createContext, baseURL, evidenc
       const button = screen.locator('button.result-cell').first();
       await revealComparisonTarget(button);
       await button.click();
-      await page.locator('dialog[open] details.professional > summary').click();
+      await openDisclosure(page.locator('dialog[open] details.professional'));
     }
     async function filterBy(query) {
       await filters.getByRole('searchbox').fill(query);

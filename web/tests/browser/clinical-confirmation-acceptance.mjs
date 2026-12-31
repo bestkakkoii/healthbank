@@ -1,4 +1,5 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
+import { openDisclosure } from './disclosure.mjs';
 import { stagedLaboratory } from './staged-laboratory.mjs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -50,7 +51,7 @@ export async function runClinicalConfirmationAcceptance({ createContext, baseURL
     await page.getByRole('button', { name: '年度比較', exact: true }).click();
     const clinical = page.locator('.clinical-comparison');
     const disclosure = page.locator('details.compact-disclosure').filter({ has: clinical });
-    if (!await disclosure.evaluate(element => element.open)) await disclosure.locator(':scope > summary').click();
+    await openDisclosure(disclosure);
     const person = clinical.locator('.scenario-fields').first();
     await person.getByRole('spinbutton').fill('40');
     await person.getByRole('combobox').selectOption('male');
