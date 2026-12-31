@@ -850,7 +850,7 @@
     },
     "staticcheck": {
       "compiler_commit": "371ba8d4f3f1af045923d00f53984f48568b7818",
-      "policy": "Unmodified official release source with its own upstream module graph; these modules are not linked into Healthbank.",
+      "policy": "Official Staticcheck source with the export reader pinned separately in scripts/staticcheck/go.mod. Build-only modules are not linked into Healthbank.",
       "modules": [
         {
           "module": "honnef.co/go/tools",
@@ -869,18 +869,18 @@
         },
         {
           "module": "golang.org/x/mod",
-          "version": "v0.41.0",
-          "sum": "h1:qJmnOUb4YB+FsEuM3HcWucdZASCPGhsX6uljO6pog0c="
+          "version": "v0.44.0",
+          "sum": "h1:hg0fDBZ88WVX4qybWUskhnZCKlW/QT+FsC6RL0a8DhQ="
         },
         {
           "module": "golang.org/x/sync",
-          "version": "v0.23.0",
-          "sum": "h1:KameEIfc1IkluZyXWLn39Wd4tURc6GbCiISGiZm2bQk="
+          "version": "v0.25.0",
+          "sum": "h1:dJnifr0nMV8/SBnBvdo4eSGGnrc3O4FFx6IqvtLcmRs="
         },
         {
           "module": "golang.org/x/tools",
-          "version": "v0.51.0",
-          "sum": "h1:k4Xc/1Om9jwkBJBo4NVLMSARBoWtK10mx+W5BnXCeAI="
+          "version": "v0.54.1-0.20261230214010-d3fd47c1e4b7",
+          "sum": "h1:jMNPaWjt7Gmr05lQFC35+7QJ5J4tIm5wveY8OTuC7GI="
         }
       ]
     }
@@ -1140,7 +1140,7 @@
     "tag_object": "3c47765e1f7af3a3f42de6b00463490864f739d2",
     "upstream_commit": "54455593555daf6bfcf3c480faaada7de3145357",
     "command": "staticcheck -checks=all ./cmd/... ./internal/...",
-    "compatibility": "Compiled and successfully executed with the existing pinned development Go; upstream documented release support covers Go 1.27. The compiler version and analyzer dependency graph were not modified.",
+    "compatibility": "The Go 1.28 development compiler emits indexed export format 6. The isolated analyzer module pins golang.org/x/tools at d3fd47c1e4b75c1f31b7ad4d6a25205015615446 for this format.",
     "license_attribution_refresh": {
       "path": "licenses/github.com__go-sql-driver__mysql/AUTHORS",
       "source_module": "github.com/go-sql-driver/mysql@v1.10.2-0.20261027070611-c9e0863414a0",

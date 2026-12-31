@@ -8,7 +8,7 @@ go_revision="371ba8d4f3f1af045923d00f53984f48568b7818"
 ts_revision="89f33179f4362995cc4a9d523e49493f52127b31"
 esbuild_revision="f6058f8364fe7ab91ca57a83e02577ed74c9cae4"
 govulncheck_revision="039e9e7ff8de846d324f0c5d818718b35cb10194"
-staticcheck_revision="54455593555daf6bfcf3c480faaada7de3145357"
+staticcheck_module="$repo_root/scripts/staticcheck"
 node_version="26.15.1"
 npm_version="12.2.3"
 mkdir -p "$task_tools/downloads" "$task_tools/bin" "$task_tools/build" "$task_tools/toolchains"
@@ -134,11 +134,14 @@ if ! tool_uses_pinned_go "$govulncheck_install"; then
   mv -- "$task_tools/build/govulncheck-bin/govulncheck" "$govulncheck_install"
 fi
 activate_toolchain "$govulncheck_install" "$task_tools/bin/govulncheck"
+# Build the analyzer with the export reader pinned for this compiler.
+staticcheck_revision="$(cd "$staticcheck_module" && sha256sum go.mod go.sum | sha256sum | cut -d' ' -f1)"
 staticcheck_build_key="$staticcheck_revision+go-$go_revision"
 staticcheck_install="$task_tools/toolchains/staticcheck-$staticcheck_build_key"
 if ! tool_uses_pinned_go "$staticcheck_install"; then
   mkdir -p "$task_tools/build/staticcheck-bin"
-  GOBIN="$task_tools/build/staticcheck-bin" "$go_install/bin/go" install "honnef.co/go/tools/cmd/staticcheck@$staticcheck_revision"
+  "$go_install/bin/go" -C "$staticcheck_module" build -mod=readonly \
+    -o "$task_tools/build/staticcheck-bin/staticcheck" honnef.co/go/tools/cmd/staticcheck
   tool_uses_pinned_go "$task_tools/build/staticcheck-bin/staticcheck"
   mv -- "$task_tools/build/staticcheck-bin/staticcheck" "$staticcheck_install"
 fi
