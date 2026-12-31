@@ -119,8 +119,8 @@ export async function runCollectionRestoreAcceptance({ createContext, baseURL, e
     for (const size of [{ width: 320, height: 740 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
       await page.setViewportSize(size); await navigate('年度比較', '比較');
       const scroll = page.locator('.comparison-scroll'), cell = page.locator('.comparison-table tbody .date-column').first();
-      await cell.waitFor();
       await revealComparisonTarget(cell);
+      await cell.waitFor();
       await scroll.evaluate(element => { element.scrollLeft = 0; });
       const before = await cell.boundingBox(); assert.ok(before);
       await scroll.evaluate(element => { element.scrollLeft = element.scrollWidth - element.clientWidth; });

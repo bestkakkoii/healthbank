@@ -30,10 +30,11 @@ export async function runGradingContextAcceptance({ createContext, baseURL, evid
     // Offscreen cells use content-visibility:auto. Read the painted label of
     // each result, not the table's innerText or the screen-reader fallback.
     const labels = page.locator('.comparison-screen .grading-context-label > [aria-hidden="true"]');
-    await labels.first().waitFor();
+    await labels.first().waitFor({ state: 'attached' });
     assert.equal(await labels.count(), records.length);
     for (const label of await labels.all()) {
       await revealComparisonTarget(label);
+      await label.waitFor();
       await label.hover({ trial: true });
       assert.match(await label.innerText(), /條件未確認/);
     }
