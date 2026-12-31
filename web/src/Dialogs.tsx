@@ -1,4 +1,6 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
+import { useWorkspaceContext } from './workspace-context';
+import { difference } from './ResultList';
 import { useEffect, useMemo, useRef, useState, type SubmitEvent, type DragEvent } from 'react';
 import {
   api,
@@ -14,7 +16,7 @@ import {
   type Session,
 } from './api';
 import {
-  categoryLabel,
+  categoryLabel, isExact,
   dateLabel,
   LEVELS,
   referenceLabel,
@@ -56,6 +58,8 @@ export function LoginDialog({
   onSession: (session: Session) => void;
   onFailure: (failure: unknown) => Promise<void>;
 }) {
+  const captchaInput = useRef<HTMLInputElement>(null);
+  const [invalid, setInvalid] = useState('');
   const [initial] = useState(rememberedFields);
   const [users, setUsers] = useState(initial.users);
   const [identity, setIdentity] = useState(initial.lastIdentity);
@@ -66,6 +70,7 @@ export function LoginDialog({
   const [showPassword, setShowPassword] = useState(false);
   const [captcha, setCaptcha] = useState('');
   const [challenge, setChallenge] = useState<CaptchaResponse | null>(null);
+  const [missingImage, setMissingImage] = useState(false);
   const [captchaBusy, setCaptchaBusy] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(initial.warning);
@@ -98,6 +103,7 @@ export function LoginDialog({
     const controller = new AbortController();
     captchaRequest.current = controller;
     const { signal } = controller;
+    setMissingImage(false);
     setCaptchaBusy(true);
     setCaptcha('');
     setChallenge(null);
@@ -122,13 +128,21 @@ export function LoginDialog({
 
   useEffect(() => {
     void loadCaptcha();
-    return () => captchaRequest.current?.abort();
+    const viewport = window.visualViewport;
+    const resize = () => document.documentElement.style.setProperty('--keyboard-height', String(viewport?.height ?? window.innerHeight) + 'px');
+    resize();
+    viewport?.addEventListener('resize', resize);
+    return () => {
+      captchaRequest.current?.abort();
+      viewport?.removeEventListener('resize', resize);
+      document.documentElement.style.removeProperty('--keyboard-height');
+    };
   }, []);
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!challenge || busy) return;
-    // Read actual form values: password-manager autofill need not fire React's change event.
+
     const form = new FormData(event.currentTarget);
     const usernameField = form.get('username'), passwordField = form.get('password');
     const cardField = form.get('health-card-number'), captchaField = form.get('captcha');
@@ -174,8 +188,9 @@ export function LoginDialog({
     } catch (error) {
       setError(readableError(error));
       await onFailure(error);
-      // Keep credentials only in this open form; retry remains a manual user action.
+
       await loadCaptcha();
+      requestAnimationFrame(() => captchaInput.current?.focus());
     } finally {
       setBusy(false);
     }
@@ -183,11 +198,17 @@ export function LoginDialog({
 
   return (
     <Modal
-      title="連接健康存摺"
+      title="登入健康存摺"
       subtitle="使用您本人的健保署網路服務註冊資料登入"
       onClose={onClose}
       busy={busy}
     >
+      <form onInvalid={e => {
+        const field = e.target as HTMLInputElement;
+        const first = field.form?.querySelector(':invalid');
+        if (field === first) { setInvalid(field.name); field.focus(); }
+      }} onInput={e => { if ((e.target as HTMLInputElement).name === invalid) setInvalid(''); }} id="healthbank-login"  autoComplete="on" onSubmit={(event) => { void submit(event); }} className="form-stack">
+        <div className="login-fields form-stack">
       <div className="official-service">
         <span className="service-symbol">
           <Icon name="heart" size={26} />
@@ -205,7 +226,6 @@ export function LoginDialog({
           <Icon name="external" />
         </a>
       </div>
-      <form id="healthbank-login" autoComplete="on" onSubmit={(event) => { void submit(event); }} className="form-stack">
         {users.length > 0 && <div className="form-stack">
           <label className="field">此裝置記住的使用者
             <select value={users.some(user => user.identity === identity) ? identity : ''}
@@ -221,7 +241,7 @@ export function LoginDialog({
           身分證號／居留證號
           <input
             id="healthbank-username"
-            name="username"
+            enterKeyHint="next" name="username"
             autoComplete="username"
             autoCapitalize="characters"
             autoCorrect="off"
@@ -233,11 +253,12 @@ export function LoginDialog({
             placeholder="請輸入您的證號"
             disabled={busy}
           />
+            {invalid === "username" && <span role="alert">請輸入身分證號或居留證號</span>}
         </label>
         <label className="field">
-          健保卡號<span className="field-helper">可直接輸入後 8 碼，自動補上前 4 碼 0000</span>
+          健保卡號<span className="field-helper">{/^\d{8}$/.test(card) ? '將使用 0000 ' + card : '可輸入後 8 碼，前面會補上 0000。'}</span>
           <input
-            name="health-card-number"
+            enterKeyHint="next" name="health-card-number"
             autoComplete="off"
             inputMode="numeric"
             value={card}
@@ -248,16 +269,14 @@ export function LoginDialog({
             placeholder="8 碼或完整 12 碼"
             disabled={busy}
           />
-          {card.length === 8 && /^\d+$/.test(card) && (
-            <span className="field-hint">將使用 0000 {card}</span>
-          )}
+            {invalid === "health-card-number" && <span role="alert">請輸入後 8 碼或完整 12 碼數字</span>}
         </label>
         <label className="field">
           註冊密碼
           <span className="input-with-button">
             <input
               id="healthbank-password"
-              name="password"
+              enterKeyHint="next" name="password"
               type={showPassword ? 'text' : 'password'}
               autoComplete="current-password"
               value={password}
@@ -266,6 +285,7 @@ export function LoginDialog({
               placeholder="可使用瀏覽器儲存的密碼"
               disabled={busy}
             />
+            {invalid === "password" && <span role="alert">請輸入密碼</span>}
             <button
               type="button"
               className="icon-button"
@@ -283,41 +303,39 @@ export function LoginDialog({
             <div className="captcha-image">
               {captchaBusy ? (
                 <Loading label="載入中" />
-              ) : challenge ? (
-                <img src={challenge.image_url} alt="請辨識圖片中的驗證碼，並輸入右方欄位" />
+              ) : challenge && !missingImage ? (
+                <><img onError={() => setMissingImage(true)} src={challenge.image_url} alt="請手動輸入圖片中的驗證碼" /><small>看不到圖片？請按換一張。</small></>
               ) : (
-                <span>圖片尚未取得</span>
+                <span>未能取得圖片，請按換一張</span>
               )}
             </div>
             <input
+              ref={captchaInput}
               id="captcha-input"
-              name="captcha"
+              enterKeyHint="done" name="captcha"
               autoComplete="off"
               value={captcha}
               onChange={(e) => setCaptcha(e.target.value)}
               maxLength={12}
               required
-              disabled={busy || !challenge}
+              disabled={busy || !challenge || missingImage}
               placeholder="手動輸入"
             />
+            {invalid === "captcha" && <span role="alert">請輸入圖片中的文字</span>}
             <button
               type="button"
               className="icon-button"
-              aria-label="更換驗證碼"
+              aria-label="換一張驗證碼"
               onClick={() => {
                 setError('');
                 void loadCaptcha();
               }}
               disabled={busy || captchaBusy}
             >
-              <Icon name="refresh" />
+              換一張
             </button>
           </div>
         </div>
-        <label className="checkbox-label">
-          <input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} />
-          在這部裝置保存資料，下次開啟更快
-        </label>
         <label className="checkbox-label">
           <input
             type="checkbox"
@@ -333,21 +351,29 @@ export function LoginDialog({
             }}
             disabled={busy}
           />
-          <span>在這部裝置記住證號與健保卡號</span>
+          <span>記住這部裝置</span>
+        </label>
+        <small>只記住證號與健保卡號。共用裝置請勿勾選。</small>
+        <details><summary>更多選項</summary>
+        <label className="checkbox-label">
+          <input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} />
+          在這部裝置保存資料，下次開啟更快
         </label>
         <p className="helper-text">
           僅在私人裝置啟用記憶。密碼由瀏覽器／系統密碼管理員儲存，可能需要裝置解鎖。
-          伺服器不持久保存帳密或健康內容；設定以官方驗證後的假名化識別碼同步。
+          伺服器不持久保存帳密或健康內容；驗證身分後，系統會用代號同步您的設定。
           本機資料與密碼管理員的雲端同步依您的裝置設定；網站不自製密碼保存機制。
         </p>
+        </details>
         {error && <Alert tone="error">{error}</Alert>}
-        <button className="button primary full-width" type="submit" disabled={busy || !challenge}>
+        </div>
+        <button className="button primary full-width" type="submit" disabled={busy || !challenge || missingImage}>
           {busy ? (
             <Loading label="正在連接並取得報告…" />
           ) : (
             <>
               <Icon name="login" />
-              登入並取得檢驗資料
+              登入
             </>
           )}
         </button>
@@ -497,14 +523,26 @@ export function DetailDialog({
   const item = terminology.byKey.get(record.configuration_key) ?? terminology.byID.get(record.item_id);
   const sources = catalog.sources.filter((s) => item?.sources.includes(s.id));
   const gradingContexts = recordGradingContexts(record);
+  const { groups } = useWorkspaceContext();
+  const [allDates, setAllDates] = useState(false);
+  const history = groups.find(g => g.records.some(r => r.id === record.id))?.records ?? [record];
+  const previous = history.find(r => r.exam_date && r.exam_date < record.exam_date);
+  const low = Number(record.reference_low), high = Number(record.reference_high);
+  const value = record.numeric_value;
+  const verdict = record.official_flag === '1' && record.reference_status === 'within' ? '！原院標記異常，請向醫師確認。' :
+    record.reference_status === 'high' ? '↑ 這次高於原院參考範圍。' :
+    record.reference_status === 'low' ? '↓ 這次低於原院參考範圍。' :
+    record.official_flag === '1' ? '！原院標記異常，請向醫師確認。' :
+    record.level && record.level >= 3 ? '！這次超出分級基準，請向醫師確認。' :
+    record.reference_status === 'within' ? '✓ 這次在原院參考範圍內。' : 'ⓘ 無法從原院資料判斷是否在範圍內。';
   return (
     <Modal
       title={display.name}
-      subtitle={`${record.item_name} · ${categoryLabel(record.category)}`}
+
       onClose={onClose}
       wide
     >
-      {display.englishName && <p className="terminology-english" lang="en">{display.englishName}</p>}
+
       <div className="detail-result">
         <div>
           <span>檢查結果</span>
@@ -515,6 +553,19 @@ export function DetailDialog({
         </div>
         <LevelBadge level={record.level} />
       </div>
+      <p className="verdict">{verdict}</p>
+      {record.reference_low && record.reference_high && high > low && value !== null && isExact(record) &&
+        <label className="range-meter">原院參考範圍 {record.reference_low}～{record.reference_high}
+          <meter min={Math.min(value, low - (high-low)/2)} max={Math.max(value, high + (high-low)/2)} low={low} high={high} value={value} />
+        </label>}
+      <p>{difference(record, previous)}</p>
+      {gradingContexts.length > 0 && <p className="qualification">分級僅供參考，請先確認是否適合您。</p>}
+      {record.official_flag === '1' && <strong>原院異常標記 · 不推定高低方向</strong>}
+      <dl className="lab-history">
+        {(allDates ? history : history.slice(0, 5)).map(r => <div key={r.id}><dt>{dateLabel(r.exam_date)}</dt><dd>{r.result}</dd></div>)}
+      </dl>
+      {history.length > 5 && <button className="text-button" aria-expanded={allDates} onClick={() => setAllDates(!allDates)}>{allDates ? '收起' : '看全部'}</button>}
+      <details className="professional"><summary>專業資訊</summary>
       {gradingContexts.length > 0 && <section className="detail-notes grading-context-details" aria-label="分級依據與適用限制">
         <h3>分級依據與適用限制</h3>
         {gradingContexts.map(context => <p key={context.key}><strong>{context.label}</strong>：{context.note}</p>)}
@@ -532,6 +583,8 @@ export function DetailDialog({
           {record.interpretation}
         </Alert>
       )}
+      <p>{record.item_name} · {categoryLabel(record.category)}</p>
+      {display.englishName && <p lang="en">{display.englishName}</p>}
       <dl className="detail-grid">
         <div className="detail-wide">
           <dt>原始檢驗名稱</dt>
@@ -621,10 +674,11 @@ export function DetailDialog({
       <p className="helper-text">
         顏色依列出的來源範本或個人設定呈現，未確認的適用條件另行標明。原始結果與原院標記始終保留；單一檢驗值不代表完整診斷。
       </p>
+      </details>
       <div className="dialog-actions">
         <button className="button secondary" onClick={onConfigure} disabled={!canConfigure}>
           <Icon name="settings" />
-          設定此項基準
+          設定我的目標值
         </button>
         <button className="button primary" onClick={onTrend}>
           <Icon name="trend" />
@@ -826,9 +880,9 @@ export function BaselineDialog({
         setError('基準值與區間邊界必須是數字，未設定的欄位請留白。');
         return;
       }
-      // The settings API validates order, open/closed boundaries and overlap
-      // using exact decimals in every mode. Comparing rounded Number values
-      // here would reject distinct supported boundaries as equal or overlapping.
+
+
+
     }
     setBusy(true);
     try {
@@ -862,7 +916,7 @@ export function BaselineDialog({
       wide
       busy={busy}
     >
-      {display.englishName && <p className="terminology-english" lang="en">{display.englishName}</p>}
+
       <div className="baseline-source">
         <span>最近一次原院參考值</span>
         <b>

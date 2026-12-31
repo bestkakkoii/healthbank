@@ -11,7 +11,6 @@ import { categoryLabel, downloadText, referenceLabel, referenceTemplateLabel, ru
 import { Icon, Modal, type IconName } from '../ui';
 import { useWorkspaceContext } from '../workspace-context';
 
-// Keep the rule explanations stable while appearance writes toggle the action buttons.
 const BaselineDescription = memo(function BaselineDescription({ group, item, terminology, override }: {
   group: MeasurementGroup;
   item: CatalogItem | undefined;
@@ -143,20 +142,14 @@ function RestoreSettings() {
   </>;
 }
 
+import { Reading } from '../Reading';
+
 export default function SettingsView() {
   const { appearanceBusy, Panel, auto, builtinCount, catalog, catalogByKey, changeAppearance, configuredGroups, controlsBusy, customBaselineCount, deviceCache, logout, persisted, resetFilters, saveOverride, setBaseline, setError, setMessage, setRestoreBaselinesError, setRestoreBaselinesOpen, settings, terminology, toolbar, visibleConfigurationGroups, workBusy } = useWorkspaceContext();
   return (<>
             <>
-              <DeviceHealthCache cache={deviceCache} disabled={workBusy || auto.running} />
-              <div className="panel analysis-tools"><h2>同步設定管理</h2><p>不包含原始帳密、生日、檢驗結果或個人用藥紀錄；假名化設定仍可連結同一使用者。</p>
-                <button className="button secondary" onClick={() => downloadText(JSON.stringify(settings), 'healthbank-設定.json', 'application/json')}>匯出目前設定</button>
-                <RestoreSettings />
-                {persisted && <button className="button secondary" disabled={controlsBusy} onClick={() => {
-                  if (window.confirm('刪除伺服器上此使用者的全部設定，並使本站所有裝置登出？此操作不能復原。瀏覽器記住的資料及營運者備份不會由此一併清除。')) void logout(true);
-                }}>刪除伺服器設定並登出所有裝置</button>}
-              </div>
               <div className="settings-columns">
-                <Panel title="閱讀與外觀" subtitle="依使用裝置與閱讀習慣調整">
+                <Panel title="顯示" subtitle="依使用裝置與閱讀習慣調整">
                   <div className="setting-block">
                     <h3>顯示模式</h3>
                     <div className="theme-choices">
@@ -182,29 +175,20 @@ export default function SettingsView() {
                     </div>
                   </div>
                   <div className="setting-block">
-                    <h3>閱讀字級</h3>
-                    <div className="font-choices">
-                      {[
-                        { scale: 1, label: '標準' },
-                        { scale: 1.1, label: '較大' },
-                        { scale: 1.2, label: '加大' },
-                        { scale: 1.5, label: '特大（150%）' },
-                        { scale: 2, label: '最大（200%）' },
-                      ].map((option) => (
-                        <button
-                          className={settings.font_scale === option.scale ? 'selected' : ''}
-                          key={option.scale}
-                          style={{ fontSize: `${option.scale}rem` }}
-                          onClick={() => changeAppearance({ font_scale: option.scale })}
-                          aria-pressed={settings.font_scale === option.scale}
-                          disabled={appearanceBusy}
-                        >
-                          Aa <span>{option.label}</span>
-                        </button>
-                      ))}
-                    </div>
+                    <h3>字體大小</h3><Reading />
                   </div>
                 </Panel>
+              </div>
+              <h2>我的資料</h2>
+              <DeviceHealthCache cache={deviceCache} disabled={workBusy || auto.running} />
+              <div className="panel analysis-tools"><h2>備份與還原我的設定</h2><p>不包含原始帳密、生日、檢驗結果或個人用藥紀錄；設定用代號保存，仍能連回同一位使用者。</p>
+                <button className="button secondary" onClick={() => downloadText(JSON.stringify(settings), 'healthbank-設定.json', 'application/json')}>匯出目前設定</button>
+                <RestoreSettings />
+                {persisted && <button className="button secondary" disabled={controlsBusy} onClick={() => {
+                  if (window.confirm('刪除伺服器上此使用者的全部設定，並使本站所有裝置登出？此操作不能復原。瀏覽器記住的資料及營運者備份不會由此一併清除。')) void logout(true);
+                }}>刪除伺服器設定並登出所有裝置</button>}
+              </div>
+              <div>
                 <Panel title="資料與同步" subtitle="設定與檢驗結果分別處理">
                   <dl className="storage-description">
                     <div>
@@ -239,7 +223,7 @@ export default function SettingsView() {
                 </Panel>
               </div>
               <Panel
-                title="個人檢驗基準"
+                title="進階：我的目標值"
                 subtitle={`內建 ${builtinCount} 組，合計 ${configuredGroups.length} 組設定。未匯入資料也可查看與調整；新項目會自動補入。`}
                 action={
                   <button
@@ -261,7 +245,7 @@ export default function SettingsView() {
                     ? '設定已連結已驗證的登入身分，手機與電腦共用同一套設定。'
                     : '目前設定尚未跨裝置保存。透過健康存摺登入後，可儲存個人設定。'}
                 </div>
-                {toolbar}
+                {toolbar()}
                 {catalog.terminology_notice && <p className="helper-text">{catalog.terminology_notice}</p>}
                 {visibleConfigurationGroups.length ? (
                   <div className="configuration-list" style={{ contentVisibility: 'auto', containIntrinsicBlockSize: `auto ${visibleConfigurationGroups.length * 290}px` }}>

@@ -12,6 +12,7 @@ import { AnalysisStamp } from '../AnalysisContext';
 import { PrivacyNotice } from '../PrivacyNotice';
 import { formatTime } from '../model';
 import { Alert, Copyright, Icon, Loading, Modal } from '../ui';
+import { Reading } from '../Reading';
 import { SyncStatus } from '../SyncStatus';
 import { Activity, useEffect, useState } from 'react';
 import { onUpdateReady } from '../pwa';
@@ -20,13 +21,19 @@ import { preload } from '../views/load';
 import type { ReactNode } from 'react';
 
 export default function AppShell({children}: {children: ReactNode}) {
-  const { loadSource, NAV, assessmentStale, auto, baseline, busy, cacheWorkspace, catalog, changeAppearance, configurableKeys, controlsBusy, customBaselineCount, dataSnapshot, datasetExportReport, datasetVersion, dateFrom, dateTo, detail, error, filteredGroups, groups, importFile, importOpen, isDemo, loggedIn, loginOpen, logout, mainHeading, message, nav, navigate, openLogin, openTrend, persisted, printOpen, rangeAction, rangeOpen, reassessReports, reconcileFailedSessionMutation, reconcileObservedSession, report, restoreAllBaselines, restoreBaselinesError, restoreBaselinesOpen, saveOverride, selectedExportRecords, session, sessionGeneration, setBaseline, setDateFrom, setDateTo, setDetail, setError, setImportOpen, setLoginOpen, setPrintOpen, setRangeOpen, setRestoreBaselinesOpen, settings, settingsBusy, today, trendGroup, view, workspaceCatalog, year } = useWorkspaceContext();
+  const { loadSource, NAV, assessmentStale, auto, baseline, busy, cacheWorkspace, catalog, configurableKeys, controlsBusy, customBaselineCount, dataSnapshot, datasetExportReport, datasetVersion, dateFrom, dateTo, detail, error, filteredGroups, groups, importFile, importOpen, isDemo, loggedIn, loginOpen, logout, mainHeading, message, nav, navigate, openLogin, openTrend, persisted, printOpen, rangeAction, rangeOpen, reassessReports, reconcileFailedSessionMutation, reconcileObservedSession, report, restoreAllBaselines, restoreBaselinesError, restoreBaselinesOpen, saveOverride, selectedExportRecords, session, sessionGeneration, setBaseline, setDateFrom, setDateTo, setDetail, setError, setImportOpen, setLoginOpen, setPrintOpen, setRangeOpen, setRestoreBaselinesOpen, settings, settingsBusy, today, trendGroup, view, workspaceCatalog, year } = useWorkspaceContext();
+  const [sheet, setSheet] = useState<'更多' | '字體大小' | '更新情形' | null>(null);
+  const welcome = session.mode === 'anonymous' && !report.records.length && view !== 'data' && view !== 'settings';
+  const status = auto.running ? '正在更新…' : auto.state.phase === 'fresh' ?
+    '資料已是最新' + (auto.state.updatedAt ? ' · ' + formatTime(auto.state.updatedAt) : '') :
+    auto.state.phase === 'offline' ? '目前沒有網路' :
+    auto.state.phase === 'failed' ? '更新失敗' : auto.state.phase === 'signed-out' ? '請重新登入' : '這是存在本機的資料';
   const overviewCoverage = view === 'overview' && report.records.length > 0 && !!report.official_query;
   const [applyUpdate, setApplyUpdate] = useState<(() => void) | null>(null);
   useEffect(() => onUpdateReady(activate => { setApplyUpdate(() => activate); }), []);
   return (<>
     <NativePrintReport report={datasetExportReport} snapshot={dataSnapshot} categories={workspaceCatalog} mode={session.mode} version={session.version} reportOpen={printOpen} />
-    <div className="app-shell">
+    <div className={welcome ? "app-shell landing" : "app-shell"}>
       <a className="skip-link" href="#main-content">
         跳到主要內容
       </a>
@@ -80,90 +87,40 @@ export default function AppShell({children}: {children: ReactNode}) {
 
       <div className="main-shell">
         <header className="topbar">
-          <div className="mobile-brand">
-            <Icon name="heart" size={24} />
-            <b>健康映覽</b>
-          </div>
-          <div className="breadcrumb">
-            個人健康工作站 <span>/</span> <b>{nav.label}</b>
-          </div>
+          <button className="sync-line" onClick={() => setSheet('更新情形')}><span aria-hidden="true">●</span> {status}</button>
           <div className="topbar-actions">
-            <button
-              className="icon-button"
-              title={`目前：${settings.theme === 'system' ? '跟隨系統' : settings.theme === 'light' ? '淺色模式' : '深色模式'}；點選切換`}
-              aria-label="切換淺色、深色與系統外觀"
-              onClick={() =>
-                changeAppearance({
-                  theme:
-                    settings.theme === 'system'
-                      ? 'light'
-                      : settings.theme === 'light'
-                        ? 'dark'
-                        : 'system',
-                })
-              }
-              disabled={controlsBusy}
-            >
-              <Icon
-                name={
-                  settings.theme === 'system'
-                    ? 'monitor'
-                    : settings.theme === 'light'
-                      ? 'sun'
-                      : 'moon'
-                }
-              />
-            </button>
-            {session.mode !== 'anonymous' && (
+            <button className="button quiet reading-pill" aria-label="字體大小" onClick={() => setSheet('字體大小')}><span aria-hidden="true">Aa</span> 字體大小</button>
+            {!isDemo && session.mode !== 'anonymous' && (
               <button
                 className="button quiet topbar-session"
                 onClick={() => { auto.cancel(); void logout(); }}
                 disabled={controlsBusy && !auto.running}
               >
                 <Icon name="logout" size={18} />
-                <span>{persisted ? '登出' : '結束瀏覽'}</span>
+                <span>登出</span>
               </button>
             )}
           </div>
         </header>
 
         <main id="main-content" className="main-content">
+          {isDemo && <div className="demo-banner"><span>示範資料，不是真人資料</span><button className="text-button" onClick={() => void logout()} disabled={controlsBusy}>離開示範</button></div>}
           <div className="page-heading">
-            <div>
-              <span className="eyebrow workspace-eyebrow">健康映覽 · {session.mode === 'official' ? '官方授權資料' : session.mode === 'import' ? '匯入資料工作區' : session.mode === 'demo' ? '合成示範' : '醫療資料工作區'}</span>
-              <h1 ref={mainHeading} tabIndex={-1}>
-                {nav.label}
-                <span className="title-dot">.</span>
-              </h1>
-              <p>
-                {view === 'overview'
-                  ? '將每一次檢驗，放回完整的時間脈絡。'
-                  : view === 'data'
-                    ? '將各來源紀錄放在一起，依自己的方式查找、比較與保存。'
-                  : view === 'comparison'
-                    ? '保留每一筆原始結果，清楚比較年度與各次檢查。'
-                    : view === 'trends'
-                      ? '從長期變化，理解單次數值所在的位置。'
-                      : '依照自己的追蹤需求，調整閱讀與判讀基準。'}
-              </p>
-            </div>
-            <div className="heading-actions">
-              {report.records.length > 0 && view !== 'settings' && view !== 'data' && (
-                <ReportActions />
-              )}
-              {view === 'data' && <>
-                <a className="button secondary" href="#dataset-tools">保存／還原資料包</a>
-                <button type="button" className="button secondary" onClick={() => setPrintOpen(true)} disabled={controlsBusy || (!report.records.length && !Object.keys(dataSnapshot.reports).length)}>製作列印／PDF 報表</button>
-              </>}
-              <SyncStatus state={auto.state} now={auto.now} onSync={auto.sync} onCancel={auto.cancel} onLogin={openLogin} disabled={controlsBusy} />
-              {persisted && view === 'data' && <button className="button secondary" aria-expanded={rangeOpen} onClick={() => setRangeOpen(!rangeOpen)} disabled={controlsBusy || cacheWorkspace}>指定期間</button>}
-            </div>
+            <h1 ref={mainHeading} tabIndex={-1}>{nav.short}</h1>
+            {view !== 'settings' && <button className="button secondary more" onClick={() => setSheet('更多')}>⋯ 更多</button>}
           </div>
+          {sheet && <Modal title={sheet} onClose={() => setSheet(null)}>
+            {sheet === '字體大小' ? <Reading /> : sheet === '更新情形' ?
+              <SyncStatus state={auto.state} now={auto.now} onSync={auto.sync} onCancel={auto.cancel} onLogin={() => { setSheet(null); openLogin(); }} disabled={controlsBusy} /> :
+              <div className="more-list" onClick={e => { if ((e.target as Element).closest('.print-button')) setSheet(null); }}>
+                {report.records.length ? <ReportActions /> : <button className="button secondary" onClick={() => { setSheet(null); setPrintOpen(true); }} disabled={!Object.keys(dataSnapshot.reports).length}>列印或存成 PDF</button>}
+                {view === 'trends' && trendGroup && <button className="button secondary" disabled={controlsBusy || !configurableKeys.includes(trendGroup.configurationKey)} onClick={() => { setSheet(null); setBaseline(trendGroup); }}>設定我的目標值</button>}
+                {persisted && view === 'data' && <button className="button secondary" onClick={() => { setSheet(null); setRangeOpen(!rangeOpen); }} disabled={controlsBusy || cacheWorkspace}>選擇查詢日期</button>}
+                {view !== 'data' && <AnalysisStamp />}
 
-          {(view === 'comparison' || view === 'trends' || view === 'settings') && <details className="panel compact-disclosure"><summary>判讀條件</summary><ClinicalComparison records={report.records} /></details>}
-          {view !== 'data' && <AnalysisStamp />}
+              </div>}
+          </Modal>}
           {cacheWorkspace && <Alert>目前顯示這部裝置保存的資料。原始取得時間：{formatTime(auto.state.updatedAt ?? '')}</Alert>}
-          {view !== 'settings' && view !== 'data' && !overviewCoverage && <CoverageSummary report={report} mode={session.mode} />}
           {rangeOpen && persisted && (
             <form
               id="report-date-range"
@@ -216,19 +173,6 @@ export default function AppShell({children}: {children: ReactNode}) {
               </button>
             </Alert>
           )}
-          {isDemo && (
-            <div className="demo-banner">
-              <Icon name="info" />
-              <div>
-                <b>目前為合成示範資料</b>
-                <span>內容不屬於任何真實個人；設定只在示範使用階段生效。</span>
-              </div>
-              <button className="text-button" onClick={() => void logout()} disabled={controlsBusy}>
-                離開示範
-                <Icon name="arrow" size={16} />
-              </button>
-            </div>
-          )}
           {error && (
             <div className="dismissible-notice">
               <Alert tone="error">{error}</Alert>
@@ -247,7 +191,7 @@ export default function AppShell({children}: {children: ReactNode}) {
               {message}
             </div>
           )}
-          {busy && <Loading label={busy} />}
+          {busy && <div className="operation-progress"><Loading label={busy} /></div>}
           {assessmentStale && (
             <Alert tone="warning">
               設定已儲存，但目前顏色尚未完成重新判讀。
@@ -260,8 +204,11 @@ export default function AppShell({children}: {children: ReactNode}) {
               </button>
             </Alert>
           )}
-          {view !== 'data' && !overviewCoverage && <ReportNotices />}
           {children}
+          {view !== 'data' && !overviewCoverage && <ReportNotices />}
+          {(view === 'comparison' || view === 'trends' || view === 'settings') && <details className="panel compact-disclosure"><summary>專業資訊</summary><ClinicalComparison records={report.records} /></details>}
+          {view !== 'settings' && view !== 'data' && !overviewCoverage && <CoverageSummary report={report} mode={session.mode} />}
+
           {report.records.length > 0 && view !== 'settings' && view !== 'data' && <details className="panel compact-disclosure export-tools"><summary>匯出與分享</summary><AnalysisExport records={view === 'trends' && trendGroup ? trendGroup.records : filteredGroups.flatMap(group => group.records)} /><PortableReportExport records={report.records} /></details>}
           <Activity mode={view === 'trends' || view === 'settings' ? 'visible' : 'hidden'}><PersonalRecords key={`${session.mode}:${session.profile_key || report.fetched_at}`} profileKey={session.profile_key ?? ''} /></Activity>
           <div className="print-only print-running-footer">
@@ -273,7 +220,8 @@ export default function AppShell({children}: {children: ReactNode}) {
               <span>醫療資料整理與長期追蹤</span>
             </div>
             <Copyright />
-            <span className="footer-note">顏色為整理提示，請結合完整病史與專業判斷。 · MIT License</span>
+            <span className="footer-note">{welcome ? '獨立開源工具，非健保署官方服務。' : '顏色為整理提示，請結合完整病史與專業判斷。'} · MIT License</span>
+            {welcome && <button type="button" className="text-button" onClick={() => navigate('data')}>還原備份的紀錄</button>}
             <PrivacyNotice />
           </footer>
         </main>

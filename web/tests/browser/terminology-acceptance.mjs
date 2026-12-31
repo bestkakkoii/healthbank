@@ -1,5 +1,5 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
-import { revealComparisonTarget } from './comparison-scroll.mjs';
+import { revealComparisonTarget, showComparisonTable } from './comparison-scroll.mjs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 
@@ -34,12 +34,13 @@ export async function runTerminologyAcceptance({ createContext, baseURL, evidenc
     assert.equal(ntRows[0].raw_upload_date, '109/02/06'); assert.equal(ntRows[0].upload_date, '2020-02-06');
     assert.equal(ntRows[0].exam_date, '2020-02-03'); assert.equal(ntRows[0].source_name, rawSource);
     await page.goto(baseURL, { waitUntil: 'networkidle' });
-    await navigate('年度比較', '比較');
+    await navigate('年度比較', '比較'); await showComparisonTable(page);
     const screen = page.locator('.comparison-screen'), filters = page.locator('.filter-bar').filter({ visible: true });
     async function openFirstResult() {
       const button = screen.locator('button.result-cell').first();
       await revealComparisonTarget(button);
       await button.click();
+      await page.locator('dialog[open] details.professional > summary').click();
     }
     async function filterBy(query) {
       await filters.getByRole('searchbox').fill(query);
@@ -74,9 +75,9 @@ export async function runTerminologyAcceptance({ createContext, baseURL, evidenc
     assert.equal(await field('檢驗檢查醫囑名稱').textContent(), rawOrder);
     assert.equal(await field('來源名稱').textContent(), rawSource);
     assert.equal(await field('資料來源').textContent(), 'SYNTHETIC_SOURCE_CODE');
-    assert.ok((await field('上傳日期').textContent()).includes('2020/02/06'));
+    assert.ok((await field('上傳日期').textContent()).includes('2020年2月6日'));
     assert.ok((await field('上傳日期').textContent()).includes('109/02/06'));
-    assert.ok((await field('檢查日期').textContent()).includes('2020/02/03'));
+    assert.ok((await field('檢查日期').textContent()).includes('2020年2月3日'));
     assert.ok((await detail.locator('.detail-result').textContent()).includes(nt.result));
     await detail.getByText('名稱來源與整理方式', { exact: true }).click();
     assert.ok(await detail.locator('.source-list a').count() > 0, 'Name attribution remains independently inspectable.');
@@ -96,21 +97,20 @@ export async function runTerminologyAcceptance({ createContext, baseURL, evidenc
     assert.ok(!(await headers.textContent()).includes('靜脈血氧分壓'), 'Generic source gas names do not assert venous collection.');
 
     await navigate('個人設定', '設定');
-    const scale = page.getByRole('button', { name: /200%/ });
-    if (await scale.getAttribute('aria-pressed') !== 'true') {
-      const [response] = await Promise.all([page.waitForResponse(response => new URL(response.url()).pathname === '/api/settings' && response.request().method() === 'PUT'), scale.click()]);
-      assert.ok(response.ok());
-    }
+    const scale = page.locator('.reading').getByRole('button', { name: '特大', exact: true });
+    await scale.click();
+    assert.equal(await page.evaluate(() => globalThis.localStorage.getItem('reading-size')), '1.3');
+    await page.evaluate(() => globalThis.document.documentElement.style.setProperty('--reading', '2'));
     const layouts = [];
     for (const size of [{ width: 320, height: 740 }, { width: 844, height: 390 }]) {
-      await page.setViewportSize(size); await navigate('年度比較', '比較');
+      await page.setViewportSize(size); await navigate('年度比較', '比較'); await showComparisonTable(page);
       await filterBy('N-terminal pro-B-type natriuretic peptide');
       const english = headers.locator('.terminology-english');
       await english.waitFor(); await revealComparisonTarget(english);
       await page.evaluate(() => globalThis.document.fonts.ready);
       const measured = await english.evaluate(element => {
         const style = globalThis.getComputedStyle(element);
-        return { width: globalThis.document.documentElement.scrollWidth, font_scale: globalThis.document.documentElement.style.getPropertyValue('--font-scale'),
+        return { width: globalThis.document.documentElement.scrollWidth, font_scale: globalThis.document.documentElement.style.getPropertyValue('--reading'),
           clipped: element.scrollWidth > element.clientWidth + 1, wraps: element.getBoundingClientRect().height > Number.parseFloat(style.lineHeight) * 1.5,
           overflow_wrap: style.overflowWrap, language: element.getAttribute('lang') };
       });

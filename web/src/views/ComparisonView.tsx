@@ -1,17 +1,35 @@
 // Copyright (c) 2026 bestkakkoii llc.
 // SPDX-License-Identifier: MIT
+import { useState, useSyncExternalStore, useTransition } from 'react';
+import { ResultRow } from '../ResultList';
 import { ComparisonTable } from '../ComparisonTable';
 import { Copyright, Icon, Legend } from '../ui';
 import { useWorkspaceContext } from '../workspace-context';
 
+const desktop = matchMedia('(min-width: 900px)');
+function subscribe(fn: () => void) {
+  desktop.addEventListener('change', fn);
+  return () => desktop.removeEventListener('change', fn);
+}
+
 export default function ComparisonView() {
+  const large = useSyncExternalStore(subscribe, () => desktop.matches);
+  const [override, setOverride] = useState<boolean>();
+  const table = override ?? large;
+  const [switching, switchMode] = useTransition();
   const { Panel, configurableKeys, controlsBusy, filteredGroups, granularity, openTrend, resetFilters, setBaseline, setDetail, setGranularity, settings, terminology, toggleFavorite, toolbar } = useWorkspaceContext();
   return (<>
                 <Panel
                   title="歷年檢驗數值"
                   subtitle={`${filteredGroups.length} 個項目 · ${filteredGroups.reduce((sum, group) => sum + group.records.length, 0)} 筆結果 · 日期為列，檢驗項目為欄`}
-                  action={
-                    <div className="segmented-control" role="group" aria-label="日期列分組方式">
+                  className="comparison-panel"
+                >
+                  {toolbar(<div className="mode-switch" role="group" aria-label="顯示方式">
+                    <button aria-pressed={!table} onClick={() => switchMode(() => setOverride(false))}>卡片</button>
+                    <button aria-pressed={table} onClick={() => switchMode(() => setOverride(true))}>表格</button>
+                  </div>)}
+                  <div className="table-switch">
+                    {table && (                    <div className="segmented-control" role="group" aria-label="日期列分組方式">
                       <button
                         aria-pressed={granularity === 'year'}
                         className={granularity === 'year' ? 'selected' : ''}
@@ -27,15 +45,21 @@ export default function ComparisonView() {
                         日期清單
                       </button>
                     </div>
-                  }
-                  className="comparison-panel"
-                >
-                  {toolbar}
+)}
+                  </div>
+                  {switching && <p role="status">正在整理檢查結果，請稍候。</p>}
+                  {table && <>
                   <div className="table-meta">
                     <Legend />
                     <span>↑／↓ 為參考區間比較；「原院異常」保留官網標記</span>
                   </div>
-                  {filteredGroups.length ? (
+                  </>}
+                  {filteredGroups.length && !table ? <div className="result-list">{filteredGroups.map(group => {
+                    const latest = group.records[0];
+                    if (!latest) return null;
+                    const previous = group.records.find(r => r.exam_date && r.exam_date < latest.exam_date);
+                    return <ResultRow key={group.id} record={latest} previous={previous} />;
+                  })}</div> : filteredGroups.length ? (
                     <ComparisonTable
                       groups={filteredGroups}
                       terminology={terminology}

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
-import { revealComparisonTarget } from './comparison-scroll.mjs';
+import { revealComparisonTarget, showComparisonTable } from './comparison-scroll.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -26,7 +26,7 @@ export async function runGradingContextAcceptance({ createContext, baseURL, evid
     const contexts = [...new Map(records.flatMap(record => record.grading_contexts).map(value => [JSON.stringify(value), value])).values()];
     assert.ok(contexts.every(value => value.label && value.note));
     await page.goto(baseURL, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: '年度比較', exact: true }).click();
+    await page.getByRole('button', { name: '年度比較', exact: true }).click(); await showComparisonTable(page);
     // Offscreen cells use content-visibility:auto. Read the painted label of
     // each result, not the table's innerText or the screen-reader fallback.
     const labels = page.locator('.comparison-screen .grading-context-label > [aria-hidden="true"]');
@@ -64,13 +64,16 @@ export async function runGradingContextAcceptance({ createContext, baseURL, evid
     assert.equal(await page.locator('.comparison-screen .official-flag-badge').filter({ hasText: '原院異常' }).count(), 2);
     await page.getByRole('button', { name: '數值趨勢', exact: true }).click();
     await page.locator('.trend-svg .chart-point-target').first().waitFor();
-    const displayedNotes = page.locator('.trend-section > .grading-context-notes').first();
+    await page.locator('.trend-section > .professional > summary').first().click();
+    const displayedNotes = page.locator('.trend-section .grading-context-notes').first();
     await displayedNotes.locator(':scope > summary').click();
     const noteText = await displayedNotes.innerText();
     for (const value of contexts) assert.ok(noteText.includes(value.note), 'The interactive chart must expose full notes.');
-    const csv = await download(page.getByRole('button', { name: '匯出篩選的 2 筆 CSV', exact: true }), 'synthetic-qualified-levels.csv');
+    await page.locator('.page-heading .more').click();
+    const csv = await download(page.getByRole('button', { name: '存成試算表（2 筆）', exact: true }), 'synthetic-qualified-levels.csv');
     for (const value of contexts) assert.ok(csv.includes(value.note));
     for (const record of records) assert.ok(csv.includes(record.result));
+    await page.keyboard.press('Escape');
     const svg = await download(page.getByRole('button', { name: '下載圖表', exact: true }).first(), 'synthetic-qualified-chart.svg');
     const inspected = await page.evaluate(text => {
       const parsed = new globalThis.DOMParser().parseFromString(text, 'image/svg+xml');
@@ -94,7 +97,8 @@ export async function runGradingContextAcceptance({ createContext, baseURL, evid
     await preview.screenshot({ path: path.join(evidenceDir, 'synthetic-qualified-chart.png'), fullPage: true });
     await preview.close();
 
-    await page.getByRole('button', { name: '列印／PDF', exact: true }).click();
+    await page.locator('.page-heading .more').click();
+    await page.getByRole('button', { name: '列印或存成 PDF', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: '製作列印／PDF 報表', exact: true });
     const html = await download(dialog.getByRole('button', { name: '下載專用報表 HTML', exact: true }), 'synthetic-qualified-report.html');
     for (const value of contexts) assert.ok(html.includes(value.note));

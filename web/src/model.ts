@@ -132,8 +132,11 @@ export function referenceTemplateLabel(reference: CatalogReference): string {
 }
 
 export const categoryLabel = (value: string) => CATEGORY_LABELS[value] || value || '其他項目';
-export const dateLabel = (date: string) =>
-  date ? date.slice(0, 10).replaceAll('-', '/') : '日期未提供';
+export function dateLabel(date: string) {
+  if (!date) return '日期未提供';
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(date);
+  return match ? `${match[1]}年${Number(match[2])}月${Number(match[3])}日` : date;
+}
 export const shortDate = (date: string) => (date ? date.slice(5, 10).replace('-', '/') : '—');
 export const yearLabel = (year: string) =>
   /^\d{4}$/.test(year) ? `${year} 年 · 民國 ${Number(year) - 1911} 年` : '日期未提供';
@@ -232,7 +235,6 @@ export function sourceFlag(status: LabRecord['reference_status']): string {
 export type ExactRecord = LabRecord & { numeric_value: number };
 
 export function isExact(record: LabRecord): record is ExactRecord {
-  // The raw value is checked as well as the server kind, so a bound/range is never shown as an exact point.
   return (
     record.numeric_value !== null &&
     Number.isFinite(record.numeric_value) &&
@@ -245,8 +247,6 @@ export function isExact(record: LabRecord): record is ExactRecord {
 export function toCsv(records: LabRecord[]): string {
   const quote = (value: string | number | null | undefined) => {
     const raw = String(value ?? '');
-    // A leading minus is safe only for an entire finite decimal/scientific literal.
-    // Expressions such as -1+HYPERLINK(...) are spreadsheet formulas, not lab numbers.
     const trimmed = raw.trimStart();
     const negativeNumber = /^-(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?$/i.test(trimmed)
       && Number.isFinite(Number(trimmed));

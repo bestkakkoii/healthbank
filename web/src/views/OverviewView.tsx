@@ -1,17 +1,52 @@
 // Copyright (c) 2026 bestkakkoii llc.
 // SPDX-License-Identifier: MIT
-import { ReportActions, ReportNotices } from '../shell/ReportTools';
+import { ResultList } from '../ResultList';
+import { ReportNotices } from '../shell/ReportTools';
 import { CoverageSummary } from '../SupplementaryData';
-import { recordTerminology } from '../terminology-display';
-import { GradingContextLabel, GradingContextNotes } from '../GradingContextNotes';
-import { categoryLabel, dateLabel, formatTime } from '../model';
+
+import { GradingContextLabel } from '../GradingContextNotes';
+import { dateLabel, formatTime } from '../model';
 import { Icon, Legend, LevelBadge } from '../ui';
 import { useWorkspaceContext } from '../workspace-context';
 
 export default function OverviewView() {
-  const { Panel, attentionRecords, categories, controlsBusy, groupNames, groups, isDemo, navigate, openImport, openTrend, persisted, priorityCount, report, session, setDetail, setOnlyAbnormal, setYear, settings, terminology, uniqueDates, unknownDateCount, years } = useWorkspaceContext();
+  const { Panel, attentionRecords, categories, controlsBusy, groupNames, groups, isDemo, navigate, openImport, openTrend, persisted, priorityCount, report, session, setOnlyAbnormal, setYear, settings, uniqueDates, unknownDateCount, years } = useWorkspaceContext();
   return (<>
                 <>
+                    <Panel
+                      title="需要留意"
+                      subtitle="各項目最近一次的異常或原院標記"
+                      action={
+                        <button
+                          className="text-button"
+                          onClick={() => {
+                            setOnlyAbnormal(true);
+                            navigate('comparison');
+                          }}
+                        >
+                          查看比較表
+                          <Icon name="arrow" size={17} />
+                        </button>
+                      }
+                      className="attention-panel"
+                    >
+                      {attentionRecords.length ? (
+                        <ResultList attention records={attentionRecords.slice(0, 8)} />
+                      ) : (
+                        <div className="quiet-empty">
+                          <Icon name="check" size={30} />
+                          <h3>目前沒有需要留意的項目</h3>
+                          <p>這表示目前取得的最近紀錄未觸發上述條件，仍可在比較表查看全部結果。</p>
+                        </div>
+                      )}
+                      {attentionRecords.length > 8 && (
+                        <p className="panel-bottom-note">
+                          另有 {attentionRecords.length - 8} 筆，可於年度比較中查看。
+                        </p>
+                      )}
+                    </Panel>
+                  <h2>最近的檢查</h2>
+                  <ResultList records={[...report.records].sort((a,b) => b.exam_date.localeCompare(a.exam_date)).slice(0,5)} />
                   <div className="summary-grid">
                     <article className="summary-card">
                       <div className="summary-label">
@@ -60,67 +95,7 @@ export default function OverviewView() {
                       <ReportNotices />
                     </CoverageSummary>
                   )}
-                  <div className="overview-actions"><ReportActions belowCards /></div>
-                  <div className="overview-columns">
-                    <Panel
-                      title="優先檢視"
-                      subtitle="各項目最近一次的異常或原院標記"
-                      action={
-                        <button
-                          className="text-button"
-                          onClick={() => {
-                            setOnlyAbnormal(true);
-                            navigate('comparison');
-                          }}
-                        >
-                          查看比較表
-                          <Icon name="arrow" size={17} />
-                        </button>
-                      }
-                      className="attention-panel"
-                    >
-                      {attentionRecords.length ? (
-                        <><GradingContextNotes records={attentionRecords} /><div className="attention-list">
-                          {attentionRecords.slice(0, 8).map((record) => (
-                            <button
-                              className="attention-row"
-                              key={record.id}
-                              onClick={() => setDetail(record)}
-                            >
-                              <span
-                                className={`attention-marker level-surface-${record.level ?? 0}`}
-                              />
-                              <span className="attention-name">
-                                <b>{recordTerminology(record, terminology).name}</b>
-                                {recordTerminology(record, terminology).englishName && <span className="terminology-english" lang="en">{recordTerminology(record, terminology).englishName}</span>}
-                                <GradingContextLabel record={record} />
-                                <small>
-                                  {dateLabel(record.exam_date)} ·{' '}
-                                  {record.institution || categoryLabel(record.category)}
-                                </small>
-                              </span>
-                              <span className="attention-value">
-                                <strong>{record.result}</strong>
-                                <small>{record.unit}</small>
-                              </span>
-                              <LevelBadge level={record.level} compact />
-                              <Icon name="chevron" size={18} />
-                            </button>
-                          ))}
-                        </div></>
-                      ) : (
-                        <div className="quiet-empty">
-                          <Icon name="check" size={30} />
-                          <h3>目前沒有列入優先檢視的項目</h3>
-                          <p>這表示目前取得的最近紀錄未觸發上述條件，仍可在比較表查看全部結果。</p>
-                        </div>
-                      )}
-                      {attentionRecords.length > 8 && (
-                        <p className="panel-bottom-note">
-                          另有 {attentionRecords.length - 8} 筆，可於年度比較中查看。
-                        </p>
-                      )}
-                    </Panel>
+                  <details><summary>專業資訊：各年檢查筆數</summary>
                     <Panel
                       title="資料概況"
                       subtitle="目前工作階段的資料範圍"
@@ -177,7 +152,7 @@ export default function OverviewView() {
                         重新匯入已下載網頁
                       </button>
                     </Panel>
-                  </div>
+                  </details>
                   <Panel
                     title="關注項目"
                     subtitle="以星號選取需要長期追蹤的檢驗項目"

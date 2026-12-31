@@ -1,7 +1,7 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
 import type { LabRecord, ReportResponse, SessionMode } from './api';
 import { categoryCoverage, filterHealthEvents, healthEvents, type DataCategory, type HealthDataSnapshot, type HealthEvent } from './health-data.ts';
-import { dateLabel, formatTime, groupRecords } from './model.ts';
+import { formatTime, groupRecords } from './model.ts';
 import { medicalDate } from './medicine-timeline.ts';
 import { laboratoryCoverageStatus } from './coverage-status.ts';
 import { cacheProvenanceText } from './cache-provenance.ts';
@@ -92,8 +92,6 @@ export function createPrintReport(input: PrintReportInput): PrintReportData {
     laboratoryCoverage, coverage, warnings: options.scope === 'all' && options.laboratory ? [...report.warnings] : [] };
 }
 
-// Every source string is escaped. The document contains no scripts, external
-// assets, session tokens, official handles or browser-supplied source markup.
 function escape(value: string): string {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
@@ -141,7 +139,7 @@ function comparisonTables(records: LabRecord[], note: (record: LabRecord) => str
       for (const record of group.records) { const cell = map.get(record.exam_date); if (cell) cell.push(record); else map.set(record.exam_date, [record]); }
       return map;
     });
-    sections.push(`<section class="comparison-section"><h2>檢驗日期對照 · 項目 ${offset + 1}～${offset + batch.length}</h2><table class="comparison"><thead><tr><th scope="col">檢查日期</th>${batch.map(group => `<th scope="col">${escape(group.name)}${paragraph(group.unit, 'secondary')}</th>`).join('')}</tr></thead><tbody>${[...dates].toSorted((a, b) => b.localeCompare(a)).map(date => `<tr><th scope="row">${escape(dateLabel(date))}</th>${cells.map(map => `<td>${(map.get(date) ?? []).map(record => `<div class="observation">${result(record)}${paragraph(`原日期：${(record.raw_check_date ?? record.exam_date) || '未提供'}`, 'secondary')}${sourceUpload(record)}${record.source_name === undefined ? '' : paragraph(`來源名稱：${record.source_name || '未提供'}`, 'secondary')}${paragraph(`原院參考：${record.reference_text || '未提供'}`, 'secondary')}${note(record)}</div>`).join('') || '—'}</td>`).join('')}</tr>`).join('')}</tbody></table></section>`);
+    sections.push(`<section class="comparison-section"><h2>檢驗日期對照 · 項目 ${offset + 1}～${offset + batch.length}</h2><table class="comparison"><thead><tr><th scope="col">檢查日期</th>${batch.map(group => `<th scope="col">${escape(group.name)}${paragraph(group.unit, 'secondary')}</th>`).join('')}</tr></thead><tbody>${[...dates].toSorted((a, b) => b.localeCompare(a)).map(date => `<tr><th scope="row">${escape(isoDate(date))}</th>${cells.map(map => `<td>${(map.get(date) ?? []).map(record => `<div class="observation">${result(record)}${paragraph(`原日期：${(record.raw_check_date ?? record.exam_date) || '未提供'}`, 'secondary')}${sourceUpload(record)}${record.source_name === undefined ? '' : paragraph(`來源名稱：${record.source_name || '未提供'}`, 'secondary')}${paragraph(`原院參考：${record.reference_text || '未提供'}`, 'secondary')}${note(record)}</div>`).join('') || '—'}</td>`).join('')}</tr>`).join('')}</tbody></table></section>`);
   }
   return sections.join('');
 }
@@ -171,3 +169,5 @@ export function renderPrintReport(data: PrintReportData): string {
     : `<section><h2>檢驗原始紀錄 · ${data.laboratory.length} 筆</h2>${paragraph('日期欄保留原始檢查日期；就醫日期另列，不將兩者視為同次採檢。', 'secondary')}<table class="lab-table"><thead><tr><th scope="col">日期</th><th scope="col">檢驗項目</th><th scope="col">結果／單位／院所</th><th scope="col">原院參考與判讀依據</th></tr></thead><tbody>${labRows(data.laboratory, notes.reference)}</tbody></table></section>`) + noteSection : '';
   return `<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src 'none'; img-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><title>健康映覽醫療紀錄報表</title><style>${PRINT_REPORT_STYLE}</style></head><body><header class="report-header"><h1>健康映覽 · 醫療紀錄報表</h1>${paragraph(mode)}${paragraph(`製作時間：${formatTime(data.generatedAt)}（臺灣時間） · Healthbank ${data.version || '版本未提供'}`, 'secondary')}</header><section class="scope">${paragraph(data.scope)}${paragraph(`本報表實際包含：檢驗 ${data.laboratory.length} 筆、醫療來源紀錄 ${data.clinical.length} 筆。逐筆保留同日與相同數值的重複紀錄。`)}</section>${data.laboratory.length ? paragraph(data.laboratoryCoverage, 'notice') : ''}${data.warnings.map(warning => paragraph(warning, 'notice')).join('')}${lab}${data.clinical.length ? `<h2>醫療來源紀錄 · ${data.clinical.length} 筆</h2>${data.clinical.map(clinicalRecord).join('')}` : ''}${!data.laboratory.length && !data.clinical.length ? paragraph('本次報表範圍沒有已取得的紀錄。') : ''}<section><h2>來源範圍與未完成項目</h2>${paragraph('本報表由已取得資料重新排版，不代表官方完整終身歷史。清單與明細各自保留，筆數不能當作就醫次數。處方與給藥日數不代表實際服藥；整理說明不是診斷或治療建議。')}${data.coverage.length ? `<table class="coverage-table"><thead><tr><th scope="col">來源</th><th scope="col">取得狀態與限制</th></tr></thead><tbody>${data.coverage.map(item => `<tr><th scope="row">${escape(item.label)}</th><td>${escape(item.summary)}</td></tr>`).join('')}</tbody></table>` : ''}</section><footer class="report-footer">${paragraph('本檔含健康資料，由使用者自行保存與分享。Healthbank 軟體採 MIT 授權；來源醫療資料的權利不因此改變。')}${paragraph('Copyright © 2026 bestkakkoii llc.')}</footer></body></html>`;
 }
+
+function isoDate(value: string) { return value ? value.slice(0, 10) : "日期未提供"; }

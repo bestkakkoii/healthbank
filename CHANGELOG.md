@@ -4,6 +4,8 @@
 
 ## v1.0.3-rc.12 — 2026-12-31 (Asia/Taipei)
 
+- 改用白話說明檢查結果，總覽優先顯示需要留意的項目。可在畫面上方或設定中選擇標準、大、特大三種字體，這部裝置會記住選擇。
+
 - Show summary cards before query details on Overview and move phone exports below the cards. Keep advanced acquisition below record browsing, with progress visible until the plan ends. Stack the sidebar copyright and version at large reading sizes.
 
 - Load labs after sign-in and the medicine list when Records opens. Space requests at least 300 ms apart and show the expected wait for full acquisition.

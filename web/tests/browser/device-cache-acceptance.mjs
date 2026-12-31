@@ -19,7 +19,6 @@ async function bounded(promise) {
 const categories = [{ id: 'medicine', label: '合成處方資料', label_en: 'Synthetic prescriptions', group: '合成', range_mode: 'date_search', has_details: true },
   { id: 'calendar_events', label: '合成未來行程', label_en: 'Synthetic scheduled events', group: '合成', range_mode: 'date_search' }];
 
-/** Actual App/IndexedDB/downloads; explicitly mocked verified-source API boundary. */
 export async function runDeviceCacheAcceptance({ createContext, baseURL, evidenceDir, fixture, importLaboratory }) {
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'healthbank-cache-ui-'));
   let context, page, closing = false;
@@ -111,7 +110,7 @@ export async function runDeviceCacheAcceptance({ createContext, baseURL, evidenc
       await open(panel);
       return panel;
     }
-    const records = tab => tab.getByRole('button', { name: '醫療紀錄', exact: true }).click();
+    const records = async tab => { await tab.getByRole('button', { name: '醫療紀錄', exact: true }).click(); await open(tab.locator('details.advanced')); };
     let panel = await cachePanel(page);
     const consent = panel.getByRole('checkbox'); await consent.waitFor();
     assert.equal(await consent.isChecked(), false);
@@ -132,7 +131,7 @@ export async function runDeviceCacheAcceptance({ createContext, baseURL, evidenc
     page = await context.newPage(); page.setDefaultTimeout(20000);
     await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
     await bounded(heldRestore.reached.promise);
-    await page.getByRole('button', { name: '醫療紀錄', exact: true }).click();
+    await records(page);
     await page.getByText('進階：完整取得與原始檔保存', { exact: true }).click();
     assert.equal(await page.getByRole('button', { name: '完整取得並保存原始檔', exact: true }).isDisabled(), true,
       'A pending cache restore must block concurrent source acquisition.');
@@ -143,7 +142,7 @@ export async function runDeviceCacheAcceptance({ createContext, baseURL, evidenc
     assert.equal(calls.filter(call => call.kind === 'laboratory').length, 0);
     assert.equal(calls.filter(call => call.kind === 'source').length, 0);
     assert.equal(calls.filter(call => call.kind === 'restore').length, 1);
-    await page.getByRole('button', { name: '醫療紀錄', exact: true }).click();
+    await records(page);
     await page.locator('.health-data-event').filter({ hasText: 'SYNTHETIC_OLD_SOURCE' }).waitFor();
     assert.equal(await page.locator('.health-data-full-acquisition').count(), 0, 'Retired cache handles must not be offered as live acquisition capabilities.');
     const tools = page.locator('#dataset-tools'); await open(tools);
@@ -185,8 +184,8 @@ export async function runDeviceCacheAcceptance({ createContext, baseURL, evidenc
     await panel.getByText('已清除此使用者的健康快取、保存同意與目前工作區。', { exact: true }).waitFor();
     assert.equal((await stored(other)).enabled, false);
     await records(other);
-    // This tab has never visited Records. Wait for the lazy view before
-    // counting either retained labs or revoked source entries.
+
+
     await other.locator('.health-data-event').filter({ hasText: 'SYNTHETIC_FRESH_CODE' }).nth(1).waitFor();
     assert.equal(await other.locator('.health-data-event').filter({ hasText: /SYNTHETIC_FRESH_(medicine|calendar_events|DETAIL)/ }).count(), 0);
     assert.equal(await other.locator('.health-data-event').filter({ hasText: 'SYNTHETIC_FRESH_CODE' }).count(), 2,

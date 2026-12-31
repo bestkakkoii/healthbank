@@ -5,7 +5,6 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import type { LabRecord } from './api';
 import {
   categoryLabel,
-  dateLabel,
   referenceLabel,
   sourceFlag,
   yearLabel,
@@ -257,7 +256,7 @@ function ResultCell({
               <span className="cell-reference">當次原院參考：{reference}</span>
             )}
             {records.length > 1 && record.visit_date && record.visit_date !== record.exam_date && (
-              <span className="cell-date">就醫 {dateLabel(record.visit_date)}</span>
+              <span className="cell-date">就醫 {isoDate(record.visit_date)}</span>
             )}
           </>
         );
@@ -269,7 +268,7 @@ function ResultCell({
             key={record.id}
             onClick={() => onDetail(record)}
           >
-            <span className="sr-only">{displayName}，{dateLabel(record.exam_date)}，單位 {record.unit}；</span>
+            <span className="sr-only">{displayName}，{isoDate(record.exam_date)}，單位 {record.unit}；</span>
             {content}
             <span className="sr-only">；原院參考 {reference}，{sourceFlag(record.reference_status)}，查看明細</span>
           </button>
@@ -305,7 +304,7 @@ export function ComparisonTable(props: ComparisonTableProps) {
   );
   function renderTable(columns: MeasurementGroup[], tableId: string) {
     return (
-      <table className="comparison-table">
+      <table className="comparison-table" style={{ width: `max(100%, calc(var(--comparison-date-width) + ${columns.length} * var(--comparison-item-width, 13rem)))` }}>
         <caption>
           檢查日期為列、檢驗項目為欄，日期由新到舊排列。
           {granularity === 'year' ? '依年度分組，保留各次檢查日期，不計算年度平均。' : ''}
@@ -420,7 +419,7 @@ export function ComparisonTable(props: ComparisonTableProps) {
                       <time dateTime={row.date} className="comparison-date-label">
                         {calendarDate ? (
                           <>
-                            <span className="sr-only">{dateLabel(row.date)}</span>
+                            <span className="sr-only">{isoDate(row.date)}</span>
                             <span className="comparison-date-year" aria-hidden="true">
                               {row.date.slice(0, 4)}
                             </span>
@@ -429,7 +428,7 @@ export function ComparisonTable(props: ComparisonTableProps) {
                               {row.date.slice(5).replace('-', '/')}
                             </span>
                           </>
-                        ) : dateLabel(row.date)}
+                        ) : isoDate(row.date)}
                       </time>
                     ) : (
                       <span className="comparison-date-label">日期未提供</span>
@@ -484,3 +483,5 @@ export function ComparisonTable(props: ComparisonTableProps) {
     </ComparisonScroller>
   );
 }
+
+function isoDate(value: string) { return value ? value.slice(0, 10) : "日期未提供"; }

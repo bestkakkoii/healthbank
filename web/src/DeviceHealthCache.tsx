@@ -6,7 +6,7 @@ import { Alert } from './ui';
 export function DeviceHealthCache({ cache, disabled }: { cache: ReturnType<typeof useDeviceHealthCache>; disabled: boolean }) {
   const metadata = cache.state.metadata;
   return <details className="panel compact-disclosure device-health-cache" id="device-health-cache">
-    <summary>裝置健康資料快取 <span className="small">{cache.state.enabled ? metadata ? '已保存' : '已同意，尚未保存資料' : '未啟用'}</span></summary>
+    <summary>在這部裝置保存資料（下次開更快） <span className="small">{cache.state.enabled ? metadata ? '已保存' : '已同意，尚未保存資料' : '未啟用'}</span></summary>
     <p>健康資料只在明確同意後保存在這部裝置；每位使用者依本次官方驗證身分分開。密碼、登入憑證及官方下載權限不會存入快取。</p>
     <p className="small">僅在自己可控的私人裝置啟用。資料以未加密的瀏覽器網站儲存空間保存；假名化索引不是加密，共用瀏覽器設定檔或可存取裝置的人仍可能讀取資料。</p>
     <label className="checkbox-label"><input type="checkbox" checked={cache.state.enabled} disabled={!cache.official || disabled || cache.busy}

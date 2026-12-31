@@ -3,6 +3,13 @@
 // WebKit can skip scrollIntoView on a cell while its containing table is
 // still outside the viewport with content-visibility:auto. Scroll the page to
 // the table first, then use the laid-out cell rect. Keep normal pointer checks.
+export async function showComparisonTable(page) {
+  const table = page.locator('.comparison-panel .mode-switch').getByRole('button', { name: '表格', exact: true });
+  await table.waitFor();
+  if (await table.getAttribute('aria-pressed') !== 'true') await table.click();
+  await page.locator('.comparison-screen .comparison-table').waitFor();
+}
+
 export async function revealComparisonTarget(locator) {
   await locator.evaluate(async element => {
     await globalThis.document.activeViewTransition?.finished;

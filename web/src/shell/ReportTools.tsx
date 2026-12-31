@@ -1,20 +1,12 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
-import { useSyncExternalStore } from 'react';
+
 import { laboratoryCoverageStatus, laboratoryDateSummary } from '../coverage-status';
 import { dateLabel } from '../model';
 import { Alert, Icon } from '../ui';
 import { useWorkspaceContext } from '../workspace-context';
 
-const narrow = window.matchMedia('(max-width: 780px)');
-function subscribe(update: () => void) {
-  narrow.addEventListener('change', update);
-  return () => narrow.removeEventListener('change', update);
-}
-
-export function ReportActions({ belowCards = false }: { belowCards?: boolean }) {
-  const { assessmentStale, exportCsv, selectedExportRecords, setPrintOpen, view } = useWorkspaceContext();
-  const mobile = useSyncExternalStore(subscribe, () => narrow.matches, () => false);
-  if (belowCards !== (mobile && view === 'overview')) return null;
+export function ReportActions() {
+  const { assessmentStale, exportCsv, selectedExportRecords, setPrintOpen } = useWorkspaceContext();
   return (
     <>
       <button
@@ -24,7 +16,7 @@ export function ReportActions({ belowCards = false }: { belowCards?: boolean }) 
         disabled={assessmentStale}
       >
         <Icon name="download" size={18} />
-        <span>匯出篩選的 {selectedExportRecords.length} 筆 CSV</span>
+        <span>存成試算表（{selectedExportRecords.length} 筆）</span>
       </button>
       <button
         className="button secondary print-button"
@@ -33,7 +25,7 @@ export function ReportActions({ belowCards = false }: { belowCards?: boolean }) 
         disabled={assessmentStale}
       >
         <Icon name="print" size={18} />
-        <span>列印／PDF</span>
+        <span>列印或存成 PDF</span>
       </button>
     </>
   );

@@ -3,8 +3,7 @@ import { stagedLaboratory } from './staged-laboratory.mjs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 
-// Uses real Go normalization/session generation and a narrowly mocked official
-// refresh boundary. No credentials, personal API or real observations are used.
+
 export async function runClinicalConfirmationAcceptance({ createContext, baseURL, evidenceDir, importLaboratory }) {
   const context = await createContext(), page = await context.newPage();
   page.setDefaultTimeout(20000);
@@ -64,8 +63,10 @@ export async function runClinicalConfirmationAcceptance({ createContext, baseURL
 
     confirmed = true;
     const response = page.waitForResponse(value => new URL(value.url()).pathname === '/api/reports/commit');
+    await page.locator('.sync-line').click();
     await page.getByRole('button', { name: '立即更新', exact: true }).click();
     assert.ok((await response).ok());
+    await page.keyboard.press("Escape");
     await clinical.getByText(`原始結果：${replacement.result} mg/dL`, { exact: false }).waitFor();
     assert.equal(await clinical.evaluate(element => element.dataset.syntheticConfirmationInstance), 'same-mounted-instance', 'The comparison component must remain mounted for this regression.');
     assert.equal(await confirmation.isChecked(), false, 'Confirmation must not silently transfer to the replacement observation.');

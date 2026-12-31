@@ -8,7 +8,7 @@ import { useWorkspaceContext } from '../workspace-context';
 export default function RecordsView() {
   const { archivedAttachments, auto, booting, busy, cacheWorkspace, clearReportRange, controlsBusy, dataAttachments, dataAttachmentsRef, dataCatalog, dataCatalogError, dataCatalogLoading, dataFieldTerms, dataSnapshot, datasetExportReport, datasetProducer, datasetVersion, datasetVersionRef, deviceCache, expireOfficialSession, fetchLaboratoryForWorkspace, groups, importedDatasetProducer, navigate, persisted, reloadDataCatalog, report, restorationContext, restoreDataset, retainAttachment, selectedGroup, session, setDataAttachments, setDataBatchActive, setDataBusy, setDataSnapshot, setReport, setRestorationContext, setSelectedGroupId, setYear, settingsBusy, workspaceCatalog } = useWorkspaceContext();
   return (<>
-<div>
+<div className="records-list">
             {dataCatalogError && <Alert tone="error">{dataCatalogError}<button className="button secondary" type="button" disabled={dataCatalogLoading} onClick={() => { void reloadDataCatalog(); }}>{dataCatalogLoading ? '重新取得中…' : '重新取得來源目錄'}</button></Alert>}
             {!booting && <>
               <SupplementaryData key={`${session.mode}:${session.csrf_token ?? ''}:${datasetVersion}`}
@@ -39,10 +39,11 @@ export default function RecordsView() {
                   }
                   navigate('trends');
                 }}
-                onSessionExpired={() => { void expireOfficialSession(); }} />
-              <DatasetTools key={`dataset:${datasetVersion}`} report={datasetExportReport} snapshot={dataSnapshot} attachments={dataAttachments} catalog={workspaceCatalog}
+                onSessionExpired={() => { void expireOfficialSession(); }}>
+                <DatasetTools key={`dataset:${datasetVersion}`} report={datasetExportReport} snapshot={dataSnapshot} attachments={dataAttachments} catalog={workspaceCatalog}
                 producer={datasetProducer} importedFrom={importedDatasetProducer} disabled={controlsBusy} collection={restorationContext} onImport={restoreDataset}
                 onCollectionChange={next => { if (datasetVersion === datasetVersionRef.current) setRestorationContext(next); }} />
+              </SupplementaryData>
             </>}
           </div>
   </>);

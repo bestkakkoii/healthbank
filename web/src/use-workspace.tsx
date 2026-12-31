@@ -12,8 +12,8 @@ import type { CollectionRestoration } from './collection-restoration';
 import type { ImportedDataset, LaboratoryMetadata, DatasetProducer } from './health-dataset';
 import { emptyHealthData, type HealthDataSnapshot, type DownloadedAttachment, type DataCategory } from './health-data';
 import { categoryLabel, downloadText, groupRecords, isObject, toCsv, yearLabel, type MeasurementGroup } from './model';
-import { Icon, type IconName } from './ui';
-import { useActionState, useDeferredValue, useOptimistic, useTransition, addTransitionType, startTransition } from 'react';
+import { Icon, Modal, type IconName } from './ui';
+import { useActionState, useDeferredValue, useOptimistic, useTransition, startTransition } from 'react';
 import { appearanceWriter, cancelOnActivity, neededSource } from './auto-sync';
 import { useAutoSync } from './use-auto-sync';
 import { readRememberedLogins } from './remembered-login';
@@ -81,9 +81,7 @@ function initialSettings(): Settings {
         if (typeof scale === 'number' && [1, 1.1, 1.2, 1.5, 2].includes(scale)) settings.font_scale = scale;
       }
     }
-  } catch {
-    /* Storage is optional. */
-  }
+  } catch { return settings; }
   return settings;
 }
 
@@ -243,13 +241,14 @@ export function useWorkspace() {
 
   useEffect(() => {
     const restoreView = () => {
+      if (document.querySelector("dialog[open]") || viewFromURL() === view) return;
       setView(viewFromURL());
       setRangeOpen(false);
       window.requestAnimationFrame(() => mainHeading.current?.focus({ preventScroll: true }));
     };
     window.addEventListener('popstate', restoreView);
     return () => window.removeEventListener('popstate', restoreView);
-  }, []);
+  }, [view]);
 
   useEffect(() => {
     const preparePrint = (event: KeyboardEvent) => {
@@ -265,11 +264,11 @@ export function useWorkspace() {
   useEffect(() => {
     const controller = new AbortController();
     async function initialize() {
-      // The URL already identifies the requested view. Fetch its code while
-      // reconciling the session, without starting any medical source reads.
+
+
       preload(viewFromURL());
       try {
-        // Establish the session cookie before issuing other session-bearing requests.
+
         const fetched = await api.session(controller.signal);
         controller.signal.throwIfAborted();
         sessionIdentity.current = `${fetched.mode}:${fetched.csrf_token ?? ''}`;
@@ -298,8 +297,8 @@ export function useWorkspace() {
           api.dataCatalog(controller.signal),
         ]);
         controller.signal.throwIfAborted();
-        // Initial parallel reads may straddle expiry or another tab's login.
-        // Even an anonymous catalog can become session-derived during that gap.
+
+
         const verified = await api.session(controller.signal);
         controller.signal.throwIfAborted();
         if (sessionKey(verified) !== sessionKey(fetched) ||
@@ -319,8 +318,8 @@ export function useWorkspace() {
         else setError(`參考項目目錄暫時無法載入。${readableError(results[0].reason)}`);
         if (results[1].status === 'fulfilled') {
           const current = results[1].value;
-          // A retained server copy of a device cache is not redisplayed before
-          // the current device consent/lease has been checked again.
+
+
           setReport(current.cache_provenance ? EMPTY_REPORT : current);
           if (current.official_query) {
             setDateFrom(current.official_query.start_date);
@@ -359,7 +358,7 @@ export function useWorkspace() {
         JSON.stringify({ theme: settings.theme, font_scale: settings.font_scale }),
       );
     } catch {
-      /* The application works without local storage. */
+      return () => media.removeEventListener('change', applyTheme);
     }
     return () => media.removeEventListener('change', applyTheme);
   }, [settings.theme, settings.font_scale]);
@@ -434,14 +433,14 @@ export function useWorkspace() {
         record.reference_status === 'low' ||
         record.official_flag === '1',
     )
-    .sort((a, b) => (b.level ?? 0) - (a.level ?? 0) || b.exam_date.localeCompare(a.exam_date));
+    .sort((a, b) => b.exam_date.localeCompare(a.exam_date) || (b.level ?? 0) - (a.level ?? 0));
   const priorityCount = latestRecords.filter((record) => record.level && record.level >= 4).length;
   const catalogByKey = useMemo(
     () => new Map(catalog.items.map((item) => [item.configuration_key, item])),
     [catalog.items],
   );
   const configuredGroups = useMemo(() => {
-    // The catalog owns defaults. Observations add real history, never placeholder results.
+
     const configured = new Map<string, MeasurementGroup>();
     for (const item of catalog.items) {
       if (!item.configuration_key || item.category === 'metadata') continue;
@@ -511,7 +510,6 @@ export function useWorkspace() {
       window.history.pushState(null, '', url);
     }
     transition(() => {
-      addTransitionType(NAV.findIndex(item => item.id === next) > NAV.findIndex(item => item.id === view) ? 'forward' : 'backward');
       setView(next);
     });
     setRangeOpen(false);
@@ -535,8 +533,8 @@ export function useWorkspace() {
   function invalidateDatasetOperations() {
     setPrintOpen(false);
     setDataBatchActive(false);
-    // Retire captured archive callbacks before any session-changing request can
-    // await. Keep successful data available if that request subsequently fails.
+
+
     datasetVersionRef.current += 1;
     setDatasetVersion(datasetVersionRef.current);
   }
@@ -577,8 +575,8 @@ export function useWorkspace() {
   }
 
   function reconcileObservedSession(next: Session) {
-    // The login dialog refreshes CAPTCHA sessions too. It must not replace the
-    // shared request token while leaving this page's medical identity unchanged.
+
+
     if (sessionKey(next) !== sessionIdentity.current) {
       sessionGeneration.current += 1;
       clearSessionRecords();
@@ -589,8 +587,8 @@ export function useWorkspace() {
   }
 
   function enterUnverifiedMode(mode: 'import' | 'demo', token: string) {
-    // A successful import/demo request has already ended official auth on the
-    // server. A failed follow-up session GET must not leave the UI claiming it.
+
+
     sessionIdentity.current = `${mode}:${token}`;
     setCsrfToken(token);
     setSession(current => ({ authenticated: false, mode, csrf_token: token, version: current.version,
@@ -652,8 +650,8 @@ export function useWorkspace() {
     if (existing.session_token !== current.csrf_token) throw new Error(SESSION_CHANGED_MESSAGE);
     const original = dataset.laboratoryMetadata.cache_provenance;
     const sourceQuery = original?.source_query ?? dataset.laboratoryMetadata.official_query;
-    // Reloading a page must not replace a newer in-memory official laboratory
-    // read with an older local snapshot. Its source snapshots remain labelled.
+
+
     const keepLive = Boolean(existing.fetched_at && !existing.cache_provenance &&
       Date.parse(existing.fetched_at) >= Date.parse(dataset.laboratoryMetadata.fetched_at));
     const result = keepLive ? existing : await api.restoreCachedReports({
@@ -734,9 +732,9 @@ export function useWorkspace() {
       throw failure;
     } finally {
       if (generation === sessionGeneration.current) {
-        // This acquisition runs outside SupplementaryData's local controller.
-        // Install its completed/partial snapshot in a fresh view as well as the
-        // export/cache model, and retire callbacks captured by the empty view.
+
+
+
         invalidateDatasetOperations(); setBusy('');
       }
     }
@@ -755,10 +753,10 @@ export function useWorkspace() {
       enterUnverifiedMode('import', next.session_token);
       await receiveReports(next, generation, 'import');
       if (generation !== sessionGeneration.current) return;
-      // Keep the server's import-mode laboratory assessment. Historical query
-      // metadata belongs to the archive, never to current authentication proof.
-      // Session refresh may already have mounted an empty workspace while the
-      // catalog was loading. Install the archive and its new mount key together.
+
+
+
+
       invalidateDatasetOperations();
       setDataSnapshot(dataset.snapshot);
       dataAttachmentsRef.current = dataset.attachments;
@@ -783,8 +781,8 @@ export function useWorkspace() {
     const changed = (expectedMode ? next.mode !== expectedMode : sessionKey(next) !== sessionIdentity.current) ||
       expectedToken !== undefined && next.csrf_token !== expectedToken;
     if (changed) {
-      // A cookie can change in another tab while a successful read is in flight.
-      // Do not combine that response with a different person's session/settings.
+
+
       sessionGeneration.current += 1;
       clearSessionRecords();
       installSession(next);
@@ -808,8 +806,8 @@ export function useWorkspace() {
     }
     if (results[0].status === 'rejected') {
       const message = `資料已取得，但使用階段狀態無法更新。${readableError(results[0].reason)}`;
-      // Successful explicit import/demo already establishes an isolated local
-      // mode. Ordinary reads must await matching-session proof before display.
+
+
       if (!expectedMode) throw new Error(message);
       setError(message);
     } else setError('');
@@ -859,13 +857,13 @@ export function useWorkspace() {
       },
     }));
     try {
-      // Reconcile the browser's current session without logging out a different
-      // person who may have connected in another tab after this caller expired.
+
+
       const current = await api.session();
       if (generation !== sessionGeneration.current) return;
       installSession(current);
     } catch {
-      /* Local report is already removed; the next login renews its session and CAPTCHA. */
+      return;
     } finally {
       if (generation === sessionGeneration.current) setBusy('');
     }
@@ -925,8 +923,8 @@ export function useWorkspace() {
     if (generation !== sessionGeneration.current) return;
     if (isSessionInvalidation(failure)) { await expireOfficialSession(); return; }
     try {
-      // A request may have committed even when its response was lost. Read the
-      // current generation without replaying login/import/logout/deletion.
+
+
       await refreshSession(generation);
     } catch {
       if (generation === sessionGeneration.current) await expireOfficialSession();
@@ -943,7 +941,7 @@ export function useWorkspace() {
     }
     setBusy(mode === 'all_history'
       ? '正在向健康存摺查詢全部歷史檢驗資料…'
-      : '正在向健康存摺查詢指定期間的檢驗資料…');
+      : '正在向健康存摺查詢選擇日期的檢驗資料…');
     setError('');
     setMessage('');
     try {
@@ -1180,7 +1178,8 @@ export function useWorkspace() {
   }
 
   const [, rangeAction] = useActionState(async () => fetchReports('custom'), undefined);
-  const toolbar = (
+  const [filterOpen, setFilterOpen] = useState(false);
+  const toolbar = (mode?: ReactNode) => (
     <div className="filter-bar" aria-busy={query !== deferredQuery}>
       <label className="search-field">
         <Icon name="search" />
@@ -1192,49 +1191,38 @@ export function useWorkspace() {
           placeholder="搜尋項目、縮寫或醫令代碼"
         />
       </label>
-      <label className="select-field">
-        <span className="sr-only">檢驗類別</span>
-        <select value={category} onChange={(event) => setCategory(event.target.value)}>
-          <option value="all">全部類別</option>
-          {categories.map((value) => (
-            <option key={value} value={value}>
-              {categoryLabel(value)}
-            </option>
-          ))}
-        </select>
-      </label>
-      {view !== 'settings' && (
-        <label className="select-field">
-          <span className="sr-only">比較年度</span>
-          <select value={year} onChange={(event) => setYear(event.target.value)}>
-            <option value="all">全部年度</option>
-            {years.map((value) => (
-              <option key={value} value={value}>
-                {yearLabel(value)}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {view !== 'settings' && (
-        <>
-          <button
-            className={`filter-chip ${onlyFavorites ? 'active' : ''}`}
-            aria-pressed={onlyFavorites}
-            onClick={() => setOnlyFavorites(!onlyFavorites)}
-          >
-            <Icon name="star" size={17} />
-            關注項目
-          </button>
-          <button
-            className={`filter-chip ${onlyAbnormal ? 'active' : ''}`}
-            aria-pressed={onlyAbnormal}
-            onClick={() => setOnlyAbnormal(!onlyAbnormal)}
-          >
-            異常項目
-          </button>
-        </>
-      )}
+      <button className="button secondary" onClick={() => setFilterOpen(true)}>篩選</button>
+      {mode}
+      {category !== 'all' && <button className="filter-chip" onClick={() => setCategory('all')}>{categoryLabel(category)} ×</button>}
+      {view !== 'settings' && year !== 'all' && <button className="filter-chip" onClick={() => setYear('all')}>{yearLabel(year)} ×</button>}
+      {view !== 'settings' && onlyFavorites && <button className="filter-chip" onClick={() => setOnlyFavorites(false)}>只看關注 ×</button>}
+      {view !== 'settings' && onlyAbnormal && <button className="filter-chip" onClick={() => setOnlyAbnormal(false)}>只看異常 ×</button>}
+      {filterOpen && <Modal title="篩選" onClose={() => setFilterOpen(false)}>
+        <form className="form-stack" onSubmit={event => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          const chosenCategory = form.get('category');
+          if (typeof chosenCategory === 'string') setCategory(chosenCategory);
+          if (view !== 'settings') {
+            const chosenYear = form.get('year');
+            if (typeof chosenYear === 'string') setYear(chosenYear);
+            setOnlyFavorites(form.has('favorites'));
+            setOnlyAbnormal(form.has('abnormal'));
+          }
+          setFilterOpen(false);
+        }}>
+          <label className="field">檢查類別<select name="category" defaultValue={category}><option value="all">全部類別</option>
+            {categories.map(value => <option key={value} value={value}>{categoryLabel(value)}</option>)}</select></label>
+          {view !== 'settings' && <>
+            <label className="field">年份<select name="year" defaultValue={year}><option value="all">全部年度</option>
+              {years.map(value => <option key={value} value={value}>{yearLabel(value)}</option>)}</select></label>
+            <label className="checkbox-label"><input type="checkbox" name="favorites" defaultChecked={onlyFavorites} />只看關注項目</label>
+            <label className="checkbox-label"><input type="checkbox" name="abnormal" defaultChecked={onlyAbnormal} />只看異常項目</label>
+          </>}
+          <button className="button primary" type="submit">套用</button>
+          <button className="button secondary" type="button" onClick={() => { resetFilters(); setFilterOpen(false); }}>還原預設</button>
+        </form>
+      </Modal>}
     </div>
   );
 

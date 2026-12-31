@@ -62,7 +62,7 @@ export function DatasetTools({ report, snapshot, attachments, catalog, producer,
     downloadBytes(file.bytes, file.name, file.content_type);
   }
   return <details id="dataset-tools" className="panel analysis-tools dataset-tools" aria-label="完整資料包" aria-busy={busy}>
-    <summary>保存／還原資料包 <span className="dataset-tools-count">{report.records.length} 筆檢驗 · {loaded.length} 個來源 · {attachments.length} 個附件</span></summary>
+    <summary>備份與還原資料 <span className="dataset-tools-count">{report.records.length} 筆檢驗 · {loaded.length} 個來源 · {attachments.length} 個附件</span></summary>
     <p>匯出全部已取得資料，不受畫面搜尋或年度篩選影響。還原會結束目前官方登入，以獨立的匯入模式開啟。</p>
     <p className="helper-text">目前 {report.records.length} 筆檢驗、{loaded.length} 個已查詢來源、{pending} 筆明細待取得；{attachments.length} 個附件已加入資料包，另有 {absent} 個附件尚未加入。已讀取回應不代表官方終身資料完整。</p>
     <div className="health-data-actions">

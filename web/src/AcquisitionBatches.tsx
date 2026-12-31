@@ -1,4 +1,5 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
+import { dateLabel } from './model';
 import { useEffect, useRef, useState } from 'react';
 import { api, readableError, type ReportResponse } from './api';
 import { acquireHealthData, MAX_DETAIL_REQUESTS_PER_RUN, type AcquisitionFailure, type AcquisitionProgress } from './data-acquisition';
@@ -83,8 +84,8 @@ export function AcquisitionBatches({ catalog, selectedCategories, includeLaborat
           laboratoryRef.current = result; setLaboratory(result);
         } catch (failure) {
           if (current.signal.aborted || controller.current !== current) return;
-          // The parent can invalidate the generation before React runs this
-          // component's unmount cleanup and aborts its local controller.
+
+
           if (failure instanceof DOMException && failure.name === 'AbortError') return;
           if (classifyFailure(failure).expired) { onSessionExpired(); return; }
           setError(`本批檢驗尚未取得：${readableError(failure)}`);
@@ -194,7 +195,7 @@ export function AcquisitionBatches({ catalog, selectedCategories, includeLaborat
   }
 
   return <details className="health-data-management health-data-batches" open={state !== null || undefined}>
-    <summary>按年／按月分批取得與保存</summary>
+    <summary>分年或分月下載</summary>
     <p className="helper-text">每批處理所選來源的清單及明細，只保留目前這批與先前批次的筆數摘要。來源沒有獨立總數時，完成本批仍不代表終身資料完整；重複原始紀錄不合併。</p>
     {!state ? <form onSubmit={event => { event.preventDefault(); start(); }}>
       <div className="scenario-controls">
@@ -208,7 +209,7 @@ export function AcquisitionBatches({ catalog, selectedCategories, includeLaborat
       <p className="helper-text">開始第一批或下一批會取代所選來源在工作區的資料，未選來源保留。請先保存需要留下的既有資料。每次最多 600 批，附件不會自動下載。</p>
       <button type="submit" className="button secondary" disabled={disabled}>開始第一批</button>
     </form> : <>
-      <h4>第 {state.index + 1}／{state.plan.ranges.length} 批：{currentRange?.from} 至 {currentRange?.to}</h4>
+      <h4>第 {state.index + 1}／{state.plan.ranges.length} 批：{dateLabel(currentRange?.from ?? '')} 至 {dateLabel(currentRange?.to ?? '')}</h4>
       <p role="status">本批已保留 {healthDataEntryCount(batch)} 筆來源紀錄、{laboratory?.records.length ?? 0} 筆檢驗。{status && !status.acquired ? `待取得：${status.listsPending} 個清單、${status.detailsPending} 筆明細${status.laboratoryPending ? '及檢驗結果' : ''}。` : '本批可讀取項目已處理。'}</p>
       {progress && <p role="status">{progress.phase === 'lists' ? '來源清單' : '逐筆明細'} {progress.done}／{progress.total} · {catalog.find(item => item.id === progress.category)?.label ?? progress.category}</p>}
       <div className="health-data-actions">
@@ -220,12 +221,12 @@ export function AcquisitionBatches({ catalog, selectedCategories, includeLaborat
       <label className="checkbox-label"><input type="checkbox" checked={savedAcknowledged} disabled={!exported || busy || saving} onChange={event => acknowledgeSaved(event.target.checked)} />我已確認本批資料包已保存</label>
       <button type="button" className="button primary" disabled={disabled || busy || saving || !status?.acquired || !exported || !savedAcknowledged} onClick={advance}>{finalBatch ? '完成分批計畫' : '開始下一批並釋放這批資料'}</button>
       <p className="helper-text">資料包只包含本批成功取得的清單、明細與本批檢驗；未取得項目保留狀態。附件須另外保存，本流程不自動備份檔案。若未完成項目無法取得，可保存部分結果後結束計畫，改用較小期間。</p>
-      {state.summaries.length > 0 && <details><summary>已確認保存的批次摘要（{state.summaries.length}）</summary><ul>{state.summaries.map(summary => <li key={summary.from}>{summary.from} 至 {summary.to}：{summary.sources} 個來源、{summary.entries} 筆來源紀錄、{summary.laboratory} 筆檢驗。</li>)}</ul></details>}
+      {state.summaries.length > 0 && <details><summary>已確認保存的批次摘要（{state.summaries.length}）</summary><ul>{state.summaries.map(summary => <li key={dateLabel(summary.from)}>{dateLabel(summary.from)} 至 {dateLabel(summary.to)}：{summary.sources} 個來源、{summary.entries} 筆來源紀錄、{summary.laboratory} 筆檢驗。</li>)}</ul></details>}
     </>}
     {collection && <div className="batch-collection-export">
-      <p>分批保存索引：{collection.query.from} 至 {collection.query.to}；{collection.batches.filter(item => item.dataset).length}／{collection.batches.length} 批曾匯出，{collection.batches.filter(item => item.dataset?.saved_acknowledged).length} 批已確認保存。</p>
+      <p>分批保存索引：{dateLabel(collection.query.from)} 至 {dateLabel(collection.query.to)}；{collection.batches.filter(item => item.dataset).length}／{collection.batches.length} 批曾匯出，{collection.batches.filter(item => item.dataset?.saved_acknowledged).length} 批已確認保存。</p>
       <button type="button" className="button secondary" disabled={busy || saving} onClick={saveCollection}>下載分批保存索引</button>
-      <p className="helper-text">請將這份索引與各批 JSON 一起保留。日後可在「保存／還原資料包」選取索引及各批檔案，逐批切換原始資料；不跨批去重，也不把不同查詢的完整性混在一起。每批重新匯出會更新該批索引，請重新保存索引。</p>
+      <p className="helper-text">請將這份索引與各批 JSON 一起保留。日後可在「備份與還原資料」選取索引及各批檔案，逐批切換原始資料；不跨批去重，也不把不同查詢的完整性混在一起。每批重新匯出會更新該批索引，請重新保存索引。</p>
     </div>}
     {message && <p role="status">{message}</p>}
     {error && <p className="error-text" role="alert">{error}</p>}

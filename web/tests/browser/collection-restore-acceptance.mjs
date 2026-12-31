@@ -1,5 +1,5 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
-import { revealComparisonTarget } from './comparison-scroll.mjs';
+import { revealComparisonTarget, showComparisonTable } from './comparison-scroll.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -28,7 +28,10 @@ export async function runCollectionRestoreAcceptance({ createContext, baseURL, e
     };
     const tools = page.locator('#dataset-tools'), collection = page.locator('.collection-tools');
     const reopen = async () => {
-      await page.locator('.busy-strip').waitFor({ state: 'hidden' }); await navigate('醫療紀錄', '紀錄');
+      await page.locator('.busy-strip').waitFor({ state: 'hidden' }); const restore = page.getByRole('button', { name: '還原備份的紀錄', exact: true });
+      if (await restore.isVisible()) await restore.click();
+      else await navigate('醫療紀錄', '紀錄');
+      await openDisclosure(page.locator('details.advanced'));
       await openDisclosure(tools); await openDisclosure(collection);
     };
     const restoreClick = async button => {
@@ -49,7 +52,7 @@ export async function runCollectionRestoreAcceptance({ createContext, baseURL, e
       members.push({ name, mimeType: 'application/json', buffer: Buffer.from(content) });
     }
     await page.getByLabel('選擇分批保存索引 JSON', { exact: true }).setInputFiles({ name: 'synthetic-batches-index.json', mimeType: 'application/json', buffer: Buffer.from(batchCollectionJSON(index)) });
-    await collection.getByRole('heading', { name: '分批查詢：2023-01-01 至 2024-12-31', exact: true }).waitFor();
+    await collection.getByRole('heading', { name: '分批查詢：2023年1月1日 至 2024年12月31日', exact: true }).waitFor();
     await page.getByLabel('選擇分批資料 JSON 檔案', { exact: true }).setInputFiles(members);
     await restoreClick(collection.getByRole('button', { name: '開啟此批資料', exact: true }).first());
     assert.equal(await page.locator('.health-data-event').filter({ hasText: 'SYNTHETIC_BATCH_RESTORE_1' }).count(), 2);
@@ -110,14 +113,13 @@ export async function runCollectionRestoreAcceptance({ createContext, baseURL, e
     await page.screenshot({ path: path.join(evidenceDir, 'synthetic-collection-restoration.png') });
 
     await navigate('個人設定', '設定');
-    const scaleButton = page.getByRole('button', { name: /200%/ });
-    if (await scaleButton.getAttribute('aria-pressed') !== 'true') {
-      const [response] = await Promise.all([page.waitForResponse(response => new URL(response.url()).pathname === '/api/settings' && response.request().method() === 'PUT'), scaleButton.click()]);
-      assert.ok(response.ok());
-    }
+    const scale = page.locator('.reading').getByRole('button', { name: '特大', exact: true });
+    await scale.click();
+    assert.equal(await page.evaluate(() => globalThis.localStorage.getItem('reading-size')), '1.3');
+    await page.evaluate(() => globalThis.document.documentElement.style.setProperty('--reading', '2'));
     const layouts = [];
     for (const size of [{ width: 320, height: 740 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
-      await page.setViewportSize(size); await navigate('年度比較', '比較');
+      await page.setViewportSize(size); await navigate('年度比較', '比較'); await showComparisonTable(page);
       const scroll = page.locator('.comparison-scroll'), cell = page.locator('.comparison-table tbody .date-column').first();
       await revealComparisonTarget(cell);
       await cell.waitFor();
@@ -133,7 +135,7 @@ export async function runCollectionRestoreAcceptance({ createContext, baseURL, e
       assert.ok(finalValue.x >= after.x + after.width - 1 && finalValue.x + finalValue.width <= container.x + container.width + 1,
         'The last measurement remains fully visible beside the date at the horizontal scroll limit.');
       const measured = await page.evaluate(() => ({ width: globalThis.document.documentElement.scrollWidth,
-        font: globalThis.document.documentElement.style.getPropertyValue('--font-scale') }));
+        font: globalThis.document.documentElement.style.getPropertyValue('--reading') }));
       assert.equal(measured.font, '2'); assert.ok(measured.width <= size.width + 1, '200% phone/landscape page must not overflow horizontally.');
       layouts.push({ ...size, date_column_fixed: true, font_scale: 2 });
       await page.screenshot({ path: path.join(evidenceDir, `synthetic-sticky-date-${size.width}x${size.height}.png`) });

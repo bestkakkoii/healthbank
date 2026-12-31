@@ -1,20 +1,13 @@
 /* Copyright (c) 2026 bestkakkoii llc. */
 /* SPDX-License-Identifier: MIT */
 
-/*
- * Skin layer. Tokens live in styles.css; this file states how the shell and the
- * shared primitives look. Structure follows Arke (a tinted ground carrying one
- * inset paper sheet, hairlines instead of shadows, elevation only on overlays);
- * numbers and selection follow Argus (large tabular figures, a fixed colour per
- * meaning, an accent bar on the selected row). Sizes stay in rem so the reading
- * scale up to 200% keeps working, and touch targets stay at 44px or more.
- */
+
 @layer skin {
   body {
     background: var(--bg);
   }
 
-  /* Shell: ground, rail and paper sheet. */
+
   .sidebar {
     border-inline-end: 0;
     background: transparent;
@@ -86,7 +79,7 @@
     box-shadow: 0 0 0 3px var(--level-1-bg);
   }
 
-  /* Page heading. */
+
   .eyebrow {
     font-weight: 500;
     letter-spacing: 0.02em;
@@ -101,7 +94,7 @@
     letter-spacing: -0.01em;
   }
 
-  /* Controls. */
+
   input,
   select,
   textarea {
@@ -145,7 +138,7 @@
     }
   }
 
-  /* Surfaces: hairline regions on the sheet, no resting shadows. */
+
   .panel,
   .date-range-panel,
   .welcome-panel {
@@ -155,7 +148,7 @@
   .panel-heading h2 {
     font-weight: 600;
   }
-  /* Plain (non-disclosure) tool panels get the same rhythm as headed panels. */
+
   div.analysis-tools,
   section.analysis-tools {
     padding: 20px 22px;
@@ -173,7 +166,7 @@
       text-wrap: pretty;
     }
   }
-  /* Long lists paint only what is near the viewport. */
+
   .configuration-row {
     content-visibility: auto;
     contain-intrinsic-size: auto 290px;
@@ -204,7 +197,7 @@
     border-radius: 4px;
   }
 
-  /* Metric cards: label, one large figure, one line of context. */
+
   .summary-card {
     border-radius: var(--radius-panel);
     box-shadow: none;
@@ -250,11 +243,7 @@
     text-wrap: pretty;
   }
 
-  /*
-   * Freshness status. The application acquires data without being asked, so this
-   * is the one place that says whether the screen is current; colour is always
-   * paired with an icon and words.
-   */
+
   .sync-status {
     --sync: var(--ink-muted);
     position: relative;
@@ -332,18 +321,10 @@
     }
   }
 
-  /* Overlays are the only elevated surfaces. */
+
   .modal {
     border-radius: var(--radius-dialog);
     box-shadow: var(--shadow-overlay);
-    transition:
-      opacity var(--motion-slow) var(--ease-out),
-      translate var(--motion-slow) var(--ease-out);
-
-    @starting-style {
-      opacity: 0;
-      translate: 0 8px;
-    }
     &::backdrop {
       background: oklch(0% 0 0 / 0.42);
       backdrop-filter: none;
@@ -362,7 +343,7 @@
     }
   }
 
-  /* The rail follows the reading size, so large type keeps whole labels on one line. */
+
   @media not ((max-width: 780px) or ((max-height: 32rem) and (max-width: 70rem))) {
     :root {
       --rail: clamp(198px, 13.6rem, 26vw);
@@ -397,7 +378,7 @@
     }
   }
 
-  /* Phones, small tablets and short landscape windows: the sheet is the page. */
+
   @media (max-width: 780px), (max-height: 32rem) and (max-width: 70rem) {
     .main-shell {
       margin: 0;
@@ -474,7 +455,7 @@
     }
   }
 
-  /* An installed app has no browser chrome above it; keep clear of the status bar. */
+
   @media (display-mode: standalone) {
     body {
       overscroll-behavior-y: none;
@@ -491,7 +472,7 @@
     }
   }
 
-  /* Higher-contrast preference: stronger hairlines and text, no tints as the only cue. */
+
   @media (prefers-contrast: more) {
     :root {
       --border: var(--border-strong);
@@ -507,41 +488,5 @@
       outline: 2px solid Highlight;
       outline-offset: -2px;
     }
-  }
-}
-
-/*
- * Moving between the five destinations: the page body slides a short distance in
- * the direction of travel, as the next screen of one app, not a new document.
- */
-::view-transition-group(view) {
-  animation-duration: 250ms;
-  animation-timing-function: var(--ease-out);
-}
-::view-transition-old(view) {
-  animation: view-leave 120ms linear both;
-}
-::view-transition-new(view) {
-  animation: view-enter 250ms cubic-bezier(0.33, 1, 0.68, 1) both;
-}
-:root:active-view-transition-type(backward)::view-transition-new(view) {
-  --view-shift: -16px;
-}
-@keyframes view-leave {
-  to {
-    opacity: 0;
-  }
-}
-@keyframes view-enter {
-  from {
-    opacity: 0;
-    translate: var(--view-shift, 16px) 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none !important;
   }
 }
