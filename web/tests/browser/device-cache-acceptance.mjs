@@ -185,6 +185,9 @@ export async function runDeviceCacheAcceptance({ createContext, baseURL, evidenc
     await panel.getByText('已清除此使用者的健康快取、保存同意與目前工作區。', { exact: true }).waitFor();
     assert.equal((await stored(other)).enabled, false);
     await records(other);
+    // This tab has never visited Records. Wait for the lazy view before
+    // counting either retained labs or revoked source entries.
+    await other.locator('.health-data-event').filter({ hasText: 'SYNTHETIC_FRESH_CODE' }).nth(1).waitFor();
     assert.equal(await other.locator('.health-data-event').filter({ hasText: /SYNTHETIC_FRESH_(medicine|calendar_events|DETAIL)/ }).count(), 0);
     assert.equal(await other.locator('.health-data-event').filter({ hasText: 'SYNTHETIC_FRESH_CODE' }).count(), 2,
       'Cross-tab cache revocation retains the separate fresh official laboratory view.');
