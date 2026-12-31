@@ -1,4 +1,5 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
+import { revealComparisonTarget } from './comparison-scroll.mjs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 
@@ -35,6 +36,11 @@ export async function runTerminologyAcceptance({ createContext, baseURL, evidenc
     await page.goto(baseURL, { waitUntil: 'networkidle' });
     await navigate('年度比較', '比較');
     const screen = page.locator('.comparison-screen'), filters = page.locator('.filter-bar').filter({ visible: true });
+    async function openFirstResult() {
+      const button = screen.locator('button.result-cell').first();
+      await revealComparisonTarget(button);
+      await button.click();
+    }
     async function filterBy(query) {
       await filters.getByRole('searchbox').fill(query);
       // Both target channels may already exist in the unfiltered table.
@@ -58,7 +64,7 @@ export async function runTerminologyAcceptance({ createContext, baseURL, evidenc
     await filterBy('SYNTHETIC_ORDER_NT_DETAIL');
     await screen.locator('button.result-cell').first().waitFor();
     assert.equal(await headers.count(), 1, 'Original order names participate in search.');
-    await screen.locator('button.result-cell').first().click();
+    await openFirstResult();
     const detail = page.getByRole('dialog');
     await detail.getByRole('heading', { name: 'N端B型利鈉肽前驅物', exact: true }).waitFor();
     const field = name => detail.getByText(name, { exact: true }).locator('..').locator('dd');
@@ -81,7 +87,7 @@ export async function runTerminologyAcceptance({ createContext, baseURL, evidenc
     await headers.getByText('Manual slide review status', { exact: true }).waitFor();
     await headers.getByText('原名：是否人工閱片', { exact: true }).waitFor();
     assert.equal(await headers.count(), 1, 'An empty source-status row keeps its exact-name glossary without becoming a measurement.');
-    await screen.locator('button.result-cell').first().click();
+    await openFirstResult();
     assert.equal(await field('原始單位').textContent(), '無單位', 'Literal missing-unit source text must not disappear from the detail.');
     assert.equal(await field('原院旗標原文').textContent(), '未提供');
     await detail.getByRole('button', { name: '關閉視窗', exact: true }).click();
@@ -100,7 +106,7 @@ export async function runTerminologyAcceptance({ createContext, baseURL, evidenc
       await page.setViewportSize(size); await navigate('年度比較', '比較');
       await filterBy('N-terminal pro-B-type natriuretic peptide');
       const english = headers.locator('.terminology-english');
-      await english.waitFor(); await english.scrollIntoViewIfNeeded();
+      await english.waitFor(); await revealComparisonTarget(english);
       await page.evaluate(() => globalThis.document.fonts.ready);
       const measured = await english.evaluate(element => {
         const style = globalThis.getComputedStyle(element);
@@ -112,9 +118,9 @@ export async function runTerminologyAcceptance({ createContext, baseURL, evidenc
       assert.ok(measured.width <= size.width + 1, 'Bilingual headings must not overflow the mobile document.');
       assert.equal(measured.clipped, false); assert.equal(measured.overflow_wrap, 'anywhere');
       assert.equal(measured.wraps, true, 'Long English names must wrap visibly rather than being clamped or omitted.');
-      await screen.locator('button.result-cell').first().click();
+      await openFirstResult();
       await detail.getByRole('button', { name: '關閉視窗', exact: true }).click();
-      await english.scrollIntoViewIfNeeded();
+      await revealComparisonTarget(english);
       await page.screenshot({ path: path.join(evidenceDir, `synthetic-terminology-${size.width}x${size.height}.png`) });
       layouts.push({ ...size, font_scale: 2, english_wrapped: true, detail_operable: true });
     }

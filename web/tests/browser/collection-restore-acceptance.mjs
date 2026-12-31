@@ -1,4 +1,5 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
+import { revealComparisonTarget } from './comparison-scroll.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -119,7 +120,7 @@ export async function runCollectionRestoreAcceptance({ createContext, baseURL, e
       await page.setViewportSize(size); await navigate('年度比較', '比較');
       const scroll = page.locator('.comparison-scroll'), cell = page.locator('.comparison-table tbody .date-column').first();
       await cell.waitFor();
-      await cell.scrollIntoViewIfNeeded();
+      await revealComparisonTarget(cell);
       await scroll.evaluate(element => { element.scrollLeft = 0; });
       const before = await cell.boundingBox(); assert.ok(before);
       await scroll.evaluate(element => { element.scrollLeft = element.scrollWidth - element.clientWidth; });

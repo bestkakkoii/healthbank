@@ -1,4 +1,5 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
+import { revealComparisonTarget } from './comparison-scroll.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -30,12 +31,9 @@ export async function runGradingContextAcceptance({ createContext, baseURL, evid
     // each result, not the table's innerText or the screen-reader fallback.
     const labels = page.locator('.comparison-screen .grading-context-label > [aria-hidden="true"]');
     await labels.first().waitFor();
-    // A view-transition snapshot can still cover the new table. Layout boxes
-    // alone do not prove the underlying text has been painted.
-    await page.evaluate(async () => { await globalThis.document.activeViewTransition?.finished; });
     assert.equal(await labels.count(), records.length);
     for (const label of await labels.all()) {
-      await label.scrollIntoViewIfNeeded();
+      await revealComparisonTarget(label);
       await label.hover({ trial: true });
       assert.match(await label.innerText(), /條件未確認/);
     }
