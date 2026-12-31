@@ -151,9 +151,7 @@ function ComparisonScroller({ id, children }: { id: string; children: ReactNode 
         : `${percent}%`;
 
   return (
-    // Cells already defer offscreen work. Keep the scroller laid out so
-    // WebKit can resolve text geometry inside the nested scroll container.
-    <div className="comparison-screen">
+    <div className="comparison-screen" style={{ contentVisibility: 'auto', containIntrinsicBlockSize: 'auto 720px' }}>
       <div className="comparison-scroll-controls" role="group" aria-label="比較表左右捲動控制">
         <div className="comparison-scroll-caption">
           <label htmlFor={`${id}-range`}>左右捲動</label>

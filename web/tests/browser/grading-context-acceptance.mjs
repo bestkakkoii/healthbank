@@ -34,25 +34,30 @@ export async function runGradingContextAcceptance({ createContext, baseURL, evid
     assert.equal(await labels.count(), records.length);
     for (const [index, label] of (await labels.all()).entries()) {
       await revealComparisonTarget(label);
-      // WebKit can mark the inline span hidden even while painting its text
-      // inside a button. Check the action target and the actual text fragments.
+      // WebKit can return zero inline Range rectangles inside a visible
+      // button. Probe every rendered line of the block containing only this
+      // label and its absolutely positioned screen-reader description.
       const button = label.locator('xpath=ancestor::button[1]');
       await button.hover({ trial: true });
       await button.screenshot({ path: path.join(evidenceDir, `synthetic-grade-button-${index}.png`) });
       const rendered = await label.evaluate(element => {
-        const range = globalThis.document.createRange();
-        range.selectNodeContents(element);
+        const block = element.closest('.grading-context-label');
+        const rect = block.getBoundingClientRect();
         const style = globalThis.getComputedStyle(element);
-        const fragments = [...range.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0);
-        const lines = fragments.map(rect => {
-          const hit = globalThis.document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-          return { x: rect.x, y: rect.y, target: hit?.tagName, visible: hit?.closest('button') === element.closest('button') };
+        const lineHeight = Number.parseFloat(globalThis.getComputedStyle(block).lineHeight);
+        const count = Math.round(rect.height / lineHeight);
+        const lines = Array.from({ length: count }, (_, line) => {
+          const x = rect.left + rect.width / 2, y = rect.top + (line + 0.5) * lineHeight;
+          const hit = globalThis.document.elementFromPoint(x, y);
+          return { x, y, target: hit?.tagName, visible: hit?.closest('button') === element.closest('button') };
         });
-        return { text: element.innerText, lines, visibility: style.visibility, opacity: Number(style.opacity) };
+        return { text: element.innerText, lines, width: rect.width, height: rect.height,
+          visibility: style.visibility, display: style.display, opacity: Number(style.opacity) };
       });
       assert.equal(rendered.visibility, 'visible');
+      assert.notEqual(rendered.display, 'none');
       assert.ok(rendered.opacity > 0);
-      assert.ok(rendered.lines.length, 'The rendered qualification must occupy space.');
+      assert.ok(rendered.width > 0 && rendered.lines.length, JSON.stringify(rendered));
       assert.ok(rendered.lines.every(line => line.visible), JSON.stringify(rendered.lines));
       assert.match(rendered.text, /條件未確認/);
     }
