@@ -10,6 +10,7 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -501,4 +502,61 @@ func TestParallelExistingResponsesCannotReissueRetiredSessionCookies(t *testing.
 		t.Fatal("probing the retired cookie changed the replacement session's records")
 	}
 	noPersistentProfiles(t, db)
+}
+
+func TestSettingsRestorePreviewDoesNotWrite(t *testing.T) {
+	app, _, _ := testApp(t)
+	browser := &browserFixture{app: app}
+	original := browser.refresh(t).Settings
+	next := original
+	next.Revision = 934
+	next.Theme = "dark"
+	preview := decodeResponse[lab.Settings](t, browser.jsonRequest(t, http.MethodPost, "/api/settings", next), http.StatusOK)
+	if preview.Theme != "dark" || preview.Revision != original.Revision || !reflect.DeepEqual(browser.refresh(t).Settings, original) {
+		t.Fatal("preview changed settings or trusted file revision")
+	}
+	for _, raw := range []string{`{}`, `{"theme":"light","theme":"dark"}`, `{"theme":"light","font_scale":1,"favorites":[],"overrides":{},"extra":true}`, `{"theme":"light","font_scale":99,"favorites":[],"overrides":{}}`} {
+		if r := browser.request(http.MethodPost, "/api/settings", strings.NewReader(raw), "application/json", browser.csrf); r.Code != http.StatusBadRequest {
+			t.Fatalf("invalid preview accepted: %d", r.Code)
+		}
+	}
+	saved := decodeResponse[lab.Settings](t, browser.jsonRequest(t, http.MethodPut, "/api/settings", settingsPayload(preview)), http.StatusOK)
+	if saved.Theme != "dark" || saved.Revision != original.Revision+1 {
+		t.Fatal("confirmation did not save preview")
+	}
+}
+
+func TestLoopbackPreviewCookiesAreIndependent(t *testing.T) {
+	a, _, _ := testApp(t)
+	b, _, _ := testApp(t)
+	first := httptest.NewRequest("GET", "http://127.0.0.1:3923/api/session", nil)
+	second := httptest.NewRequest("GET", "http://127.0.0.1:3922/api/session", nil)
+	jar, _ := cookiejar.New(nil)
+	jar.SetCookies(first.URL, []*http.Cookie{{Name: cookieName, Value: "synthetic", Path: "/"}})
+	if len(jar.Cookies(second.URL)) != 1 {
+		t.Fatal("expected shared host cookie across ports")
+	}
+	t.Log("one legacy host cookie reaches both loopback ports")
+	visit := func(app *App, base *http.Request) string {
+		req := httptest.NewRequest("GET", base.URL.String(), nil)
+		for _, cookie := range jar.Cookies(req.URL) {
+			req.AddCookie(cookie)
+		}
+		w := httptest.NewRecorder()
+		app.Handler().ServeHTTP(w, req)
+		jar.SetCookies(req.URL, w.Result().Cookies())
+		var state struct {
+			Token string `json:"csrf_token"`
+		}
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &state) != nil || state.Token == "" {
+			t.Fatal("session unavailable")
+		}
+		return state.Token
+	}
+	x := visit(a, first)
+	y := visit(b, second)
+	if x == y || visit(a, first) != x || visit(b, second) != y {
+		t.Fatal("preview session replaced after switching ports")
+	}
+	t.Log("both preview sessions retained across reloads")
 }

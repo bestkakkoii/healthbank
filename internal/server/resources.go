@@ -14,6 +14,14 @@ import (
 const anonymousLifetime = 5 * time.Minute
 const sessionQueueWait = 5 * time.Second
 
+// touchLocked records the access order under App.mu. Consecutive requests
+// can share one clock tick, so timestamps alone cannot order eviction.
+func (a *App) touchLocked(s *session) {
+	a.lastTouch++
+	s.touchOrder = a.lastTouch
+	s.touched = time.Now()
+}
+
 // idleLifetime and makeAnonymousRoom are called with App.mu held.
 func (s *session) idleLifetime() time.Duration {
 	if s.anonymous {
@@ -37,7 +45,7 @@ func (a *App) trimAnonymous(target int) bool {
 		for id, s := range a.sessions {
 			if s.anonymous {
 				count++
-				if s.reclaimable && s.pending == 0 && (oldest == nil || s.touched.Before(oldest.touched)) {
+				if s.reclaimable && s.pending == 0 && (oldest == nil || s.touchOrder < oldest.touchOrder) {
 					oldest, oldestID = s, id
 				}
 			}
@@ -150,13 +158,19 @@ func (m *sessionMemory) referenceBudget(previous, next int64) bool {
 	return m.resize(true, previous, next)
 }
 
-func (m *sessionMemory) replaceReports(rows []lab.RawRecord) bool {
+func reportBytes(rows []lab.RawRecord) int64 {
 	// Include slice/string headers, map/key discovery and per-record metadata.
 	// Source text is counted even where Go may share string backing storage.
 	bytes := int64(len(rows)) * 512
 	for _, row := range rows {
 		bytes += int64(len(row.CheckDate) + len(row.OrderCode) + len(row.OrderName) + len(row.ItemName) + len(row.Result) + len(row.Unit) + len(row.Reference) + len(row.Institution) + len(row.VisitDate) + len(row.Source) + len(row.OfficialFlag) + len(row.UploadDate) + len(row.SourceName))
 	}
+	return bytes
+}
+func (m *sessionMemory) replaceReports(rows []lab.RawRecord) bool {
+	return m.reserveReports(reportBytes(rows))
+}
+func (m *sessionMemory) reserveReports(bytes int64) bool {
 	m.budget.mu.Lock()
 	previous := m.reports
 	m.budget.mu.Unlock()
@@ -181,7 +195,7 @@ func (a *App) operationWorkingSet(r *http.Request, s *session) (int64, bool) {
 			return 0, false
 		}
 		return 192 << 20, true
-	case "/api/reports", "/api/supplementary":
+	case "/api/reports", "/api/reports/commit", "/api/supplementary":
 		return 128 << 20, true
 	case "/api/documents":
 		if s.official != nil {

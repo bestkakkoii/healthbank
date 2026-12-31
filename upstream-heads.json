@@ -1,28 +1,28 @@
 {
-  "checked_at": "2026-10-27T08:07:06.450491+00:00",
+  "checked_at": "2026-12-31T11:10:45+08:00",
   "sources": [
     {
       "name": "Go",
       "repository": "https://github.com/golang/go",
-      "pinned": "6c49ac311e5642fa5399b46c736295a9dc4eeec9",
+      "pinned": "371ba8d4f3f1af045923d00f53984f48568b7818",
       "exit_code": 0,
-      "response": "ref: refs/heads/master\tHEAD\n6c49ac311e5642fa5399b46c736295a9dc4eeec9\tHEAD\n",
+      "response": "ref: refs/heads/master\tHEAD\n371ba8d4f3f1af045923d00f53984f48568b7818\tHEAD\n",
       "error": ""
     },
     {
       "name": "React / React DOM / Scheduler",
       "repository": "https://github.com/facebook/react",
-      "pinned": "fd51cb10dd154aee73e4e7948005c02968651c3d",
+      "pinned": "599f5cd016e136d27f191af4312be13d20284397",
       "exit_code": 0,
-      "response": "ref: refs/heads/main\tHEAD\ne9df86ca6991b779ee50bc744ad8bbdeefa9bae6\tHEAD\n",
+      "response": "ref: refs/heads/main\tHEAD\n599f5cd016e136d27f191af4312be13d20284397\tHEAD\n",
       "error": ""
     },
     {
       "name": "TypeScript",
       "repository": "https://github.com/microsoft/TypeScript",
-      "pinned": "49e69830214c55a8cc361aa3c4e7412d0afd02fe",
+      "pinned": "89f33179f4362995cc4a9d523e49493f52127b31",
       "exit_code": 0,
-      "response": "ref: refs/heads/main\tHEAD\n49e69830214c55a8cc361aa3c4e7412d0afd02fe\tHEAD\n",
+      "response": "ref: refs/heads/main\tHEAD\n89f33179f4362995cc4a9d523e49493f52127b31\tHEAD\n",
       "error": ""
     },
     {
@@ -36,49 +36,49 @@
     {
       "name": "SQLite Go driver",
       "repository": "https://gitlab.com/cznic/sqlite",
-      "pinned": "e6990422658b8c9b79328fc5bbda69cc892d70ee",
+      "pinned": "e9e33df6bb5c75b2bc55e85064837408f4d60a81",
       "exit_code": 0,
-      "response": "ref: refs/heads/master\tHEAD\ne6990422658b8c9b79328fc5bbda69cc892d70ee\tHEAD\n",
-      "error": "warning: redirecting to https://gitlab.com/cznic/sqlite.git/\n"
+      "response": "ref: refs/heads/master\tHEAD\ne9e33df6bb5c75b2bc55e85064837408f4d60a81\tHEAD\n",
+      "error": ""
     },
     {
       "name": "MySQL Go driver",
       "repository": "https://github.com/go-sql-driver/mysql",
-      "pinned": "aca61c8f4a21f1d79d197dae3f985b0283b80c96",
+      "pinned": "ecd0b6f093c6713588a52e27eae1216098146ed5",
       "exit_code": 0,
-      "response": "ref: refs/heads/master\tHEAD\nc9e0863414a0e47bd708fcbc93d4adc611d15a5e\tHEAD\n",
+      "response": "ref: refs/heads/master\tHEAD\necd0b6f093c6713588a52e27eae1216098146ed5\tHEAD\n",
       "error": ""
     },
     {
       "name": "Go net/html",
       "repository": "https://github.com/golang/net",
-      "pinned": "05c76ee9adc59087cf3ba77ee9c8fcfab61bf61c",
+      "pinned": "7da33bd95475ae6783a81c3e37e5f08ec81efd6f",
       "exit_code": 0,
-      "response": "ref: refs/heads/master\tHEAD\n05c76ee9adc59087cf3ba77ee9c8fcfab61bf61c\tHEAD\n",
+      "response": "ref: refs/heads/master\tHEAD\n7da33bd95475ae6783a81c3e37e5f08ec81efd6f\tHEAD\n",
       "error": ""
     },
     {
       "name": "React type declarations",
       "repository": "https://github.com/DefinitelyTyped/DefinitelyTyped",
-      "pinned": "0d5b76188fd585fe187acb6cffbe08071f2bdd16",
+      "pinned": "45c7e93ab10e8d8b4df0fa7fc3753867472ce402",
       "exit_code": 0,
-      "response": "ref: refs/heads/master\tHEAD\n0d5b76188fd585fe187acb6cffbe08071f2bdd16\tHEAD\n",
+      "response": "ref: refs/heads/master\tHEAD\n45c7e93ab10e8d8b4df0fa7fc3753867472ce402\tHEAD\n",
       "error": ""
     },
     {
       "name": "ESLint / @eslint/js",
       "repository": "https://github.com/eslint/eslint",
-      "pinned": "161558ae1391a8649a8d69a8b2c2e555b40121b9",
+      "pinned": "38965f6cc272dcc8de9c59d15549e25a5c74a5bb",
       "exit_code": 0,
-      "response": "ref: refs/heads/main\tHEAD\n161558ae1391a8649a8d69a8b2c2e555b40121b9\tHEAD\n",
+      "response": "ref: refs/heads/main\tHEAD\n38965f6cc272dcc8de9c59d15549e25a5c74a5bb\tHEAD\n",
       "error": ""
     },
     {
       "name": "govulncheck",
       "repository": "https://github.com/golang/vuln",
-      "pinned": "e672cbe8fbc8c76e28fcb6db0efd9ce354e0dac5",
+      "pinned": "039e9e7ff8de846d324f0c5d818718b35cb10194",
       "exit_code": 0,
-      "response": "ref: refs/heads/master\tHEAD\ne672cbe8fbc8c76e28fcb6db0efd9ce354e0dac5\tHEAD\n",
+      "response": "ref: refs/heads/master\tHEAD\n039e9e7ff8de846d324f0c5d818718b35cb10194\tHEAD\n",
       "error": ""
     },
     {
@@ -92,9 +92,9 @@
     {
       "name": "GitHub Actions setup-node",
       "repository": "https://github.com/actions/setup-node",
-      "pinned": "949feb2413d6458794dcd2491c4babbbce0c15c1",
+      "pinned": "ebcb37d84df9ac7f6d8499870d7b519060d3c7f1",
       "exit_code": 0,
-      "response": "ref: refs/heads/main\tHEAD\n949feb2413d6458794dcd2491c4babbbce0c15c1\tHEAD\n",
+      "response": "ref: refs/heads/main\tHEAD\nebcb37d84df9ac7f6d8499870d7b519060d3c7f1\tHEAD\n",
       "error": ""
     },
     {
@@ -103,6 +103,14 @@
       "pinned": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
       "exit_code": 0,
       "response": "ref: refs/heads/main\tHEAD\ncf430e030ddbb5b0abf93d22962f4752f3646cd9\tHEAD\n",
+      "error": ""
+    },
+    {
+      "name": "Staticcheck",
+      "repository": "https://github.com/dominikh/go-tools",
+      "pinned": "54455593555daf6bfcf3c480faaada7de3145357",
+      "exit_code": 0,
+      "response": "ref: refs/heads/master\tHEAD\n8371db75e9daf10073dc2ba684c2a24a1d6ead95\tHEAD\n",
       "error": ""
     }
   ]

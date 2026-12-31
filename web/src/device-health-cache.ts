@@ -21,7 +21,8 @@ export type DeviceCacheEvent = { kind: 'profile'; profile_key: string } | { kind
 interface ProfileRecord { profile_key: string; epoch: string; revision: string; metadata: DeviceCacheMetadata | null }
 interface PayloadRecord { profile_key: string; epoch: string; revision: string; global_epoch: string; content: Uint8Array }
 export class DeviceCacheError extends Error {
-  constructor(readonly code: 'unavailable' | 'invalid' | 'stale' | 'capacity' | 'quota', message: string) { super(message); this.name = 'DeviceCacheError'; }
+  readonly code: 'unavailable' | 'invalid' | 'stale' | 'capacity' | 'quota';
+  constructor(code: 'unavailable' | 'invalid' | 'stale' | 'capacity' | 'quota', message: string) { super(message); this.code = code; this.name = 'DeviceCacheError'; }
 }
 let connection: Promise<IDBDatabase> | null = null;
 

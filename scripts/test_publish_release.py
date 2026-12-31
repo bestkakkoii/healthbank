@@ -81,9 +81,19 @@ class ReleasePublicationTests(unittest.TestCase):
         executable = self.base / "bin/gh"
         executable.parent.mkdir()
         executable.write_text("#!" + sys.executable + "\n" + FAKE_GH)
-        executable.chmod(0o755)
+        # Invoke the fixture explicitly. Windows does not resolve a shebang-only
+        # gh on PATH and could otherwise run an installed GitHub CLI.
+        run = subprocess.run
+
+        def synthetic_run(args, **kwargs):
+            if args[0] == "gh":
+                args = [sys.executable, str(executable), *args[1:]]
+            return run(args, **kwargs)
+
+        runner = patch.object(subprocess, "run", side_effect=synthetic_run)
+        runner.start()
+        self.addCleanup(runner.stop)
         self.environment = patch.dict(os.environ, {
-            "PATH": str(executable.parent) + os.pathsep + os.environ.get("PATH", ""),
             "GH_REPO": "synthetic/healthbank", "GH_TOKEN": "synthetic-not-a-token",
             "SYNTHETIC_GH_STATE": str(self.state), "SYNTHETIC_GH_LOG": str(self.log),
         })

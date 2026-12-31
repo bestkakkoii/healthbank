@@ -177,6 +177,7 @@ func (a *App) restoreCachedReports(w http.ResponseWriter, r *http.Request, s *se
 	// The session and subject locks remain held. There is no asynchronous work
 	// between a successful memory admission and installing the replacement.
 	s.raw, s.fetched, s.complete, s.officialQuery = rows, input.SourceFetchedAt, false, nil
+	s.staged, s.committedStage = nil, ""
 	s.reportRevision++
 	s.cacheProvenance = &cacheReportProvenance{Kind: "device_cache", SavedAt: input.SavedAt,
 		RestoredAt: time.Now().UTC().Format(time.RFC3339Nano), SourceFetchedAt: input.SourceFetchedAt,
@@ -210,8 +211,12 @@ func (a *App) clearCachedReports(w http.ResponseWriter, r *http.Request, s *sess
 		a.subjectAdmissionError(w, r, s)
 		return
 	}
+	if s.staged != nil && s.memory != nil {
+		s.memory.replaceReports(s.raw)
+	}
 	// Revoke previously observed restore revisions even if a newer official
 	// report remains in place for the cache-only clear.
+	s.staged, s.committedStage = nil, ""
 	s.reportRevision++
 	if input.Scope == "all_reports" || s.cacheProvenance != nil {
 		if s.memory != nil {

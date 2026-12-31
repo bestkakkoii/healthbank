@@ -1,8 +1,10 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, mkdirSync, writeFileSync, rmSync, copyFileSync, readdirSync } from 'node:fs';
+import { readFileSync, mkdirSync, writeFileSync, rmSync, cpSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { brotliCompressSync, gzipSync, constants } from 'node:zlib';
+import { runInNewContext } from 'node:vm';
 import path from 'node:path';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -27,13 +29,31 @@ function inputDigest() {
 }
 
 function artifactDigests() {
-  return readdirSync(out, { withFileTypes: true })
-    .filter(entry => entry.name !== manifestName)
-    .sort((left, right) => left.name.localeCompare(right.name, 'en'))
+  return readdirSync(out, { recursive: true, withFileTypes: true })
+    .filter(entry => !entry.isDirectory())
     .map(entry => {
       if (!entry.isFile()) throw new Error(`Unexpected frontend artifact: ${entry.name}`);
-      return { file: entry.name, sha256: digest(readFileSync(path.join(out, entry.name))) };
+      return path.relative(out, path.join(entry.parentPath, entry.name)).split(path.sep).join('/');
+    })
+    .filter(file => file !== manifestName).sort()
+    .map(file => ({ file, sha256: digest(readFileSync(path.join(out, file))) }));
+}
+
+const tool = name => process.env[name.toUpperCase()] || path.join(root, '.tools/bin', name + (process.platform === 'win32' ? '.exe' : ''));
+const target = '--target=esnext,safari27,ios27,chrome161,firefox162';
+
+function checkWorker() {
+  const handlers = new Map();
+  runInNewContext(readFileSync(path.join(out, 'sw.js'), 'utf8'), {
+    URL, location: { origin: 'https://example.test' },
+    addEventListener: (name, handler) => handlers.set(name, handler),
+  });
+  for (const route of ['/api/session', '/api/reports/attachments/test', '/api/']) {
+    handlers.get('fetch')({
+      request: { method: 'GET', mode: 'navigate', url: 'https://example.test' + route },
+      respondWith() { throw new Error('Worker intercepted ' + route); },
     });
+  }
 }
 
 function verifyBuild() {
@@ -57,28 +77,63 @@ if (process.argv.includes('--verify')) {
   verifyBuild();
 } else {
   const inputsBeforeBuild = inputDigest();
-  run(process.env.TSC || path.join(root, '.tools/bin/tsc'), ['--project', 'tsconfig.json']);
+  run(tool('tsc'), ['--project', 'tsconfig.json']);
   if (!process.argv.includes('--check')) {
     rmSync(out, { recursive: true, force: true });
     mkdirSync(out, { recursive: true });
-    run(process.env.ESBUILD || path.join(root, '.tools/bin/esbuild'), [
-      'src/main.tsx', '--bundle', '--minify', '--format=esm',
-      '--target=es2022,safari16.4', '--jsx=automatic',
-      '--define:process.env.NODE_ENV="production"',
-      '--legal-comments=linked', '--metafile=' + path.join(out, 'build-meta.json'),
-      '--outfile=' + path.join(out, 'app.js'),
+    cpSync(path.join(web, 'public'), out, { recursive: true });
+    const meta = path.join(out, 'build-meta.json');
+    run(tool('esbuild'), [
+      'src/main.tsx', '--bundle', '--minify', '--format=esm', '--splitting', target,
+      '--supported:nesting=true', '--jsx=automatic', '--define:process.env.NODE_ENV="production"',
+      '--legal-comments=linked', '--metafile=' + meta, '--outdir=' + out,
+      '--entry-names=assets/[name]-[hash]', '--chunk-names=assets/chunk-[hash]',
+      '--asset-names=assets/[name]-[hash]', '--loader:.svg=file', '--loader:.png=file', '--loader:.woff2=file',
     ]);
-    let html = readFileSync(path.join(web, 'index.html'), 'utf8');
-    html = html.replace(/<script[^>]*src="\/src\/main\.tsx"[^>]*><\/script>/,
-      '<link rel="stylesheet" href="/app.css"><script type="module" src="/app.js"></script>');
-    if (html.includes('/src/main.tsx')) throw new Error('Source entry not replaced');
-    writeFileSync(path.join(out, 'index.html'), html);
-    // Include browser and Home Screen icons in the single executable deployment.
-    for (const asset of ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png']) {
-      copyFileSync(path.join(web, 'public', asset), path.join(out, asset));
+    const { outputs } = JSON.parse(readFileSync(meta, 'utf8'));
+    rmSync(meta);
+    const entry = Object.keys(outputs).find(key => outputs[key].entryPoint === 'src/main.tsx');
+    const url = key => '/' + path.relative(out, path.resolve(web, key)).split(path.sep).join('/');
+    const chunks = new Set();
+    function visit(key) {
+      for (const item of outputs[key].imports) {
+        if (item.kind !== 'import-statement' || item.external || chunks.has(item.path)) continue;
+        chunks.add(item.path);
+        visit(item.path);
+      }
     }
-    // Absolute build paths are not needed by the production browser.
-    rmSync(path.join(out, 'build-meta.json'));
+    visit(entry);
+    const links = [`<link rel="stylesheet" href="${url(outputs[entry].cssBundle)}">`,
+      ...Array.from(chunks, key => `<link rel="modulepreload" href="${url(key)}">`)];
+    const source = readFileSync(path.join(web, 'index.html'), 'utf8');
+    // JSX ignores indentation between elements. Hydration requires the same
+    // DOM, including text nodes, in the static application root.
+    const preview = source.slice(source.indexOf('<div id="root">'), source.indexOf('<noscript')).trim();
+    const compact = preview.replace(/>\s+</g, '><');
+    const welcome = readFileSync(path.join(web, 'src/views/WelcomeView.tsx'), 'utf8');
+    for (const text of compact.matchAll(/>([^<]+)</g)) {
+      if (!welcome.includes(text[1])) throw new Error('Welcome preview copy differs from React');
+    }
+    const html = source.replace(preview, () => compact).replace('</head>', links.join('\n    ') + '\n  </head>')
+      .replace('src="/src/main.tsx"', `src="${url(entry)}"`);
+    if (!html.includes(url(entry)) || !html.includes(links[0])) throw new Error('Missing HTML entry');
+    writeFileSync(path.join(out, 'index.html'), html);
+    const assets = artifactDigests();
+    const precache = assets.filter(({ file }) => !file.endsWith('.LEGAL.txt')).map(({ file }) => '/' + file);
+    if (precache.some(file => /^\/api(?:\/|$)/.test(file))) throw new Error('Reserved API path');
+    run(tool('esbuild'), ['src/service-worker.ts', '--bundle', '--minify', target,
+      '--define:PRECACHE=' + JSON.stringify(precache),
+      '--define:REVISION=' + JSON.stringify(digest(inputsBeforeBuild + JSON.stringify(assets))),
+      '--define:INDEX_INTEGRITY=' + JSON.stringify('sha256-' + createHash('sha256').update(html).digest('base64')),
+      '--outfile=' + path.join(out, 'sw.js')]);
+    checkWorker();
+    for (const { file } of [...assets, { file: 'sw.js' }]) {
+      if (!/\.(html|css|js|svg|json|webmanifest|txt)$/i.test(file)) continue;
+      const name = path.join(out, file);
+      const data = readFileSync(name);
+      writeFileSync(name + '.br', brotliCompressSync(data, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }));
+      writeFileSync(name + '.gz', gzipSync(data, { level: 9 }));
+    }
     if (inputDigest() !== inputsBeforeBuild)
       throw new Error('Frontend source/dependency inputs changed during compilation. Rebuild before releasing.');
     writeFileSync(path.join(out, manifestName), JSON.stringify({

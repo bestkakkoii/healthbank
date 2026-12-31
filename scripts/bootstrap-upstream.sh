@@ -4,13 +4,13 @@
 set -euo pipefail
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 task_tools="$repo_root/.tools"
-go_revision="41cb39b794bfe81144930746ccf72440a0382adb"
-ts_revision="49e69830214c55a8cc361aa3c4e7412d0afd02fe"
+go_revision="371ba8d4f3f1af045923d00f53984f48568b7818"
+ts_revision="89f33179f4362995cc4a9d523e49493f52127b31"
 esbuild_revision="f6058f8364fe7ab91ca57a83e02577ed74c9cae4"
-govulncheck_revision="e672cbe8fbc8c76e28fcb6db0efd9ce354e0dac5"
+govulncheck_revision="039e9e7ff8de846d324f0c5d818718b35cb10194"
 staticcheck_revision="54455593555daf6bfcf3c480faaada7de3145357"
-node_version="26.12.1"
-npm_version="12.2.1"
+node_version="26.15.1"
+npm_version="12.2.3"
 mkdir -p "$task_tools/downloads" "$task_tools/bin" "$task_tools/build" "$task_tools/toolchains"
 unset GOROOT
 export GOENV=off GOWORK=off GOTOOLCHAIN=local
@@ -58,7 +58,7 @@ activate_toolchain() {
 node_install="$task_tools/toolchains/node-v$node_version-linux-x64"
 if [[ ! -x "$node_install/bin/node" ]]; then
   node_archive="$task_tools/downloads/node-v$node_version-linux-x64.tar.xz"
-  download_verified "https://nodejs.org/dist/v$node_version/node-v$node_version-linux-x64.tar.xz" "$node_archive" "6170b2d474e1c626f43cff3adc118df9fe3b573258a4fc3d850c8dbc6b079bbd"
+  download_verified "https://nodejs.org/dist/v$node_version/node-v$node_version-linux-x64.tar.xz" "$node_archive" "382e7f8a496c242fcfa2063d23d7904cb5b0629a6cb059e26548f047511e41ae"
   tar -xJf "$node_archive" -C "$task_tools/toolchains"
 fi
 if [[ "$("$node_install/bin/node" --version)" != "v$node_version" ]]; then
@@ -68,7 +68,7 @@ fi
 npm_install="$task_tools/toolchains/npm-$npm_version"
 if [[ ! -f "$npm_install/package/bin/npm-cli.js" ]]; then
   npm_archive="$task_tools/downloads/npm-$npm_version.tgz"
-  download_verified "https://registry.npmjs.org/npm/-/npm-$npm_version.tgz" "$npm_archive" "228bd64aaef23270dbdbd2cf3d5ef5c467602ef38c4066246cef1984adab9a67"
+  download_verified "https://registry.npmjs.org/npm/-/npm-$npm_version.tgz" "$npm_archive" "fa0711dd513fa1386bbad3962a292cb813461cb57dedf07d6eb7efe76dffe897"
   mkdir -p "$npm_install"
   tar -xzf "$npm_archive" -C "$npm_install"
 fi
@@ -82,12 +82,12 @@ if [[ "$(npm --version)" != "$npm_version" ]]; then
 fi
 go_install="$task_tools/toolchains/go-$go_revision"
 if [[ ! -x "$go_install/bin/go" ]]; then
-  bootstrap_archive="$task_tools/downloads/go1.27.3.linux-amd64.tar.gz"
-  download_verified "https://go.dev/dl/go1.27.3.linux-amd64.tar.gz" "$bootstrap_archive" "65efbc80fdc1fa2cd2631cad5b481777a68e8725f34e89f50fc6ac714e379b40"
+  bootstrap_archive="$task_tools/downloads/go1.27.5.linux-amd64.tar.gz"
+  download_verified "https://go.dev/dl/go1.27.5.linux-amd64.tar.gz" "$bootstrap_archive" "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91"
   mkdir -p "$task_tools/bootstrap"
   tar -xzf "$bootstrap_archive" -C "$task_tools/bootstrap"
   go_archive="$task_tools/downloads/go-$go_revision.tar.gz"
-  download_verified "https://codeload.github.com/golang/go/tar.gz/$go_revision" "$go_archive" "73ac97a98dc60355c3f4eb205bc032ddc3191f6ea8a0aaff31cf02f79d55191e"
+  download_verified "https://codeload.github.com/golang/go/tar.gz/$go_revision" "$go_archive" "bffe3f82f0cef7eec57a5212d82b6c6876ef623c26b6532e11219505d207f2ce"
   tar -xzf "$go_archive" -C "$task_tools/build"
   printf 'devel go1.28-%s\n' "$go_revision" > "$task_tools/build/go-$go_revision/VERSION"
   (cd "$task_tools/build/go-$go_revision/src"; GOROOT_BOOTSTRAP="$task_tools/bootstrap/go" ./make.bash)
@@ -107,7 +107,7 @@ ts_build_key="$ts_revision+go-$go_revision"
 ts_install="$task_tools/toolchains/tsc-$ts_build_key"
 if ! tool_uses_pinned_go "$ts_install"; then
   ts_archive="$task_tools/downloads/typescript-$ts_revision.tar.gz"
-  download_verified "https://codeload.github.com/microsoft/TypeScript/tar.gz/$ts_revision" "$ts_archive" "470cc78cd0144272f1b9437055437ba4e0147c0bc53db4a9759b55933a94d61d"
+  download_verified "https://codeload.github.com/microsoft/TypeScript/tar.gz/$ts_revision" "$ts_archive" "bff4722637cedcba2770449d9ed45c759e8264dc2023aa5a60f2ca2b1ee07f39"
   tar -xzf "$ts_archive" -C "$task_tools/build"
   (cd "$task_tools/build/TypeScript-$ts_revision/tsc"; "$go_install/bin/go" build -buildvcs=false -o "$ts_install.next" ./cmd/tsc)
   tool_uses_pinned_go "$ts_install.next"
@@ -148,10 +148,10 @@ python3 - "$repo_root" <<'PYREACT'
 import hashlib,pathlib,sys
 root=pathlib.Path(sys.argv[1])/'web/vendor'
 expected={
- 'react-main.tgz':'c1d9d0e081f89765454b79b8b7aa81d2d42ae98c06a96914d952975bbda8b2a5',
- 'react-dom-main.tgz':'efaaf57f2b0f8e39b27b1759c0d08401f29ac670ce0877b808cd17928d35319d',
- 'scheduler-main.tgz':'c64e8d8cb716ae3bcef457a833127ab9ad5c55d7fbf3bb89030f368a2f81e17c',
- 'eslint-main.tgz':'eb1cd508a65aaf6c0493eeaf72eefac27cffb3606d7d375d41f2e258c2311e43',
+ 'react-main.tgz':'189846c0bf0c79f681335fd5b0b26abdd608e3a04b8d95c8492a7b6a941767dd',
+ 'react-dom-main.tgz':'ccfaf012b279fa0c1d4c78a6a4d775da514b6ff36fc11926ebbffaf3dd09b7dc',
+ 'scheduler-main.tgz':'e96134079b402444d482293ab1998636befb1f71b1beb0cb47591e218d54e242',
+ 'eslint-main.tgz':'67442e55695a4f46359b076dd00468e9eb9928369b299c12ece47a0b9cebfedc',
  'eslint-js-main.tgz':'8ecd352ee99b1c8291bee007f43d58356ae5057782de9635563aec2e604dcee2',
 }
 for name,digest in expected.items():

@@ -135,7 +135,8 @@ export function TrendChart({
     // This em-sized probe also responds to app/browser text-size changes when
     // the container's width itself has not changed.
     observer.observe(probe);
-    measure();
+    // The initial observer delivery runs after layout. Synchronous measurement
+    // here would flush the entire newly mounted view before the first paint.
     return () => observer.disconnect();
   }, [hasPoints]);
   const unsupported = group.records.length - exact.length;
@@ -536,7 +537,7 @@ export function TrendChart({
                     className="chart-point-target"
                     tabIndex={index === pointFocusIndex ? 0 : -1}
                     role="button"
-                    aria-label={`第 ${index + 1}／${exact.length} 筆，${dateLabel(record.exam_date)}，${record.result} ${record.unit}，${record.institution || ''}，${gradingContextLabel(record)}，開啟明細`}
+                    aria-label={`第 ${index + 1}／${exact.length} 筆，${dateLabel(record.exam_date)}，${record.result} ${record.unit}，${record.institution}，${gradingContextLabel(record)}，開啟明細`}
                     aria-describedby={keyboardHelpId}
                     onFocus={() => { setPointFocusId(record.id); setActiveId(record.id); analysis?.setSelectedDate(record.exam_date); }}
                     onBlur={() => setActiveId(null)}

@@ -138,3 +138,26 @@ func TestRetiredCookieNativeDocumentCannotReplaceCurrentCookie(t *testing.T) {
 		t.Fatal("rejecting a retired native document request changed the active session")
 	}
 }
+
+func TestOlderServerCookieAndProxyScope(t *testing.T) {
+	old, _, _ := testApp(t)
+	fresh, _, _ := testApp(t)
+	b := &browserFixture{app: old}
+	previous := b.refresh(t)
+	b.app = fresh
+	current := b.refresh(t)
+	if current.CSRFToken == previous.CSRFToken || current.Mode != "anonymous" {
+		t.Fatal("old cookie not replaced safely")
+	}
+	decodeResponse[reportResponse](t, b.jsonRequest(t, "POST", "/api/reports/demo", map[string]any{}), 200)
+	if b.refresh(t).Mode != "demo" {
+		t.Fatal("first demo failed")
+	}
+	r := httptest.NewRequest("GET", "https://healthbank.test:8443/api/session", nil)
+	w := httptest.NewRecorder()
+	fresh.Handler().ServeHTTP(w, r)
+	cookies := w.Result().Cookies()
+	if len(cookies) != 1 || cookies[0].Name != cookieName || !cookies[0].Secure || !cookies[0].HttpOnly || cookies[0].Domain != "" || cookies[0].SameSite != http.SameSiteStrictMode {
+		t.Fatal("proxy cookie scope changed")
+	}
+}

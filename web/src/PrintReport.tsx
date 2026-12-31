@@ -51,6 +51,15 @@ export function PrintReport({ report, snapshot, categories, selectedLaboratory, 
     <div className="button-row"><button type="button" className="button primary" disabled={!count || !prepared.html || loadedDocument !== prepared.html} onClick={print}>列印／另存 PDF</button>
       <button type="button" className="button secondary" disabled={!count || !prepared.html} onClick={() => downloadText(prepared.html, `健康映覽-專用報表-${generatedAt.slice(0, 10)}.html`, 'text/html;charset=utf-8')}>下載專用報表 HTML</button></div>
     <p className="small">PDF 請在瀏覽器列印視窗選擇「另存為 PDF」。專用報表已包含全部選取資料，可自動跨頁；原始附件另行下載。本機輸出含健康資料，請確認範圍後分享。</p>
-    {prepared.html && <iframe ref={frame} className="report-preview" title="專用報表完整預覽" sandbox="allow-same-origin allow-modals" srcDoc={prepared.html} onLoad={() => setLoadedDocument(prepared.html)} />}
+    {prepared.html && <iframe ref={frame} className="report-preview" title="專用報表完整預覽" sandbox="allow-same-origin allow-modals" srcDoc={prepared.html} onLoad={event => {
+      // Keyboard events inside srcdoc do not bubble to the parent dialog.
+      const preview = event.currentTarget;
+      preview.contentDocument?.addEventListener('keydown', key => {
+        if (key.key !== 'Escape' || key.isComposing || key.defaultPrevented) return;
+        key.preventDefault();
+        preview.closest('dialog')?.requestClose();
+      });
+      setLoadedDocument(prepared.html);
+    }} />}
   </Modal>;
 }

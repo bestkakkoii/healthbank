@@ -103,7 +103,12 @@ func Open(ctx context.Context, opts Options) (*Store, error) {
 		query.Add("_pragma", "synchronous(NORMAL)")
 		query.Add("_pragma", "foreign_keys(ON)")
 		query.Set("_txlock", "immediate")
-		dsn = (&url.URL{Scheme: "file", Path: filepath.ToSlash(path), RawQuery: query.Encode()}).String()
+		uriPath := filepath.ToSlash(path)
+		if filepath.VolumeName(path) != "" {
+			// A drive letter must not be parsed as the URI authority.
+			uriPath = "/" + uriPath
+		}
+		dsn = (&url.URL{Scheme: "file", Path: uriPath, RawQuery: query.Encode()}).String()
 	case "mysql":
 		if strings.TrimSpace(opts.DSN) == "" {
 			return nil, fmt.Errorf("%w: MySQL DSN is required", ErrInvalid)

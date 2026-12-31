@@ -176,6 +176,7 @@ export interface ReportResponse {
 }
 
 export interface LiveReportResponse extends ReportResponse {
+  committed_settings?: Settings;
   session_token: string;
 }
 
@@ -260,18 +261,32 @@ const connectionPhaseLabels = {
 type ConnectionPhase = keyof typeof connectionPhaseLabels;
 
 export class ApiError extends Error {
+  code: string;
+  status: number;
+  requestId: string | undefined;
+  upstreamStatus: number | undefined;
+  upstreamCode: string | undefined;
+  incompleteCounts: { expected: number; received: number } | undefined;
+  connectionPhase: ConnectionPhase | undefined;
   constructor(
     message: string,
-    public code: string,
-    public status: number,
-    public requestId?: string,
-    public upstreamStatus?: number,
-    public upstreamCode?: string,
-    public incompleteCounts?: { expected: number; received: number },
-    public connectionPhase?: ConnectionPhase,
+    code: string,
+    status: number,
+    requestId?: string,
+    upstreamStatus?: number,
+    upstreamCode?: string,
+    incompleteCounts?: { expected: number; received: number },
+    connectionPhase?: ConnectionPhase,
   ) {
     super(message);
     this.name = 'ApiError';
+    this.code = code;
+    this.status = status;
+    this.requestId = requestId;
+    this.upstreamStatus = upstreamStatus;
+    this.upstreamCode = upstreamCode;
+    this.incompleteCounts = incompleteCounts;
+    this.connectionPhase = connectionPhase;
   }
 }
 
@@ -300,12 +315,20 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   // /api/session is the explicit operation that reconciles such a change.
   if (csrfToken && path !== '/api/session')
     headers.set('X-CSRF-Token', csrfToken);
-  const response = await fetch(path, {
+  // Two fresh tabs can both send a cookieless session request. Keep creation
+  // and explicit rotations in one origin-wide queue until Set-Cookie lands.
+  // Headers are captured before waiting, so stale writes still fail closed.
+  const send = () => fetch(path, {
     ...options,
     headers,
     credentials: 'same-origin',
     cache: 'no-store',
   });
+  const rotates = ['/api/session', '/api/reports/demo', '/api/reports/import', '/api/auth/login', '/api/auth/logout'].includes(path)
+    || (path === '/api/settings' && options.method === 'DELETE');
+  const response = rotates && typeof navigator !== 'undefined' && 'locks' in navigator
+    ? await navigator.locks.request('healthbank-session', options.signal ? { signal: options.signal } : {}, send)
+    : await send();
   const contentType = response.headers.get('content-type') ?? '';
   let payload: unknown = null;
   if (contentType.includes('application/json')) {
@@ -520,6 +543,22 @@ function acquisitionPackageReceipt(value: Record<string, unknown>): PackageRecei
     ...(value['package_bytes'] === undefined ? {} : { package_bytes: acquisitionCount(value['package_bytes'], 9 * 1024 * 1024 * 1024) }) };
 }
 
+async function stagedReports(revision: number, signal: AbortSignal, range = '') {
+    const owner = csrfToken;
+    const prepared = await request<{stage: string; session_token: string}>(`/api/reports?stage=1&revision=${revision}${range}`, {signal});
+    signal.throwIfAborted();
+    if (!owner || owner !== csrfToken || prepared.session_token !== owner || !/^[a-f0-9]{64}$/.test(prepared.stage))
+      throw new Error('檢驗資料的使用階段已變更。');
+    const acknowledge = () => requestReport(`/api/reports/commit?revision=${revision}`, {
+      method: 'POST', headers: {'X-Report-Stage': prepared.stage}, body: '{}', signal,
+    });
+    try { return await acknowledge(); }
+    catch (error) {
+      if (!(error instanceof TypeError) || owner !== csrfToken || signal.aborted) throw error;
+      return acknowledge();
+    }
+  }
+
 export const api = {
   dataCatalog: fetchDataCatalog,
   document: (category: string, id: string, signal: AbortSignal) =>
@@ -541,8 +580,17 @@ export const api = {
   login: (body: LoginInput) =>
     request<Session>('/api/auth/login', { method: 'POST', body: JSON.stringify(body) }),
   logout: () => request<Session>('/api/auth/logout', { method: 'POST', body: '{}' }),
-  reports: (from: string, to: string, signal?: AbortSignal) =>
-    requestReport(`/api/reports?${new URLSearchParams({ from, to })}`, { signal: signal ?? null }),
+  async reports(from: string, to: string, signal = new AbortController().signal) {
+    const owner = csrfToken;
+    const current = await request<Session>('/api/session', { signal });
+    const revision = current.report_revision;
+    if (!owner || owner !== csrfToken || current.csrf_token !== owner ||
+        revision === undefined || !Number.isSafeInteger(revision) || revision < 0)
+      throw new ApiError('檢驗資料的使用階段已變更。', 'invalid_report_session', 409);
+    signal.throwIfAborted();
+    return stagedReports(revision, signal, '&' + new URLSearchParams({ from, to }).toString());
+  },
+  automaticReports: stagedReports,
   currentReports: (signal?: AbortSignal) =>
     requestReport('/api/reports/current', { signal: signal ?? null }),
   restoreCachedReports: (input: CachedReportInput, signal?: AbortSignal) =>
@@ -557,6 +605,19 @@ export const api = {
   },
   demo: () => requestReport('/api/reports/demo', { method: 'POST', body: '{}' }),
   catalog: (signal?: AbortSignal) => request<CatalogResponse>('/api/catalog', { signal: signal ?? null }),
+  async previewSettings(file: File): Promise<Settings | null> {
+    if (!file.size || file.size > 256 * 1024) return null;
+    const owner = csrfToken;
+    const text = await file.text();
+    let parsed: unknown;
+    try { parsed = JSON.parse(text); } catch { return null; }
+    const keys = ['revision', 'theme', 'font_scale', 'favorites', 'overrides'];
+    if (!parsed || typeof parsed !== 'object' || !keys.every(key => Object.hasOwn(parsed, key)) ||
+        Object.keys(parsed).some(key => ![...keys, 'analysis', 'known_items'].includes(key))) return null;
+    if (!owner || owner !== csrfToken) throw new ApiError('使用階段已更換，請重新選擇檔案。', 'session_changed', 409);
+    // Send original bytes so strict server decoding still sees duplicate keys.
+    return request<Settings>('/api/settings', { method: 'POST', body: file });
+  },
   saveSettings: (settings: Settings) =>
     request<Settings>('/api/settings', {
       method: 'PUT',

@@ -1,4 +1,5 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
+import { stagedLaboratory } from './staged-laboratory.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -69,8 +70,12 @@ export async function runDeviceCacheAcceptance({ createContext, baseURL, evidenc
           ...(input.source_query ? { source_query: input.source_query } : {}) } };
       await route.fulfill(json({ ...currentReport, session_token: token }));
     }));
-    await context.route('**/api/reports?*', guard(async route => {
-      bound(route); const url = new URL(route.request().url()); assert.equal(url.searchParams.get('from'), ''); assert.equal(url.searchParams.get('to'), '');
+    await stagedLaboratory(context, guard, () => token, async (route, url) => {
+      if (!url.searchParams.has('from')) {
+        calls.push({ kind: 'automatic', profile });
+        return route.fulfill(json({ ...currentReport, session_token: token }));
+      }
+      bound(route); assert.equal(url.searchParams.get('from'), ''); assert.equal(url.searchParams.get('to'), '');
       calls.push({ kind: 'laboratory' });
       if (holdNextLaboratory) { holdNextLaboratory = false; held.reached.resolve(); await held.release.promise; }
       if (route.request().failure()) return;
@@ -78,12 +83,15 @@ export async function runDeviceCacheAcceptance({ createContext, baseURL, evidenc
       currentReport = { ...original, fetched_at: '2026-10-28T06:07:08Z', records: original.records.map(row => ({ ...row,
         result: '37.250000000000000001', numeric_value: 37.25, source: 'SYNTHETIC_FRESH_CODE' })) };
       await route.fulfill(json({ ...currentReport, session_token: token }));
-    }));
+    });
     await context.route('**/api/supplementary?*', guard(async route => {
       bound(route); const url = new URL(route.request().url()), category = url.searchParams.get('category'), detail = url.searchParams.get('detail');
       assert.equal(url.searchParams.get('from'), ''); assert.equal(url.searchParams.get('to'), '', 'Future-calendar maximum scope must retain empty application dates.');
       calls.push({ kind: 'source', category, detail: Boolean(detail) });
-      await route.fulfill(json({ category, fetched_at: '2026-10-28T06:07:08Z', complete: false, coverage: '合成來源沒有獨立總數', entries: [{
+      if (!currentReport.records.length && !detail) {
+        return route.fulfill(json({ category, fetched_at: new Date().toISOString(), complete: true, entries: [] }));
+      }
+      await route.fulfill(json({ category, fetched_at: new Date().toISOString(), complete: false, coverage: '合成來源沒有獨立總數', entries: [{
         date: category === 'calendar_events' ? '2099-01-01' : '2026-01-01', title: detail ? 'SYNTHETIC_FRESH_DETAIL' : `SYNTHETIC_FRESH_${category}`,
         source: 'SYNTHETIC_ONLY', institution: '合成院所', fields: [{ name: '合成欄位', value: '合成原文' }],
         ...(category === 'medicine' && !detail ? { detail_id: 'd'.repeat(48) } : {}),
@@ -97,7 +105,14 @@ export async function runDeviceCacheAcceptance({ createContext, baseURL, evidenc
     const stored = page => page.evaluate(async ({ modulePath, key }) => (await import(modulePath)).inspectDeviceCache(key), { modulePath: MODULE_PATH, key: PROFILE_A });
     page = await context.newPage(); page.setDefaultTimeout(20000);
     await page.goto(baseURL, { waitUntil: 'networkidle' });
-    let panel = page.locator('#device-health-cache'); await open(panel);
+    async function cachePanel(tab) {
+      await tab.getByRole('button', { name: '個人設定', exact: true }).click();
+      const panel = tab.locator('#device-health-cache');
+      await open(panel);
+      return panel;
+    }
+    const records = tab => tab.getByRole('button', { name: '醫療紀錄', exact: true }).click();
+    let panel = await cachePanel(page);
     const consent = panel.getByRole('checkbox'); await consent.waitFor();
     assert.equal(await consent.isChecked(), false);
     assert.equal((await stored(page)).enabled, false, 'Opening verified data must not opt into persistence.');
@@ -112,16 +127,19 @@ export async function runDeviceCacheAcceptance({ createContext, baseURL, evidenc
     const content = await exportDataset(original, snapshot, [{ category: 'medicine', id: 'c'.repeat(48), name: '合成快取附件.txt', content_type: 'text/plain', bytes: originalFile }], categories);
     await page.evaluate(async ({ lease, content, modulePath }) => (await import(modulePath)).saveDeviceCache(lease, content), { lease: enabled.lease, content, modulePath: MODULE_PATH });
     await page.close();
+    const initialReads = calls.filter(call => call.kind === 'automatic').length;
     currentReport = { records: [], fetched_at: '', complete: false, warnings: [] };
     page = await context.newPage(); page.setDefaultTimeout(20000);
     await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
     await bounded(heldRestore.reached.promise);
     await page.getByRole('button', { name: '醫療紀錄', exact: true }).click();
+    await page.getByText('進階：完整取得與原始檔保存', { exact: true }).click();
     assert.equal(await page.getByRole('button', { name: '完整取得並保存原始檔', exact: true }).isDisabled(), true,
       'A pending cache restore must block concurrent source acquisition.');
     heldRestore.release.resolve();
-    panel = page.locator('#device-health-cache'); await open(panel);
-    await panel.getByText('已開啟這位使用者在此裝置保存的資料；本次登入未自動重新拉取全部歷史。', { exact: true }).waitFor();
+    panel = await cachePanel(page);
+    await panel.getByText('已開啟這位使用者在此裝置保存的資料。', { exact: true }).waitFor();
+    assert.equal(calls.filter(call => call.kind === 'automatic').length, initialReads);
     assert.equal(calls.filter(call => call.kind === 'laboratory').length, 0);
     assert.equal(calls.filter(call => call.kind === 'source').length, 0);
     assert.equal(calls.filter(call => call.kind === 'restore').length, 1);
@@ -138,6 +156,7 @@ export async function runDeviceCacheAcceptance({ createContext, baseURL, evidenc
     assert.equal(downloaded.laboratory.records[0].upload_date, raw.upload_date); assert.equal(downloaded.laboratory.records[0].source_name, raw.source_name);
     for (const forbidden of [token, PROFILE_A, 'document_actions', 'e'.repeat(48)]) assert.ok(!JSON.stringify(downloaded).includes(forbidden));
 
+    panel = await cachePanel(page);
     await panel.getByRole('button', { name: '清除舊資料並重新取得全部來源', exact: true }).click();
     await bounded(held.reached.promise);
     assert.equal((await stored(page)).metadata, null, 'Old local payload is gone before the first fresh source request.');
@@ -151,18 +170,21 @@ export async function runDeviceCacheAcceptance({ createContext, baseURL, evidenc
     const after = await stored(page); assert.equal(after.metadata.sources, 2); assert.equal(after.metadata.records, 2);
     assert.deepEqual(new Set(calls.filter(call => call.kind === 'source').map(call => call.category)), new Set(['medicine', 'calendar_events']));
     assert.equal(calls.filter(call => call.kind === 'source' && call.detail).length, 1);
+    await records(page);
     await page.locator('.health-data-event').filter({ hasText: 'SYNTHETIC_FRESH_DETAIL' }).waitFor();
     assert.equal(await page.locator('.health-data-event').filter({ hasText: 'SYNTHETIC_OLD_SOURCE' }).count(), 0);
     await page.screenshot({ path: path.join(evidenceDir, 'synthetic-device-cache-fresh.png') });
 
+    panel = await cachePanel(page);
     const other = await context.newPage(); other.setDefaultTimeout(20000);
     await other.goto(baseURL, { waitUntil: 'networkidle' });
-    await other.getByText('醫療來源已從此裝置快取開啟；檢驗工作區保留目前另行取得的官方資料。各來源保留原始取得時間。需要更新時，請使用「清除舊資料並重新取得全部來源」。', { exact: true }).waitFor();
+    const otherPanel = await cachePanel(other);
+    await otherPanel.getByText('醫療來源已從此裝置快取開啟；檢驗工作區保留目前另行取得的官方資料。各來源保留原始取得時間。需要更新時，請使用「清除舊資料並重新取得全部來源」。', { exact: true }).waitFor();
     await panel.getByRole('button', { name: '清除此使用者快取', exact: true }).click();
-    const otherPanel = other.locator('#device-health-cache'); await open(otherPanel);
     await otherPanel.getByText('本機快取已在另一個分頁清除或重新取得；本頁的舊快取已移除，沒有自動重新建立。', { exact: true }).waitFor();
     await panel.getByText('已清除此使用者的健康快取、保存同意與目前工作區。', { exact: true }).waitFor();
     assert.equal((await stored(other)).enabled, false);
+    await records(other);
     assert.equal(await other.locator('.health-data-event').filter({ hasText: /SYNTHETIC_FRESH_(medicine|calendar_events|DETAIL)/ }).count(), 0);
     assert.equal(await other.locator('.health-data-event').filter({ hasText: 'SYNTHETIC_FRESH_CODE' }).count(), 2,
       'Cross-tab cache revocation retains the separate fresh official laboratory view.');
@@ -176,7 +198,7 @@ export async function runDeviceCacheAcceptance({ createContext, baseURL, evidenc
     await page.getByText('已結束使用階段並清除目前報告。', { exact: true }).waitFor();
     assert.equal((await stored(page)).enabled, true); assert.ok((await stored(page)).metadata, 'Logout retains explicitly consented device data.');
     profile = PROFILE_B; presentOfficial = true;
-    await page.reload({ waitUntil: 'networkidle' }); panel = page.locator('#device-health-cache'); await open(panel);
+    await page.reload({ waitUntil: 'networkidle' }); panel = await cachePanel(page);
     assert.equal(await panel.getByRole('checkbox').isChecked(), false);
     assert.equal(await page.locator('.health-data-event').count(), 0, 'A later verified user must not inherit the prior user\'s saved workspace.');
     await panel.getByRole('button', { name: '清除此裝置所有健康快取', exact: true }).click();

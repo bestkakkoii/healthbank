@@ -1,5 +1,6 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
 import { useEffect, useRef, useState } from 'react';
+import { downloadBlob } from './download';
 import { readableError } from './api';
 import { appendAcquisitionParts, inspectAcquisitionZIP, MAX_RESTORE_PARTS, recoveredAcquisitionDataset, recoveredOriginalBlob,
   restoreAcquisitionOriginals, type AcquisitionRestorePart, type OriginalRestoreProgress, type OriginalRestoreResult } from './acquisition-restore';
@@ -105,9 +106,7 @@ export function CollectionTools({ initial, disabled, onImport, onChange }: {
   function saveOriginal(result: OriginalRestoreResult) {
     const current = selectionRef.current; if (current?.kind !== 'originals') return;
     try {
-      const url = URL.createObjectURL(recoveredOriginalBlob(current, result)), link = document.createElement('a');
-      link.href = url; link.download = result.name; link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      if (!downloadBlob(() => recoveredOriginalBlob(current, result), result.name)) return;
       setMessage('已啟動原始檔另存；瀏覽器管理下載，請自行確認檔案保存成功。大型檔使用原始 ZIP 的範圍，不整包讀入記憶體。');
     } catch (failure) { setError(readableError(failure)); }
   }

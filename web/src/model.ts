@@ -302,15 +302,4 @@ export function toCsv(records: LabRecord[]): string {
   return '\ufeff' + rows.map((row) => row.map(quote).join(',')).join('\r\n');
 }
 
-export function downloadText(text: string, filename: string, mime: string): void {
-  const type = /charset=/i.test(mime) ? mime : `${mime};charset=utf-8`;
-  const bytes = new TextEncoder().encode(text);
-  const url = URL.createObjectURL(new Blob([bytes], { type }));
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-}
+export { downloadText } from './download.ts';

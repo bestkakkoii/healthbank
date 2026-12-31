@@ -38,7 +38,7 @@ jobs:
       HEALTHBANK_TEST_MYSQL_DSN: healthbank_ci:healthbank-test-only@tcp(127.0.0.1:3306)/healthbank_test?parseTime=true
     services:
       mysql:
-        image: mysql:26.10.0@sha256:f51c9c01c16b0eb5d81bb70ab7e7fcb3b96abc6a54114be3a94e8e569cae7815
+        image: mysql:26.10.0.1@sha256:fc2e8fbc84d4faa389a761fa6033df1b4a40b21b4dc50b69eb5c2a8b0ac8adc3
         env:
           MYSQL_DATABASE: healthbank_test
           MYSQL_USER: healthbank_ci
@@ -53,7 +53,7 @@ jobs:
           --health-retries=12
     steps:
       - name: Check out source
-        uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # main, verified 2026-10-27
+        uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # main, verified 2026-12-31
         with:
           persist-credentials: false
       - name: Resolve explicit main-branch release candidate
@@ -68,9 +68,9 @@ jobs:
           fi
           echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # main, verified 2026-10-27
+        uses: actions/setup-node@ebcb37d84df9ac7f6d8499870d7b519060d3c7f1 # main, verified 2026-12-31
         with:
-          node-version: "26.12.1"
+          node-version: "26.15.1"
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Build pinned upstream tools and React packages
@@ -83,7 +83,9 @@ jobs:
       - name: Require zero ESLint errors and warnings
         run: npm --prefix web run lint
       - name: Type-check and compile frontend
-        run: npm --prefix web run build
+        run: |
+          npm --prefix web run build
+          node scripts/build-web.mjs --verify
       - name: Verify frontend data handling
         run: npm --prefix web test
       - name: Verify release provenance and publication guards
@@ -141,7 +143,7 @@ jobs:
           node scripts/browser-acceptance.mjs --binary "$browser_release_dir/healthbank" --evidence "$RUNNER_TEMP/healthbank-browser-evidence"
       - name: Retain synthetic browser and PDF evidence
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # main, verified 2026-10-27
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # main, verified 2026-12-31
         with:
           name: healthbank-synthetic-browser-release
           path: |
@@ -152,7 +154,7 @@ jobs:
           retention-days: 7
       - name: Upload build artifacts for review
         if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # main, verified 2026-10-27
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # main, verified 2026-12-31
         with:
           name: healthbank-${{ inputs.version || github.ref_name }}
           path: |

@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+## v1.0.3-rc.12 — 2026-12-31 (Asia/Taipei)
+
+- Show summary cards before query details on Overview and move phone exports below the cards. Keep advanced acquisition below record browsing, with progress visible until the plan ends. Stack the sidebar copyright and version at large reading sizes.
+
+- Load labs after sign-in and the medicine list when Records opens. Space requests at least 300 ms apart and show the expected wait for full acquisition.
+- Keep the previous report until the new result is confirmed. Reduce session changes when tabs open together or local servers share a host.
+- Preview exported settings before restoring them. Show a retry notice when a download cannot be created.
+- Show welcome content while the app loads, leave more room for content in landscape and let Escape close print preview from inside the frame.
+
+- Split the embedded interface into hashed modules, preload static dependencies and negotiate Brotli or gzip. The service worker caches the static shell for repeat launches and leaves medical requests on the network.
+- Restyle the interface in `web/src/design.css` (`@layer skin`): one inset paper sheet on a tinted ground, hairlines instead of shadows, a single accent, tabular figures and `light-dark()`/`oklch` tokens. The navigation rail follows the reading size, long baseline lists defer off-screen painting, and view changes use view transitions.
+- Add an installable manifest, home-screen icons, a sign-in call to action on the welcome page, a visible sync status and an in-app update prompt.
+- Build and test on Windows: split the config file lock by platform, fix the SQLite path for drive letters and skip the POSIX mode assertion there.
+
 ## v1.0.3-rc.11 — 2026-10-28 (Asia/Taipei)
 
 - Map the complete observed public source inventory, including all 78 supported source categories, into explicit list/detail, date-range, device-day, original-file and preparation contracts. Keep excluded identity administration, source mutations and presentation-only routes visible in the audit; a mapped route is not a claim of available lifetime records for every account.

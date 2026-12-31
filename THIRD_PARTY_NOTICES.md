@@ -4,25 +4,25 @@ Copyright (c) 2026 bestkakkoii llc. for the Healthbank application. Third-party 
 
 ## Runtime components
 
-Go standard library/runtime license and patents are under `licenses/go/`. React, React DOM and Scheduler use the React MIT license under `licenses/react/` and within the vendored npm archives. Their upstream source is https://github.com/facebook/react/tree/e9df86ca6991b779ee50bc744ad8bbdeefa9bae6.
+Go standard library/runtime license and patents are under `licenses/go/`. React, React DOM and Scheduler use the React MIT license under `licenses/react/` and within the vendored npm archives. Their upstream source is https://github.com/facebook/react/tree/599f5cd016e136d27f191af4312be13d20284397.
 
 The Go runtime dependencies below are unmodified. Complete license texts are bundled at the listed locations. Source is available at each named module repository and the exact versions recorded in `go.mod`, `go.sum` and `dependencies.lock.json`.
 
 | Module | Version | License files |
 | --- | --- | --- |
 | filippo.io/edwards25519 | v1.2.0 | `licenses/filippo.io__edwards25519/LICENSE` |
-| github.com/dustin/go-humanize | v1.1.1-0.20261013172158-f5b54ae13923 | `licenses/github.com__dustin__go-humanize/LICENSE` |
-| github.com/go-sql-driver/mysql | v1.10.2-0.20261027070611-c9e0863414a0 | `licenses/github.com__go-sql-driver__mysql/AUTHORS`, `licenses/github.com__go-sql-driver__mysql/LICENSE` |
+| github.com/dustin/go-humanize | v1.1.1-0.20261211012931-40bf541cde25 | `licenses/github.com__dustin__go-humanize/LICENSE` |
+| github.com/go-sql-driver/mysql | v1.11.1-0.20261225133049-ecd0b6f093c6 | `licenses/github.com__go-sql-driver__mysql/AUTHORS`, `licenses/github.com__go-sql-driver__mysql/LICENSE` |
 | github.com/google/uuid | v1.6.1-0.20241114170450-2d3c2a9cc518 | `licenses/github.com__google__uuid/LICENSE` |
 | github.com/remyoudompheng/bigfft | v0.0.0-20230129092748-24d4a6f8daec | `licenses/github.com__remyoudompheng__bigfft/LICENSE` |
-| golang.org/x/net | v0.62.0 | `licenses/golang.org__x__net/LICENSE` |
-| golang.org/x/sys | v0.49.1-0.20261026092948-908ab5927565 | `licenses/golang.org__x__sys/LICENSE` |
-| modernc.org/libc | v1.79.2-0.20261026191927-bc04fe32d833 | `licenses/modernc.org__libc/AUTHORS`, `licenses/modernc.org__libc/LICENSE-3RD-PARTY.md`, `licenses/modernc.org__libc/LICENSE` |
+| golang.org/x/net | v0.65.1-0.20261231003945-7da33bd95475 | `licenses/golang.org__x__net/LICENSE` |
+| golang.org/x/sys | v0.51.1-0.20261222180422-cbc2f6131de5 | `licenses/golang.org__x__sys/LICENSE` |
+| modernc.org/libc | v1.83.7-0.20261228171512-92092e1be85f | `licenses/modernc.org__libc/AUTHORS`, `licenses/modernc.org__libc/LICENSE-3RD-PARTY.md`, `licenses/modernc.org__libc/LICENSE` |
 | modernc.org/mathutil | v1.7.1 | `licenses/modernc.org__mathutil/AUTHORS`, `licenses/modernc.org__mathutil/LICENSE` |
-| modernc.org/memory | v1.12.1 | `licenses/modernc.org__memory/AUTHORS`, `licenses/modernc.org__memory/LICENSE-GO`, `licenses/modernc.org__memory/LICENSE-MMAP-GO`, `licenses/modernc.org__memory/LICENSE`, `licenses/modernc.org__memory/LICENSE-LOGO` |
-| modernc.org/sqlite | v1.61.1-0.20261026192429-e6990422658b | `licenses/modernc.org__sqlite/AUTHORS`, `licenses/modernc.org__sqlite/LICENSE-3RD-PARTY.md`, `licenses/modernc.org__sqlite/LICENSE-SQLITE_VEC`, `licenses/modernc.org__sqlite/LICENSE-SQLITE`, `licenses/modernc.org__sqlite/LICENSE` |
+| modernc.org/memory | v1.13.2 | `licenses/modernc.org__memory/AUTHORS`, `licenses/modernc.org__memory/LICENSE-GO`, `licenses/modernc.org__memory/LICENSE-MMAP-GO`, `licenses/modernc.org__memory/LICENSE`, `licenses/modernc.org__memory/LICENSE-LOGO` |
+| modernc.org/sqlite | v1.64.1-0.20261230205026-e9e33df6bb5c | `licenses/modernc.org__sqlite/AUTHORS`, `licenses/modernc.org__sqlite/LICENSE-3RD-PARTY.md`, `licenses/modernc.org__sqlite/LICENSE-SQLITE_VEC`, `licenses/modernc.org__sqlite/LICENSE-SQLITE`, `licenses/modernc.org__sqlite/LICENSE` |
 
-The MySQL driver is licensed under MPL-2.0. Its unmodified covered source is available at https://github.com/go-sql-driver/mysql/tree/c9e0863414a0e47bd708fcbc93d4adc611d15a5e. The application does not alter those covered files.
+The MySQL driver is licensed under MPL-2.0. Its unmodified covered source is available at https://github.com/go-sql-driver/mysql/tree/ecd0b6f093c6713588a52e27eae1216098146ed5. The application does not alter those covered files.
 
 ## Build-time types and tools
 
@@ -32,8 +32,8 @@ ESLint and @eslint/js are included as unmodified source npm archives under `web/
 
 ## Browser and PDF verification tools
 
-Playwright and playwright-core **1.64.1** are unmodified Apache-2.0 test-only npm
-packages from https://github.com/microsoft/playwright/tree/cfe490d941f992655948eee8fd4fd94e1c4234bf.
+Playwright and playwright-core **1.66.1** are unmodified Apache-2.0 test-only npm
+packages from https://github.com/microsoft/playwright/tree/4222ebe7f99e30789ee65f29b14ac9f29f7ff9bd.
 Their locked package distributions include their upstream license and notices.
 The matching Chromium Headless Shell is downloaded from Google's official Chrome
 for Testing distribution; the archive's upstream notices remain in the isolated

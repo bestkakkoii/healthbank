@@ -3,19 +3,44 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#f5f7f7" />
+    <meta name="theme-color" content="#f3f3f4" />
     <meta
       name="description"
       content="健康映覽 — 以年度比較、長期趨勢與個人基準，清楚整理健康存摺檢驗資料。© bestkakkoii llc."
     />
     <meta name="color-scheme" content="light dark" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="健康映覽" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="format-detection" content="telephone=no" />
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
     <title>健康映覽 · bestkakkoii llc.</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="app-shell" aria-busy="true">
+    <div class="main-shell">
+      <header class="topbar"><b role="status">正在開啟健康工作站…</b></header>
+      <main class="main-content">
+        <div class="page-heading">
+          <div>
+            <span class="eyebrow workspace-eyebrow">健康映覽 · 醫療資料工作區</span>
+            <h1>檢驗總覽<span class="title-dot">.</span></h1>
+            <p>將每一次檢驗，放回完整的時間脈絡。</p>
+          </div>
+          <div class="heading-actions" aria-hidden="true">
+            <div class="sync-status"><span class="sync-status-text"><b>正在確認使用階段…</b></span></div>
+          </div>
+        </div>
+        <section class="welcome-panel">
+          <div class="welcome-copy"><span class="section-kicker">一眼看懂，長期追蹤</span><h2>您的檢驗紀錄，<br/>值得更清楚的呈現。</h2><p>登入一次，資料會自動取得並整理成年度比較、個別趨勢與個人化參考基準，之後開啟就能直接看。</p></div>
+        </section>
+      </main>
+    </div>
+  </div></div>
     <noscript
       >此工作站需要啟用 JavaScript，才能登入健康存摺與整理檢驗結果。© bestkakkoii llc. · MIT License.</noscript
     >

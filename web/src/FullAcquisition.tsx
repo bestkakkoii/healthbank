@@ -67,6 +67,7 @@ export function FullAcquisition({ catalog, selectedCategories, includeLaboratory
   onBusyChange: (value: boolean) => void;
   onSessionExpired: () => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null);
   const planRef = useRef<Plan | null>(null);
   const [requestPreparation, setRequestPreparation] = useState(true);
@@ -486,10 +487,16 @@ export function FullAcquisition({ catalog, selectedCategories, includeLaboratory
   const retryableCount = bundle ? retryableOriginals(bundle.projection.files, savedOriginals).length : 0;
   const downloadDisabled = busy || disabled || !packageInfo || packageInfo.state !== 'ready' || externalRequired && !externalSaved ||
     receipt?.state !== undefined && receipt.state !== 'ready';
-  return <section className="health-data-full-acquisition" aria-label="完整取得與原始檔保存" aria-busy={busy}>
+  const activePlan = busy || plan !== null;
+  return <details className="advanced-acquisition" open={activePlan || expanded} onToggle={event => setExpanded(event.currentTarget.open)}>
+    <summary aria-disabled={activePlan} onClick={event => { if (activePlan) event.preventDefault(); }}>
+      進階：完整取得與原始檔保存
+    </summary>
+    <section className="health-data-full-acquisition" aria-label="完整取得與原始檔保存" aria-busy={busy}>
     <h3>完整取得與原始檔保存</h3>
     {!plan ? <>
       <p>取得所選來源的全部可查清單、巢狀明細及檢驗，將可下載的原始檔集中成 ZIP。來源的實際期間、未取得及失敗項目會保留在索引中。</p>
+      <p className="helper-text">逐筆連線，每次至少間隔 0.3 秒。所選清單估計需 {Math.ceil(Math.max(0, selectedCategories.length + Number(includeLaboratory) - 1) * 0.3)} 秒以上，明細數量須先取得清單才知道。每 1,000 筆明細另需約 5 分鐘以上，另計網路與產製時間。可隨時停止後接續。</p>
       <label className="checkbox-label"><input type="checkbox" checked={requestPreparation} disabled={disabled} onChange={event => setRequestPreparation(event.target.checked)} />一併要求官方產製尚未就緒的 JPEG、DICOM 與原始匯出檔</label>
       <p className="helper-text">按下開始即要求本次所選的產製操作，每項送出一次；結果不明時保留待確認狀態。可展開來源選項調整範圍。</p>
       <button type="button" className="button primary" disabled={disabled} onClick={start}>完整取得並保存原始檔</button>
@@ -513,7 +520,7 @@ export function FullAcquisition({ catalog, selectedCategories, includeLaboratory
         <details><summary>檔案內容與取得限制</summary><p className="helper-text">每部分最多 1,000 個附件、8 GiB 原始內容及 30 分鐘；超過或失敗均寫入 manifest.json。ZIP 內含資料 JSON、逐檔 SHA-256 與實際結果。原始附件逐檔串流下載。</p></details>
         {externalRequired && <>
           <p>完整資料 JSON 將獨立保存（{Math.ceil(bundle.dataset.size / 1024 / 1024)} MiB），每個 ZIP 明確記錄其 SHA-256，不會宣稱已內含。</p>
-          <button type="button" className="button secondary" disabled={busy} onClick={() => { downloadText(bundle.projection.content, bundle.dataset.name, 'application/json;charset=utf-8'); setExternalDownloaded(true); }}>下載完整資料 JSON</button>
+          <button type="button" className="button secondary" disabled={busy} onClick={() => { if (downloadText(bundle.projection.content, bundle.dataset.name, 'application/json;charset=utf-8')) setExternalDownloaded(true); }}>下載完整資料 JSON</button>
           <label className="checkbox-label"><input type="checkbox" disabled={!externalDownloaded || busy} checked={externalSaved} onChange={event => setExternalSaved(event.target.checked)} />我已確認完整資料 JSON 已保存，會與原始檔包一起保留</label>
         </>}
         {!packageInfo && !allSaved && <button type="button" className="button secondary" disabled={disabled || busy || externalRequired && !externalSaved} onClick={() => { void prepareCurrentPart(); }}>準備第 {part} 部分原始檔包</button>}
@@ -537,5 +544,6 @@ export function FullAcquisition({ catalog, selectedCategories, includeLaboratory
     </>}
     {message && <p role="status">{message}</p>}
     {error && <p className="error-text" role="alert">{error}</p>}
-  </section>;
+    </section>
+  </details>;
 }

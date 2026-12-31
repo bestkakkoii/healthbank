@@ -1,9 +1,11 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Icon } from './ui';
 import { api, ApiError, isSessionInvalidation, readableError, type SupplementReport, type ReportResponse, type SessionMode, type DataFieldTerm } from './api';
 import { useAnalysis } from './AnalysisContext';
 import { MedicineTimeline } from './MedicineTimeline';
-import { dateLabel, downloadText, isObject } from './model';
+import { downloadBytes, downloadText } from './download';
+import { dateLabel, isObject } from './model';
 import { supplementReportJSON, UNKNOWN_DATASET_PRODUCER, type DatasetProducer } from './health-dataset';
 import { AcquisitionBatches } from './AcquisitionBatches';
 import { FullAcquisition } from './FullAcquisition';
@@ -48,13 +50,6 @@ function attachmentURL(category: string, id: string): string {
   return `/api/documents?${new URLSearchParams({ category, id })}`;
 }
 
-function downloadBytes(bytes: Uint8Array, name: string, type: string) {
-  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type }));
-  const link = document.createElement('a');
-  link.href = url; link.download = name; link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 export function SupplementaryData({ authenticated, onSessionExpired, initialDataset, onDatasetChange,
   catalog = DEFAULT_DATA_CATEGORIES, fieldTerms = [], onAttachmentDownloaded, archivedAttachments = {}, onFetchLaboratory, onBusyChange,
   datasetProducer = UNKNOWN_DATASET_PRODUCER, onBatchActiveChange, onBeginBatch,
@@ -81,8 +76,11 @@ export function SupplementaryData({ authenticated, onSessionExpired, initialData
   sessionMode?: SessionMode;
   onOpenTrends?: (date: string) => void;
 }) {
-  const [snapshot, setSnapshot] = useState<HealthDataSnapshot>(() => initialDataset ?? emptyHealthData());
+  const [localSnapshot, setSnapshot] = useState<HealthDataSnapshot>(() => initialDataset ?? emptyHealthData());
+  // The records view remains mounted while other views refresh the workspace.
+  const snapshot = onDatasetChange && initialDataset ? initialDataset : localSnapshot;
   const snapshotRef = useRef(snapshot);
+  useLayoutEffect(() => { snapshotRef.current = snapshot; }, [snapshot]);
   const [busy, setBusy] = useState(false);
   const [batchActive, setBatchActive] = useState(false);
   const [fullActive, setFullActive] = useState(false);
@@ -276,7 +274,7 @@ export function SupplementaryData({ authenticated, onSessionExpired, initialData
       const sourceName = /(?:^|;)\s*filename="?([A-Za-z0-9._-]{1,160})"?(?:;|$)/i.exec(response.headers.get('content-disposition') ?? '')?.[1];
       const name = sourceName ?? attachment.name;
       onAttachmentDownloaded?.({ category: event.category, id: attachment.id, name, content_type: contentType, bytes });
-      downloadBytes(bytes, name, contentType);
+      if (!downloadBytes(bytes, name, contentType)) return;
       const warning = response.headers.get('X-Healthbank-Document-Warning')?.includes('official_temporary_cleanup_unconfirmed');
       setMessage(`附件已讀取並啟動下載；可在完整資料包中一併保存。${warning ? ' 官方暫存檔清除結果尚未確認，原始檔的保留仍由官方管理。' : ''}`);
     } catch (failure) { if (!aborted(current.signal)) setError(readableError(failure)); }
@@ -327,13 +325,10 @@ export function SupplementaryData({ authenticated, onSessionExpired, initialData
 
   return <section className="panel analysis-tools supplementary health-data-workspace" aria-label="醫療資料工作區">
     <header><h2>查找醫療紀錄</h2></header>
-    {authenticated && <FullAcquisition catalog={catalog} selectedCategories={selectedCategories} includeLaboratory={includeLaboratory}
-      producer={datasetProducer} disabled={disabled || batchActive || busy && !fullActive} getSnapshot={() => snapshotRef.current}
-      fetchLaboratory={onFetchLaboratory} classifyFailure={classifyFailure} onPublish={publish} onBegin={onBeginBatch} onBusyChange={markBusy} onSessionExpired={expire}
-      onActiveChange={active => {
-        setFullActive(active); onBatchActiveChange?.(active);
-        if (active) { setProgress(null); setMessage(''); setError(''); }
-      }} />}
+    <button className="button primary" type="button" onClick={() => {
+      recordsHeading.current?.focus({ preventScroll: true });
+      recordsHeading.current?.scrollIntoView({ block: 'start' });
+    }}>瀏覽已取得紀錄</button>
     {authenticated && <div className="health-data-actions">
       <button className="button secondary" type="button" disabled={acquisitionDisabled} onClick={() => { void run('refresh', selectedCategories, { from: '', to: '' }, includeLaboratory); }}>{allSourcesSelected ? '取得全部清單與明細' : '取得所選來源的全部年度清單與明細'}</button>
       {(queried > 0 || labFailed) && <button className="button secondary" type="button" disabled={acquisitionDisabled} onClick={() => { void run('resume', selectedCategories, snapshot.query, includeLaboratory && labFailed); }}>接續未完成項目</button>}
@@ -435,10 +430,17 @@ export function SupplementaryData({ authenticated, onSessionExpired, initialData
       {pagination('bottom')}
       {filtered.length === 0 && <p>{events.length ? '目前顯示條件沒有符合的紀錄，可清除篩選查看。' : '尚未取得可顯示的紀錄。請登入取得，或匯入先前下載的完整資料包。'}</p>}
     </section>
+    {authenticated && <FullAcquisition catalog={catalog} selectedCategories={selectedCategories} includeLaboratory={includeLaboratory}
+      producer={datasetProducer} disabled={disabled || batchActive || busy && !fullActive} getSnapshot={() => snapshotRef.current}
+      fetchLaboratory={onFetchLaboratory} classifyFailure={classifyFailure} onPublish={publish} onBegin={onBeginBatch} onBusyChange={markBusy} onSessionExpired={expire}
+      onActiveChange={active => {
+        setFullActive(active); onBatchActiveChange?.(active);
+        if (active) { setProgress(null); setMessage(''); setError(''); }
+      }} />}
   </section>;
 }
 
-export function CoverageSummary({ report, mode = 'anonymous' }: { report: ReportResponse; mode?: SessionMode }) {
+export function CoverageSummary({ report, mode = 'anonymous', children }: { report: ReportResponse; mode?: SessionMode; children?: ReactNode }) {
   const coverage = laboratoryCoverageStatus(report, mode);
   const counts = new Map<string, number>();
   let earliest = '', latest = '', unknown = 0;
@@ -449,7 +451,14 @@ export function CoverageSummary({ report, mode = 'anonymous' }: { report: Report
     if (!latest || record.exam_date > latest) latest = record.exam_date;
   }
   if (!report.records.length) return null;
-  return <details className="panel analysis-tools"><summary>資料範圍</summary>
+  const warning = coverage.kind !== 'matched' || report.warnings.length > 0;
+  return <details className={children ? 'panel compact-disclosure report-coverage' : 'panel analysis-tools'}>
+    <summary>{children ? <>
+      {warning && <Icon name="alert" size={18} />}
+      本次取得 {report.records.length} 筆 · 查詢範圍與完整性說明
+      {coverage.difference !== null && coverage.difference !== 0 && <strong className="error-text">筆數不一致</strong>}
+    </> : '資料範圍'}</summary>
+    {children}
     <p>已取得：{dateLabel(earliest)} — {dateLabel(latest)} · {report.records.length} 筆。</p>
     <p className={coverage.kind === 'mismatch' ? 'error-text' : undefined}>{coverage.summary}</p>
     <p>{[...counts.entries()].toSorted(([a], [b]) => b.localeCompare(a)).map(([year, count]) => `${year}年：${count}筆`).join('；')}{unknown ? `；日期不明：${unknown}筆` : ''}</p>

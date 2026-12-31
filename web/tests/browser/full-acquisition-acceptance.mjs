@@ -1,4 +1,5 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
+import { stagedLaboratory } from './staged-laboratory.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -100,8 +101,9 @@ export async function runFullAcquisitionAcceptance({ createContext, baseURL, evi
         await route.fulfill({ response, json: presentOfficial ? { ...value, mode: 'official', authenticated: true } : value });
       }));
       await page.route('**/api/data/catalog', route => route.fulfill(json({ categories })));
-      await page.route('**/api/reports?*', guard(async route => {
-        bound(route); const url = new URL(route.request().url());
+      await stagedLaboratory(page, guard, () => token, async (route, url) => {
+      if (!url.searchParams.has('from')) return route.fulfill(json({ ...imported.report, session_token: token }));
+        bound(route);
         assert.equal(url.searchParams.get('from'), ''); assert.equal(url.searchParams.get('to'), '');
         calls.push({ kind: 'laboratory', phase });
         const response = json({ ...imported.report, session_token: token, records: [{ ...template, source: 'SYNTHETIC_FULL_LAB' }],
@@ -113,7 +115,7 @@ export async function runFullAcquisitionAcceptance({ createContext, baseURL, evi
           return;
         }
         await route.fulfill(response);
-      }));
+      });
       await page.route('**/api/supplementary?*', guard(async route => {
         bound(route); const url = new URL(route.request().url()), category = url.searchParams.get('category'), detail = url.searchParams.get('detail');
         assert.equal(url.searchParams.get('from'), ''); assert.equal(url.searchParams.get('to'), '');
@@ -223,6 +225,7 @@ export async function runFullAcquisitionAcceptance({ createContext, baseURL, evi
       };
       await page.goto(baseURL, { waitUntil: 'networkidle' });
       await page.getByRole('button', { name: '醫療紀錄', exact: true }).click();
+      await page.getByText('進階：完整取得與原始檔保存', { exact: true }).click();
       const full = page.getByRole('region', { name: '完整取得與原始檔保存', exact: true });
       await full.getByRole('button', { name: '完整取得並保存原始檔', exact: true }).click();
       const zip = full.getByRole('link', { name: '下載第 1／1 部分 ZIP', exact: true });

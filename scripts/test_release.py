@@ -39,6 +39,12 @@ def write_fixture(root: Path, name: str, content: str) -> Path:
 
 
 class ReleaseArchiveTests(unittest.TestCase):
+    def test_frontend_source_boundary(self) -> None:
+        root = Path("repo")
+        for name in ("web/src/service-worker.ts", "web/src/pwa.ts", "web/public/manifest.webmanifest", "web/public/icons/app.png"):
+            self.assertTrue(release.source_allowed(root / name, root))
+        self.assertFalse(release.source_allowed(root / "internal/webui/dist/assets/main-HASH.js.br", root))
+
     def test_binary_roots_and_existing_data(self) -> None:
         for arch in ("amd64", "arm64"):
             with self.subTest(arch=arch), tempfile.TemporaryDirectory() as temporary:
@@ -68,7 +74,8 @@ class ReleaseArchiveTests(unittest.TestCase):
                     self.assertEqual(archive.getmember("healthbank").mode, 0o755)
                     archive.extractall(installed, filter="data")
                 self.assertEqual((installed / "healthbank").read_text(), "synthetic executable\n")
-                self.assertEqual((installed / "healthbank").stat().st_mode & 0o777, 0o755)
+                if os.name != "nt":  # Windows extraction has no POSIX execute bits.
+                    self.assertEqual((installed / "healthbank").stat().st_mode & 0o777, 0o755)
                 self.assertFalse((installed / root.name).exists())
                 self.assertEqual(preserved.read_text(), "existing synthetic data\n")
                 self.assertEqual(identity.read_text(), "existing synthetic key\n")
@@ -145,6 +152,8 @@ class ReleaseArchiveTests(unittest.TestCase):
                     elif special == "file":
                         (root / "LICENSE").symlink_to(outside)
                     else:
+                        if os.name == "nt":
+                            self.skipTest("Windows has no POSIX FIFO filesystem nodes")
                         os.mkfifo(root / "LICENSE")
                     destination = base / "output.tar.gz"
                     result = subprocess.run(

@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -110,7 +111,8 @@ func TestPersistenceAndSQLiteConfiguration(t *testing.T) {
 		t.Fatalf("timeout=%d error=%v", timeout, err)
 	}
 	info, err := os.Stat(path)
-	if err != nil || info.Mode().Perm() != 0o600 {
+	// Windows reports ACL-backed files as 0666; POSIX modes are only checked elsewhere.
+	if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) {
 		t.Fatalf("new database permissions: %v, %v", info, err)
 	}
 	if err := s.Close(); err != nil {

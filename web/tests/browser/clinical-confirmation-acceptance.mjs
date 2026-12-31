@@ -1,4 +1,5 @@
 // Copyright (c) 2026 bestkakkoii llc. SPDX-License-Identifier: MIT
+import { stagedLaboratory } from './staged-laboratory.mjs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 
@@ -39,11 +40,13 @@ export async function runClinicalConfirmationAcceptance({ createContext, baseURL
       assert.equal(input.scope, 'cache_only', 'Cache initialization must not clear the fresh source report.');
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'cleared' }) });
     }));
-    await context.route('**/api/reports?*', guard(async route => {
+    let confirmed = false;
+    await stagedLaboratory(context, guard, () => token, async route => {
+      if (!confirmed) return route.fulfill({ json: report(first) });
       assert.ok(route.request().headers()['x-csrf-token'] === token, 'Refresh must not rotate or replace the synthetic session.');
       refreshes++;
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(report(replacement)) });
-    }));
+    });
     await page.goto(baseURL, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: '年度比較', exact: true }).click();
     const clinical = page.locator('.clinical-comparison');
@@ -59,8 +62,9 @@ export async function runClinicalConfirmationAcceptance({ createContext, baseURL
     assert.match(await estimated.textContent(), /情境 eGFR 約/);
     await clinical.evaluate(element => { element.dataset.syntheticConfirmationInstance = 'same-mounted-instance'; });
 
-    const response = page.waitForResponse(value => new URL(value.url()).pathname === '/api/reports');
-    await page.getByRole('button', { name: '取得全部歷史檢驗', exact: true }).click();
+    confirmed = true;
+    const response = page.waitForResponse(value => new URL(value.url()).pathname === '/api/reports/commit');
+    await page.getByRole('button', { name: '立即更新', exact: true }).click();
     assert.ok((await response).ok());
     await clinical.getByText(`原始結果：${replacement.result} mg/dL`, { exact: false }).waitFor();
     assert.equal(await clinical.evaluate(element => element.dataset.syntheticConfirmationInstance), 'same-mounted-instance', 'The comparison component must remain mounted for this regression.');

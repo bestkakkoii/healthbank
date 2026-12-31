@@ -1,0 +1,547 @@
+/* Copyright (c) 2026 bestkakkoii llc. */
+/* SPDX-License-Identifier: MIT */
+
+/*
+ * Skin layer. Tokens live in styles.css; this file states how the shell and the
+ * shared primitives look. Structure follows Arke (a tinted ground carrying one
+ * inset paper sheet, hairlines instead of shadows, elevation only on overlays);
+ * numbers and selection follow Argus (large tabular figures, a fixed colour per
+ * meaning, an accent bar on the selected row). Sizes stay in rem so the reading
+ * scale up to 200% keeps working, and touch targets stay at 44px or more.
+ */
+@layer skin {
+  body {
+    background: var(--bg);
+  }
+
+  /* Shell: ground, rail and paper sheet. */
+  .sidebar {
+    border-inline-end: 0;
+    background: transparent;
+  }
+  .main-shell {
+    margin-block: 8px;
+    margin-inline-end: 8px;
+    min-block-size: calc(100dvb - 16px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-dialog);
+    background: var(--surface);
+  }
+  .topbar {
+    background: transparent;
+    border-start-start-radius: inherit;
+    border-start-end-radius: inherit;
+  }
+  .brand-mark {
+    border-radius: 10px;
+  }
+  .brand b {
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+  .workspace-label {
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
+  .nav-item {
+    position: relative;
+    border: 0;
+    border-radius: var(--radius-control);
+    font-weight: 500;
+    transition: background-color var(--motion-fast) linear;
+
+    &:hover {
+      background: color-mix(in oklch, var(--ink) 6%, transparent);
+    }
+    &.active {
+      background: color-mix(in oklch, var(--accent) 14%, transparent);
+      color: var(--ink);
+      font-weight: 600;
+      box-shadow: none;
+
+      &::before {
+        content: '';
+        position: absolute;
+        inset-inline-start: 0;
+        inset-block: calc(50% - 0.55rem);
+        inline-size: 3px;
+        border-radius: 2px;
+        background: var(--accent);
+      }
+      & svg {
+        color: var(--accent);
+      }
+    }
+  }
+  .nav-active-dot,
+  .title-dot {
+    display: none;
+  }
+  .session-card {
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+  }
+  .status-dot.connected {
+    background: var(--level-1);
+    box-shadow: 0 0 0 3px var(--level-1-bg);
+  }
+
+  /* Page heading. */
+  .eyebrow {
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--ink-muted);
+  }
+  .page-heading h1 {
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  h1,
+  h2 {
+    letter-spacing: -0.01em;
+  }
+
+  /* Controls. */
+  input,
+  select,
+  textarea {
+    border-radius: var(--radius-control);
+    transition: border-color var(--motion) linear;
+  }
+  .button {
+    border-radius: var(--radius-control);
+    font-weight: 550;
+    transition:
+      background-color var(--motion) linear,
+      border-color var(--motion) linear,
+      translate var(--motion-fast) var(--ease-out);
+
+    &:active:not(:disabled) {
+      translate: 0 1px;
+    }
+  }
+  .button.secondary {
+    border-block-end-color: color-mix(in oklch, var(--border-strong) 80%, var(--ink));
+  }
+  .icon-button,
+  .filter-chip,
+  .comparison-scroll-button {
+    border-radius: var(--radius-control);
+  }
+  .text-button {
+    font-weight: 550;
+  }
+  .segmented-control {
+    border-radius: var(--radius-control);
+
+    & button {
+      border-radius: 4px;
+      font-weight: 500;
+    }
+    & button.selected {
+      color: var(--ink);
+      font-weight: 600;
+      box-shadow: inset 0 -2px 0 var(--accent);
+    }
+  }
+
+  /* Surfaces: hairline regions on the sheet, no resting shadows. */
+  .panel,
+  .date-range-panel,
+  .welcome-panel {
+    border-radius: var(--radius-panel);
+    box-shadow: none;
+  }
+  .panel-heading h2 {
+    font-weight: 600;
+  }
+  /* Plain (non-disclosure) tool panels get the same rhythm as headed panels. */
+  div.analysis-tools,
+  section.analysis-tools {
+    padding: 20px 22px;
+
+    & > h2,
+    & > header > h2 {
+      margin-block: 0 0.4rem;
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+    & > p {
+      margin-block: 0 0.8rem;
+      font-size: max(14px, 0.8rem);
+      color: var(--ink-muted);
+      text-wrap: pretty;
+    }
+  }
+  /* Long lists paint only what is near the viewport. */
+  .configuration-row {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 290px;
+  }
+  .panel > .helper-text {
+    padding-inline: 22px;
+  }
+  .font-choices > button {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 4px;
+
+    & > span {
+      white-space: nowrap;
+    }
+  }
+  details:is(.compact-disclosure, .analysis-tools) > summary {
+    font-weight: 600;
+  }
+  .notice,
+  .demo-banner,
+  .busy-strip,
+  .favorite-card {
+    border-radius: var(--radius-control);
+  }
+  .level-badge {
+    border-radius: 4px;
+  }
+
+  /* Metric cards: label, one large figure, one line of context. */
+  .summary-card {
+    border-radius: var(--radius-panel);
+    box-shadow: none;
+
+    & > strong {
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    &.attention-card {
+      border-block-start: 1px solid var(--border);
+      box-shadow: inset 3px 0 0 var(--level-4);
+    }
+  }
+  .summary-label {
+    font-weight: 500;
+  }
+  .attention-row,
+  .coverage-year {
+    transition: background-color var(--motion-fast) linear;
+  }
+  .attention-name b,
+  .favorite-card-title b {
+    font-weight: 600;
+  }
+  .comparison-table thead th {
+    font-weight: 600;
+  }
+  .welcome-copy h2 {
+    font-weight: 600;
+    line-height: 1.4;
+    text-wrap: balance;
+  }
+  .welcome-illustration {
+    transform: none;
+    border-color: var(--border);
+    border-radius: var(--radius-panel);
+    background: var(--surface-soft);
+    box-shadow: none;
+  }
+  .page-heading p,
+  .welcome-copy > p,
+  .quiet-empty p {
+    text-wrap: pretty;
+  }
+
+  /*
+   * Freshness status. The application acquires data without being asked, so this
+   * is the one place that says whether the screen is current; colour is always
+   * paired with an icon and words.
+   */
+  .sync-status {
+    --sync: var(--ink-muted);
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-block-size: max(48px, 2.67rem);
+    max-inline-size: 100%;
+    padding: 0.2rem 0.3rem 0.2rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--surface-soft);
+    overflow: clip;
+
+    &[data-phase='fresh'] {
+      --sync: var(--level-1);
+    }
+    &[data-phase='syncing'],
+    &[data-phase='restoring'] {
+      --sync: var(--accent);
+    }
+    &[data-phase='stale'],
+    &[data-phase='offline'] {
+      --sync: var(--level-2);
+    }
+    &[data-phase='failed'] {
+      --sync: var(--level-4);
+      border-color: color-mix(in oklch, var(--level-4) 40%, var(--border));
+    }
+    & .sync-status-action {
+      flex: none;
+      min-block-size: max(44px, 2.4rem);
+      padding: 0.3rem 0.65rem;
+    }
+  }
+  .sync-status-mark {
+    display: grid;
+    place-items: center;
+    flex: none;
+    color: var(--sync);
+  }
+  .sync-status-text {
+    display: grid;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    line-height: 1.35;
+
+    & b {
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    & small {
+      font-size: max(14px, 0.72rem);
+      color: var(--ink-muted);
+    }
+  }
+  .sync-status-progress {
+    position: absolute;
+    inset: auto 0 0;
+    inline-size: 100%;
+    block-size: 3px;
+    appearance: none;
+    border: 0;
+    background: transparent;
+
+    &::-webkit-progress-bar {
+      background: transparent;
+    }
+    &::-webkit-progress-value {
+      background: var(--accent);
+      transition: inline-size var(--motion-slow) var(--ease-move);
+    }
+    &::-moz-progress-bar {
+      background: var(--accent);
+    }
+  }
+
+  /* Overlays are the only elevated surfaces. */
+  .modal {
+    border-radius: var(--radius-dialog);
+    box-shadow: var(--shadow-overlay);
+    transition:
+      opacity var(--motion-slow) var(--ease-out),
+      translate var(--motion-slow) var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 8px;
+    }
+    &::backdrop {
+      background: oklch(0% 0 0 / 0.42);
+      backdrop-filter: none;
+    }
+  }
+  .toast {
+    border-radius: var(--radius-control);
+    box-shadow: var(--shadow-overlay);
+    transition:
+      opacity var(--motion-slow) var(--ease-out),
+      translate var(--motion-slow) var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 8px;
+    }
+  }
+
+  /* The rail follows the reading size, so large type keeps whole labels on one line. */
+  @media not ((max-width: 780px) or ((max-height: 32rem) and (max-width: 70rem))) {
+    :root {
+      --rail: clamp(198px, 13.6rem, 26vw);
+    }
+    .sidebar {
+      inline-size: var(--rail);
+    }
+    .main-shell {
+      margin-inline-start: var(--rail);
+    }
+  }
+  .nav-item {
+    white-space: nowrap;
+
+    & svg {
+      flex: none;
+      inline-size: max(20px, 1.15em);
+      block-size: max(20px, 1.15em);
+    }
+  }
+  .demo-banner {
+    flex-wrap: wrap;
+
+    & > svg {
+      flex: none;
+    }
+    & > div {
+      flex: 1 1 14rem;
+    }
+    & .text-button {
+      white-space: nowrap;
+    }
+  }
+
+  /* Phones, small tablets and short landscape windows: the sheet is the page. */
+  @media (max-width: 780px), (max-height: 32rem) and (max-width: 70rem) {
+    .main-shell {
+      margin: 0;
+      min-block-size: 100dvb;
+      border: 0;
+      border-radius: 0;
+    }
+    .topbar {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 25;
+      background: var(--surface);
+    }
+    .mobile-nav {
+      box-shadow: none;
+
+      & button {
+        position: relative;
+        border-radius: var(--radius-control);
+        font-weight: 500;
+      }
+      & button.active {
+        background: transparent;
+        color: var(--accent);
+        font-weight: 600;
+
+        &::before {
+          content: '';
+          position: absolute;
+          inset-block-start: -0.35rem;
+          inset-inline: calc(50% - 1rem);
+          block-size: 3px;
+          border-radius: 2px;
+          background: var(--accent);
+        }
+      }
+    }
+    .sync-status {
+      flex: 1 1 100%;
+      order: -1;
+    }
+    .favorite-empty {
+      flex-wrap: wrap;
+
+      & > div {
+        flex: 1 1 12rem;
+      }
+      & > .button {
+        flex: 1 1 100%;
+        margin-inline-start: 0;
+      }
+    }
+  }
+
+  @media screen and (max-height: 32rem) {
+    .topbar {
+      position: static;
+    }
+    .page-heading h1 {
+      font-size: min(1.6rem, 8dvh);
+    }
+    .mobile-nav {
+      block-size: min(3.2rem, 22dvh, calc(52px + env(safe-area-inset-bottom)));
+      padding-block: 0 env(safe-area-inset-bottom);
+    }
+    .mobile-nav button {
+      flex-direction: row;
+      min-block-size: 0;
+      padding-block: 0;
+      font-size: clamp(16px, 0.85rem, 20px);
+    }
+    .mobile-nav button.active::before {
+      inset-block-start: 0;
+    }
+  }
+
+  /* An installed app has no browser chrome above it; keep clear of the status bar. */
+  @media (display-mode: standalone) {
+    body {
+      overscroll-behavior-y: none;
+      -webkit-touch-callout: none;
+    }
+    .sidebar {
+      padding-block-start: max(31px, env(safe-area-inset-top));
+    }
+  }
+
+  @media (hover: none) {
+    .nav-item:hover:not(.active) {
+      background: transparent;
+    }
+  }
+
+  /* Higher-contrast preference: stronger hairlines and text, no tints as the only cue. */
+  @media (prefers-contrast: more) {
+    :root {
+      --border: var(--border-strong);
+      --ink-muted: var(--ink);
+      --ink-faint: var(--ink);
+    }
+  }
+
+  @media (forced-colors: active) {
+    .nav-item.active,
+    .mobile-nav button.active,
+    .segmented-control button.selected {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+}
+
+/*
+ * Moving between the five destinations: the page body slides a short distance in
+ * the direction of travel, as the next screen of one app, not a new document.
+ */
+::view-transition-group(view) {
+  animation-duration: 250ms;
+  animation-timing-function: var(--ease-out);
+}
+::view-transition-old(view) {
+  animation: view-leave 120ms linear both;
+}
+::view-transition-new(view) {
+  animation: view-enter 250ms cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+:root:active-view-transition-type(backward)::view-transition-new(view) {
+  --view-shift: -16px;
+}
+@keyframes view-leave {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes view-enter {
+  from {
+    opacity: 0;
+    translate: var(--view-shift, 16px) 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

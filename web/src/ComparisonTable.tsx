@@ -11,12 +11,11 @@ import {
   yearLabel,
   type MeasurementGroup,
 } from './model';
-import { Copyright, Icon, LevelBadge } from './ui';
+import { Icon, LevelBadge } from './ui';
 import { groupTerminology, type TerminologyIndex } from './terminology-display';
 import { summarizeGradingContexts } from './grading-context';
 import { GradingContextLabel } from './GradingContextNotes';
 
-const PRINT_ITEM_COLUMNS = 4;
 
 type ComparisonMode = 'date' | 'year';
 
@@ -93,12 +92,13 @@ function ComparisonScroller({ id, children }: { id: string; children: ReactNode 
     const element = scrollRef.current;
     if (!element) return;
     const update = () => {
-      const width = `${element.clientWidth}px`;
-      if (element.style.getPropertyValue('--comparison-visible-width') !== width)
-        element.style.setProperty('--comparison-visible-width', width);
-      const maximum = Math.max(0, element.scrollWidth - element.clientWidth);
+      const visible = element.clientWidth;
+      const maximum = Math.max(0, element.scrollWidth - visible);
       // Safari's elastic overscroll can briefly report positions outside the range.
       const position = Math.min(maximum, Math.max(0, element.scrollLeft));
+      const width = `${visible}px`;
+      if (element.style.getPropertyValue('--comparison-visible-width') !== width)
+        element.style.setProperty('--comparison-visible-width', width);
       setScroll((previous) =>
         previous.position === position && previous.maximum === maximum
           ? previous
@@ -109,7 +109,8 @@ function ComparisonScroller({ id, children }: { id: string; children: ReactNode 
     observer.observe(element);
     if (element.firstElementChild) observer.observe(element.firstElementChild);
     element.addEventListener('scroll', update, { passive: true });
-    update();
+    // The initial ResizeObserver delivery runs after layout. Reading geometry
+    // here would synchronously lay out the entire newly mounted table.
     return () => {
       observer.disconnect();
       element.removeEventListener('scroll', update);
@@ -150,7 +151,7 @@ function ComparisonScroller({ id, children }: { id: string; children: ReactNode 
         : `${percent}%`;
 
   return (
-    <div className="comparison-screen">
+    <div className="comparison-screen" style={{ contentVisibility: 'auto', containIntrinsicBlockSize: 'auto 720px' }}>
       <div className="comparison-scroll-controls" role="group" aria-label="比較表左右捲動控制">
         <div className="comparison-scroll-caption">
           <label htmlFor={`${id}-range`}>左右捲動</label>
@@ -212,13 +213,11 @@ function ComparisonScroller({ id, children }: { id: string; children: ReactNode 
 function ResultCell({
   group,
   records,
-  interactive,
   onDetail,
   displayName,
 }: {
   group: MeasurementGroup;
   records: LabRecord[];
-  interactive: boolean;
   onDetail: (record: LabRecord) => void;
   displayName: string;
 }) {
@@ -263,7 +262,7 @@ function ResultCell({
           </>
         );
         const className = `result-cell level-surface-${record.level ?? 0}`;
-        return interactive ? (
+        return (
           <button
             type="button"
             className={className}
@@ -274,10 +273,6 @@ function ResultCell({
             {content}
             <span className="sr-only">；原院參考 {reference}，{sourceFlag(record.reference_status)}，查看明細</span>
           </button>
-        ) : (
-          <div className={className} key={record.id}>
-            {content}
-          </div>
         );
       })}
     </div>
@@ -308,12 +303,7 @@ export function ComparisonTable(props: ComparisonTableProps) {
     () => new Map(groups.map(group => [group.id, summarizeGradingContexts(group.records)])),
     [groups],
   );
-  const printBatches = Array.from(
-    { length: Math.ceil(groups.length / PRINT_ITEM_COLUMNS) },
-    (_, index) => groups.slice(index * PRINT_ITEM_COLUMNS, (index + 1) * PRINT_ITEM_COLUMNS),
-  );
-
-  function renderTable(columns: MeasurementGroup[], tableId: string, interactive: boolean) {
+  function renderTable(columns: MeasurementGroup[], tableId: string) {
     return (
       <table className="comparison-table">
         <caption>
@@ -345,17 +335,13 @@ export function ComparisonTable(props: ComparisonTableProps) {
                   <div className="table-item-heading">
                     <div>
                       <span className="category-caption">{categoryLabel(group.category)}</span>
-                      {interactive ? (
-                        <button
-                          type="button"
-                          className="item-name-button"
-                          onClick={() => onTrend(group.id)}
-                        >
-                          {name}
-                        </button>
-                      ) : (
-                        <span className="item-name-button">{name}</span>
-                      )}
+                      <button
+                        type="button"
+                        className="item-name-button"
+                        onClick={() => onTrend(group.id)}
+                      >
+                        {name}
+                      </button>
                       {display?.englishName && <span className="terminology-english" lang="en">{display.englishName}</span>}
                       <div className="table-item-meta">
                         {originalNames.some(original => original !== name) && (
@@ -366,45 +352,43 @@ export function ComparisonTable(props: ComparisonTableProps) {
                       <div className="header-reference">
                         最近原院參考：{group.records[0] ? referenceLabel(group.records[0]) : '未提供'}
                       </div>
-                      {gradingContexts.length > 0 && <details className="grading-context-notes" open={!interactive}>
+                      {gradingContexts.length > 0 && <details className="grading-context-notes">
                         <summary>分級依據與限制</summary>
                         {gradingContexts.map(context => <p key={context.key}><strong>{context.label}</strong>：{context.note}</p>)}
                       </details>}
                     </div>
                   </div>
-                  {interactive && (
-                    <div className="table-item-actions">
-                      <button
-                        type="button"
-                        className={`icon-button star-button ${favorite ? 'is-favorite' : ''}`}
-                        onClick={() => onFavorite(group.configurationKey)}
-                        aria-label={`${favorite ? '取消' : '加入'}關注：${name}，${group.unit}`}
-                        aria-pressed={favorite}
-                        disabled={saving || !configurable}
-                      >
-                        <Icon name="star" size={18} />
-                      </button>
-                      <button
-                        type="button"
-                        className="text-button"
-                        onClick={() => onTrend(group.id)}
-                        aria-label={`查看${name}趨勢`}
-                      >
-                        <Icon name="trend" size={15} />
-                        趨勢
-                      </button>
-                      <button
-                        type="button"
-                        className="text-button"
-                        onClick={() => onConfigure(group)}
-                        disabled={saving || !configurable}
-                        aria-label={`設定${name}基準`}
-                      >
-                        <Icon name="settings" size={15} />
-                        基準
-                      </button>
-                    </div>
-                  )}
+                  <div className="table-item-actions">
+                    <button
+                      type="button"
+                      className={`icon-button star-button ${favorite ? 'is-favorite' : ''}`}
+                      onClick={() => onFavorite(group.configurationKey)}
+                      aria-label={`${favorite ? '取消' : '加入'}關注：${name}，${group.unit}`}
+                      aria-pressed={favorite}
+                      disabled={saving || !configurable}
+                    >
+                      <Icon name="star" size={18} />
+                    </button>
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() => onTrend(group.id)}
+                      aria-label={`查看${name}趨勢`}
+                    >
+                      <Icon name="trend" size={15} />
+                      趨勢
+                    </button>
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() => onConfigure(group)}
+                      disabled={saving || !configurable}
+                      aria-label={`設定${name}基準`}
+                    >
+                      <Icon name="settings" size={15} />
+                      基準
+                    </button>
+                  </div>
                 </th>
               );
             })}
@@ -460,14 +444,12 @@ export function ComparisonTable(props: ComparisonTableProps) {
                         </span>
                       </small>
                     )}
-                    {interactive && (
-                      <small className="comparison-date-count">
-                        <span className="comparison-date-meta-full">{row.recordCount} 筆原始結果</span>
-                        <span className="comparison-date-meta-short" aria-hidden="true">
-                          {row.recordCount} 筆
-                        </span>
-                      </small>
-                    )}
+                    <small className="comparison-date-count">
+                      <span className="comparison-date-meta-full">{row.recordCount} 筆原始結果</span>
+                      <span className="comparison-date-meta-short" aria-hidden="true">
+                        {row.recordCount} 筆
+                      </span>
+                    </small>
                   </th>
                   {columns.map((group, columnIndex) => {
                     const records = row.cells.get(group.id) ?? [];
@@ -481,7 +463,6 @@ export function ComparisonTable(props: ComparisonTableProps) {
                           group={group}
                           displayName={terminologyByGroup.get(group.id)?.name || group.name}
                           records={records}
-                          interactive={interactive}
                           onDetail={onDetail}
                         />
                       </td>
@@ -496,27 +477,10 @@ export function ComparisonTable(props: ComparisonTableProps) {
     );
   }
 
+  // NativePrintReport prepares the lossless print matrix only on beforeprint.
   return (
-    <>
-      <ComparisonScroller id={`${id}-scroll`}>
-        {renderTable(groups, `${id}-screen`, true)}
-      </ComparisonScroller>
-      {/* display:none removes the print-only tables from the screen accessibility tree. */}
-      <div className="comparison-print">
-        {printBatches.map((columns, index) => (
-          <section className="comparison-print-section" key={index}>
-            <div className="comparison-print-heading">
-              <h3>
-                檢驗數值對照 · 項目 {index * PRINT_ITEM_COLUMNS + 1}–
-                {Math.min((index + 1) * PRINT_ITEM_COLUMNS, groups.length)}／{groups.length}
-              </h3>
-              <p>日期為列、項目為欄；本段之外的項目接續於其他頁面。</p>
-              <Copyright />
-            </div>
-            {renderTable(columns, `${id}-print-${index}`, false)}
-          </section>
-        ))}
-      </div>
-    </>
+    <ComparisonScroller id={`${id}-scroll`}>
+      {renderTable(groups, `${id}-screen`)}
+    </ComparisonScroller>
   );
 }

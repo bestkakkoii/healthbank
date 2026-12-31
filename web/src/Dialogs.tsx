@@ -52,7 +52,7 @@ export function LoginDialog({
   onFailure,
 }: {
   onClose: () => void;
-  onLogin: (session: Session, notice?: string) => Promise<void>;
+  onLogin: (session: Session, notice?: string, consent?: boolean) => Promise<void>;
   onSession: (session: Session) => void;
   onFailure: (failure: unknown) => Promise<void>;
 }) {
@@ -60,6 +60,7 @@ export function LoginDialog({
   const [users, setUsers] = useState(initial.users);
   const [identity, setIdentity] = useState(initial.lastIdentity);
   const [card, setCard] = useState(initial.users.find(user => user.identity === initial.lastIdentity)?.card ?? '');
+  const [consent, setConsent] = useState(false);
   const [remember, setRemember] = useState(initial.users.length > 0);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -169,7 +170,7 @@ export function LoginDialog({
         console.warn('LOGIN_STORAGE_UPDATE_FAILED');
       }
       setPassword('');
-      await onLogin(session, notice);
+      await onLogin(session, notice, consent);
     } catch (error) {
       setError(readableError(error));
       await onFailure(error);
@@ -313,6 +314,10 @@ export function LoginDialog({
             </button>
           </div>
         </div>
+        <label className="checkbox-label">
+          <input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} />
+          在這部裝置保存資料，下次開啟更快
+        </label>
         <label className="checkbox-label">
           <input
             type="checkbox"

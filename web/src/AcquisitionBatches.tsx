@@ -146,8 +146,8 @@ export function AcquisitionBatches({ catalog, selectedCategories, includeLaborat
       const name = `healthbank-batch-${batch.query.from}_${batch.query.to}.json`;
       const descriptor = await describeBatchDataset(content, name, summarizeBatch(batch, state.plan, laboratory));
       if (generation !== lifecycle.current) return;
+      if (!downloadText(content, name, 'application/json;charset=utf-8')) return;
       setCollection(current => current ? updateBatchDescriptor(current, state.index + 1, descriptor) : null);
-      downloadText(content, name, 'application/json;charset=utf-8');
       setExported(true); setSavedAcknowledged(false);
       setMessage('已啟動本批資料包下載。請確認檔案已保存後勾選；瀏覽器無法代您確認磁碟上的檔案。');
     } catch (failure) { if (generation === lifecycle.current) setError(readableError(failure)); }
@@ -188,7 +188,7 @@ export function AcquisitionBatches({ catalog, selectedCategories, includeLaborat
   function saveCollection() {
     if (!collection) return;
     try {
-      downloadText(batchCollectionJSON(collection), `healthbank-batches-${collection.collection_id}-index.json`, 'application/json;charset=utf-8');
+      if (!downloadText(batchCollectionJSON(collection), `healthbank-batches-${collection.collection_id}-index.json`, 'application/json;charset=utf-8')) return;
       setMessage('已啟動分批索引下載。請與各批原始 JSON 一起保存；索引保留查詢期間、未匯出批次與完整性狀態，不能代替資料檔案。');
     } catch (failure) { setError(readableError(failure)); }
   }
