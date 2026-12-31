@@ -26,9 +26,16 @@ export async function runGradingContextAcceptance({ createContext, baseURL, evid
     assert.ok(contexts.every(value => value.label && value.note));
     await page.goto(baseURL, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: '年度比較', exact: true }).click();
-    await page.locator('.comparison-screen .grading-context-label').first().waitFor();
-    const qualifiers = await page.locator('.comparison-screen').innerText();
-    assert.ok(qualifiers.includes('條件未確認'));
+    // Offscreen cells use content-visibility:auto. Read the painted label of
+    // each result, not the table's innerText or the screen-reader fallback.
+    const labels = page.locator('.comparison-screen .grading-context-label > [aria-hidden="true"]');
+    await labels.first().waitFor();
+    assert.equal(await labels.count(), records.length);
+    for (const label of await labels.all()) {
+      await label.scrollIntoViewIfNeeded();
+      await label.waitFor();
+      assert.ok((await label.innerText()).includes('條件未確認'));
+    }
     assert.equal(await page.locator('.comparison-screen .official-flag-badge').filter({ hasText: '原院異常' }).count(), 2);
     await page.getByRole('button', { name: '數值趨勢', exact: true }).click();
     await page.locator('.trend-svg .chart-point-target').first().waitFor();
