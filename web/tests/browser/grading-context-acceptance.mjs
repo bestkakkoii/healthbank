@@ -34,9 +34,24 @@ export async function runGradingContextAcceptance({ createContext, baseURL, evid
     assert.equal(await labels.count(), records.length);
     for (const label of await labels.all()) {
       await revealComparisonTarget(label);
-      await label.waitFor();
-      await label.hover({ trial: true });
-      assert.match(await label.innerText(), /條件未確認/);
+      // WebKit can mark the inline span hidden even while painting its text
+      // inside a button. Check the action target and the actual text fragments.
+      const button = label.locator('xpath=ancestor::button[1]');
+      await button.hover({ trial: true });
+      const rendered = await label.evaluate(element => {
+        const range = globalThis.document.createRange();
+        range.selectNodeContents(element);
+        const style = globalThis.getComputedStyle(element);
+        const fragments = [...range.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0);
+        const visible = fragments.length > 0 && fragments.every(rect => {
+          const hit = globalThis.document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+          return hit?.closest('button') === element.closest('button');
+        });
+        return { text: element.innerText, visible, visibility: style.visibility, opacity: Number(style.opacity) };
+      });
+      assert.equal(rendered.visibility, 'visible');
+      assert.ok(rendered.opacity > 0 && rendered.visible, 'Every qualification line must be visible in its result button.');
+      assert.match(rendered.text, /條件未確認/);
     }
     assert.equal(await page.locator('.comparison-screen .official-flag-badge').filter({ hasText: '原院異常' }).count(), 2);
     await page.getByRole('button', { name: '數值趨勢', exact: true }).click();
