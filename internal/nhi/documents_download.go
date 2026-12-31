@@ -79,17 +79,32 @@ func (s *Session) DownloadDocument(ctx context.Context, category, reference stri
 	if err := s.supplementReady(ctx); err != nil {
 		return err
 	}
+	// A canceled HTTP transfer can still end at a clean EOF, especially
+	// when the response is buffered. Check the transfer context on both
+	// sides of the synchronous consumer before reporting success.
+	deliver := func(info DocumentInfo, reader io.Reader) error {
+		if err := ctx.Err(); err != nil {
+			return networkFailure(err)
+		}
+		if err := consume(info, reader); err != nil {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
+			return networkFailure(err)
+		}
+		return nil
+	}
 	switch ref.kind {
 	case "hospital_markup":
-		return s.downloadHospitalMarkup(ctx, ref, consume)
+		return s.downloadHospitalMarkup(ctx, ref, deliver)
 	case "hospital_pdf":
-		return s.downloadHospitalPDF(ctx, ref, consume)
+		return s.downloadHospitalPDF(ctx, ref, deliver)
 	case "imaging_jpeg":
-		return s.downloadJPEGs(ctx, ref, consume)
+		return s.downloadJPEGs(ctx, ref, deliver)
 	case "prescription_calendar", "notification_calendar":
-		return s.downloadSourceCalendar(ctx, ref, consume)
+		return s.downloadSourceCalendar(ctx, ref, deliver)
 	case "official_archive", "official_pdf", "dicom_archive", "prescription_pdf", "self_paid_file", "official_bundle":
-		return s.downloadOfficialArtifact(ctx, ref, consume)
+		return s.downloadOfficialArtifact(ctx, ref, deliver)
 	default:
 		return failure("INVALID_INPUT", "此文件類型不支援下載。")
 	}
