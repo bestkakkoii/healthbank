@@ -32,25 +32,28 @@ export async function runGradingContextAcceptance({ createContext, baseURL, evid
     const labels = page.locator('.comparison-screen .grading-context-label > [aria-hidden="true"]');
     await labels.first().waitFor({ state: 'attached' });
     assert.equal(await labels.count(), records.length);
-    for (const label of await labels.all()) {
+    for (const [index, label] of (await labels.all()).entries()) {
       await revealComparisonTarget(label);
       // WebKit can mark the inline span hidden even while painting its text
       // inside a button. Check the action target and the actual text fragments.
       const button = label.locator('xpath=ancestor::button[1]');
       await button.hover({ trial: true });
+      await button.screenshot({ path: path.join(evidenceDir, `synthetic-grade-button-${index}.png`) });
       const rendered = await label.evaluate(element => {
         const range = globalThis.document.createRange();
         range.selectNodeContents(element);
         const style = globalThis.getComputedStyle(element);
         const fragments = [...range.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0);
-        const visible = fragments.length > 0 && fragments.every(rect => {
+        const lines = fragments.map(rect => {
           const hit = globalThis.document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-          return hit?.closest('button') === element.closest('button');
+          return { x: rect.x, y: rect.y, target: hit?.tagName, visible: hit?.closest('button') === element.closest('button') };
         });
-        return { text: element.innerText, visible, visibility: style.visibility, opacity: Number(style.opacity) };
+        return { text: element.innerText, lines, visibility: style.visibility, opacity: Number(style.opacity) };
       });
       assert.equal(rendered.visibility, 'visible');
-      assert.ok(rendered.opacity > 0 && rendered.visible, 'Every qualification line must be visible in its result button.');
+      assert.ok(rendered.opacity > 0);
+      assert.ok(rendered.lines.length, 'The rendered qualification must occupy space.');
+      assert.ok(rendered.lines.every(line => line.visible), JSON.stringify(rendered.lines));
       assert.match(rendered.text, /條件未確認/);
     }
     assert.equal(await page.locator('.comparison-screen .official-flag-badge').filter({ hasText: '原院異常' }).count(), 2);
