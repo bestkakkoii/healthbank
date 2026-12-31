@@ -30,11 +30,14 @@ export async function runGradingContextAcceptance({ createContext, baseURL, evid
     // each result, not the table's innerText or the screen-reader fallback.
     const labels = page.locator('.comparison-screen .grading-context-label > [aria-hidden="true"]');
     await labels.first().waitFor();
+    // A view-transition snapshot can still cover the new table. Layout boxes
+    // alone do not prove the underlying text has been painted.
+    await page.evaluate(async () => { await globalThis.document.activeViewTransition?.finished; });
     assert.equal(await labels.count(), records.length);
     for (const label of await labels.all()) {
       await label.scrollIntoViewIfNeeded();
-      await label.waitFor();
-      assert.ok((await label.innerText()).includes('條件未確認'));
+      await label.hover({ trial: true });
+      assert.match(await label.innerText(), /條件未確認/);
     }
     assert.equal(await page.locator('.comparison-screen .official-flag-badge').filter({ hasText: '原院異常' }).count(), 2);
     await page.getByRole('button', { name: '數值趨勢', exact: true }).click();
